@@ -1,1 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Talking Clock</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background-color: #0b0f17;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .clock-display {
+      text-align: center;
+      margin-top: 16px;
+    }
+    .time-text {
+      font-size: 64px;
+      font-weight: 700;
+      letter-spacing: 2px;
+    }
+    .status-text {
+      margin-top: 10px;
+      font-size: 18px;
+      color: #93c5fd;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      flex: 1;
+      min-width: 140px;
+      padding: 16px;
+      font-size: 18px;
+      font-weight: 600;
+      background-color: #1e293b;
+      color: #ffffff;
+      border: 2px solid #475569;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    .speak-btn {
+      width: 100%;
+      min-height: 210px;
+      font-size: 32px;
+      font-weight: 700;
+      color: #0b0f17;
+      background-color: #facc15;
+      border: none;
+      border-radius: 24px;
+      cursor: pointer;
+    }
+    .speak-btn:active {
+      background-color: #fde047;
+    }
+  </style>
+</head>
+<body>
+  <div class="clock-display">
+    <div id="timeDisplay" class="time-text">--:--:--</div>
+    <div id="statusText" class="status-text">Ready</div>
+  </div>
 
+  <div>
+    <div class="controls">
+      <button id="intervalBtn" class="ctrl-btn">Auto Interval: 60m</button>
+      <button id="chimeBtn" class="ctrl-btn">Pre-Chime: ON</button>
+    </div>
+    <button id="speakNowBtn" class="speak-btn">ANNOUNCE TIME</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
