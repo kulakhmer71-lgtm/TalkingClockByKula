@@ -24,6 +24,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String KEY_TIME_FORMAT = "timeFormat";
     public static final String KEY_LANGUAGE = "language";
     public static final String KEY_VOICE_PROFILE = "voiceProfile";
+    public static final String KEY_ACTIVE_WINDOW_ENABLED = "activeWindowEnabled";
+    public static final String KEY_START_HOUR = "startHour";
+    public static final String KEY_END_HOUR = "endHour";
+    public static final String KEY_APP_VOLUME = "appVolumePercent";
     public static final String KEY_ALARM_ENABLED = "alarmEnabled";
     public static final String KEY_ALARM_HOUR = "alarmHour";
     public static final String KEY_ALARM_MINUTE = "alarmMinute";
@@ -62,10 +66,39 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         if (intervalMinutes > 0) {
             scheduleNextAlarm(context, intervalMinutes);
-            playTimeSequence(context, chimeEnabled, wakeLock);
+            if (isWithinActiveHourWindow(prefs)) {
+                playTimeSequence(context, chimeEnabled, wakeLock);
+            } else if (wakeLock != null && wakeLock.isHeld()) {
+                wakeLock.release();
+            }
         } else if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
         }
+    }
+
+    private static boolean isWithinActiveHourWindow(SharedPreferences prefs) {
+        boolean windowEnabled = prefs.getBoolean(KEY_ACTIVE_WINDOW_ENABLED, false);
+        if (!windowEnabled) {
+            return true;
+        }
+
+        int startHour = prefs.getInt(KEY_START_HOUR, 0);
+        int endHour = prefs.getInt(KEY_END_HOUR, 23);
+        int currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+
+        if (startHour <= endHour) {
+            return currentHour >= startHour && currentHour <= endHour;
+        } else {
+            return currentHour >= startHour || currentHour <= endHour;
+        }
+    }
+
+    private static float getNormalizedVolume(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        int volPercent = prefs.getInt(KEY_APP_VOLUME, 100);
+        if (volPercent < 5) volPercent = 5;
+        if (volPercent > 100) volPercent = 100;
+        return volPercent / 100.0f;
     }
 
     public static void scheduleNextAlarm(Context context, int intervalMinutes) {
@@ -234,11 +267,13 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
 
         String assetPath = files.get(index);
+        float vol = getNormalizedVolume(context);
         MediaPlayer mp = new MediaPlayer();
         try {
             AssetFileDescriptor afd = context.getAssets().openFd(assetPath);
             mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
             afd.close();
+            mp.setVolume(vol, vol);
             mp.prepare();
             mp.setOnCompletionListener(player -> {
                 player.release();
