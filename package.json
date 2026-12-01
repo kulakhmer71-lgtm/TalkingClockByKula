@@ -1,1 +1,16 @@
-
+{
+  "name": "talking-clock",
+  "version": "1.0.0",
+  "description": "Talking clock app with native Android alarm scheduling and pre-recorded audio",
+  "scripts": {
+    "cap:add:android": "cap add android",
+    "cap:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/android": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
