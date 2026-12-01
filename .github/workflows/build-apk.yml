@@ -1,4 +1,4 @@
-name: Build Talking Clock APK
+name: Build Talking Clock Release APK
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
       - master
 
 jobs:
-  build-apk:
+  build-release-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -26,13 +26,13 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Install Android NDK and CMake
+      - name: Install Android SDK components
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install "ndk;26.3.11579264" "cmake;3.22.1"
+          sdkmanager --install "ndk;26.3.11579264" "cmake;3.22.1" "build-tools;34.0.0"
 
       - name: Install npm dependencies
         run: npm install
@@ -44,18 +44,43 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Inject native alarm classes, app name, and 32/64-bit native setup
+      - name: Run native setup script
         run: node scripts/setup-android-alarm.js
 
-      - name: Build Debug APK
+      - name: Build and Sign Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
           cd android
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleRelease --stacktrace
 
-      - name: Upload APK artifact
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*-unsigned.apk" | head -n 1)
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+
+          mkdir -p ../release-artifact
+
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/release-key.keystore
+            "$BUILD_TOOLS_DIR/zipalign" -p -f 4 "$UNSIGNED_APK" app/aligned.apk
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks app/release-key.keystore \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" \
+              --key-pass "pass:$KEY_PASSWORD" \
+              --out "../release-artifact/talking-clock-release.apk" \
+              app/aligned.apk
+            rm -f app/release-key.keystore app/aligned.apk
+          else
+            cp "$UNSIGNED_APK" "../release-artifact/talking-clock-release-unsigned.apk"
+          fi
+
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: talking-clock-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: talking-clock-release-apk
+          path: release-artifact/*
