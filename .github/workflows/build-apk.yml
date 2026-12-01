@@ -38,7 +38,11 @@ jobs:
         run: npm install
 
       - name: Sync Capacitor Android project
-        run: npx cap sync android
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
 
       - name: Inject native alarm classes, app name, and 32/64-bit native setup
         run: node scripts/setup-android-alarm.js
