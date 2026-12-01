@@ -16,11 +16,19 @@ public class ClockAlarmPlugin extends Plugin {
     public void setSchedule(PluginCall call) {
         int intervalMinutes = call.getInt("intervalMinutes", 60);
         boolean chimeEnabled = call.getBoolean("chimeEnabled", true);
+        String chimeSound = call.getString("chimeSound", "chime1.mp3");
+        String timeFormat = call.getString("timeFormat", "12h");
+        String language = call.getString("language", "km");
+        String voiceProfile = call.getString("voiceProfile", "rose");
 
         Context ctx = getContext();
         SharedPreferences.Editor editor = ctx.getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE).edit();
         editor.putInt(ClockAlarmReceiver.KEY_INTERVAL, intervalMinutes);
         editor.putBoolean(ClockAlarmReceiver.KEY_CHIME, chimeEnabled);
+        editor.putString(ClockAlarmReceiver.KEY_CHIME_SOUND, chimeSound);
+        editor.putString(ClockAlarmReceiver.KEY_TIME_FORMAT, timeFormat);
+        editor.putString(ClockAlarmReceiver.KEY_LANGUAGE, language);
+        editor.putString(ClockAlarmReceiver.KEY_VOICE_PROFILE, "rose");
         editor.apply();
 
         if (intervalMinutes > 0) {
@@ -33,6 +41,37 @@ public class ClockAlarmPlugin extends Plugin {
         ret.put("ok", true);
         ret.put("intervalMinutes", intervalMinutes);
         ret.put("chimeEnabled", chimeEnabled);
+        ret.put("chimeSound", chimeSound);
+        ret.put("timeFormat", timeFormat);
+        ret.put("language", language);
+        ret.put("voiceProfile", "rose");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setCustomAlarm(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", false);
+        int hour = call.getInt("hour", 7);
+        int minute = call.getInt("minute", 0);
+
+        Context ctx = getContext();
+        SharedPreferences.Editor editor = ctx.getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE).edit();
+        editor.putBoolean(ClockAlarmReceiver.KEY_ALARM_ENABLED, enabled);
+        editor.putInt(ClockAlarmReceiver.KEY_ALARM_HOUR, hour);
+        editor.putInt(ClockAlarmReceiver.KEY_ALARM_MINUTE, minute);
+        editor.apply();
+
+        if (enabled) {
+            ClockAlarmReceiver.scheduleCustomAlarm(ctx, hour, minute);
+        } else {
+            ClockAlarmReceiver.cancelCustomAlarm(ctx);
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("enabled", enabled);
+        ret.put("hour", hour);
+        ret.put("minute", minute);
         call.resolve(ret);
     }
 
@@ -40,6 +79,19 @@ public class ClockAlarmPlugin extends Plugin {
     public void speakNow(PluginCall call) {
         boolean chimeEnabled = call.getBoolean("chimeEnabled", false);
         ClockAlarmReceiver.playTimeSequence(getContext(), chimeEnabled, null);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void testChime(PluginCall call) {
+        String chimeSound = call.getString("chimeSound", "chime1.mp3");
+        ClockAlarmReceiver.playSingleChime(getContext(), chimeSound);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void testAlarmBeat(PluginCall call) {
+        ClockAlarmReceiver.playCustomAlarmBeat(getContext(), null);
         call.resolve();
     }
 }
