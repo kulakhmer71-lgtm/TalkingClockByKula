@@ -10,6 +10,16 @@ for (const file of ["MainActivity.java", "ClockAlarmReceiver.java", "BootReceive
   fs.copyFileSync(path.join("android-native", file), path.join(javaDir, file));
 }
 
+const cppSrcDir = path.join("android-native", "cpp");
+const cppDstDir = path.join("android", "app", "src", "main", "cpp");
+fs.mkdirSync(cppDstDir, { recursive: true });
+for (const cppFile of ["CMakeLists.txt", "native-lib.cpp"]) {
+  const srcFile = path.join(cppSrcDir, cppFile);
+  if (fs.existsSync(srcFile)) {
+    fs.copyFileSync(srcFile, path.join(cppDstDir, cppFile));
+  }
+}
+
 const stringsPath = path.join("android", "app", "src", "main", "res", "values", "strings.xml");
 if (fs.existsSync(stringsPath)) {
   let stringsXml = fs.readFileSync(stringsPath, "utf8");
@@ -68,15 +78,47 @@ fs.writeFileSync(manifestPath, manifest, "utf8");
 const appGradlePath = path.join("android", "app", "build.gradle");
 if (fs.existsSync(appGradlePath)) {
   let gradle = fs.readFileSync(appGradlePath, "utf8");
-  const abiBlock = `
+
+  if (!gradle.includes("abiFilters")) {
+    const abiBlock = `
         ndk {
             abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
         }`;
 
-  if (!gradle.includes("abiFilters")) {
-    gradle = gradle.replace(/defaultConfig\s*\{/, `defaultConfig {${abiBlock}`);
+    if (/defaultConfig\s*\{/.test(gradle)) {
+      gradle = gradle.replace(/defaultConfig\s*\{/, `defaultConfig {${abiBlock}`);
+    } else {
+      gradle += `\nandroid {\n    defaultConfig {${abiBlock}\n    }\n}\n`;
+    }
   }
+
+  if (!gradle.includes("externalNativeBuild")) {
+    const cmakeBlock = `
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            cmakeVersion "3.22.1"
+        }
+    }`;
+    if (/android\s*\{/.test(gradle)) {
+      gradle = gradle.replace(/android\s*\{/, `android {${cmakeBlock}`);
+    }
+  }
+
+  if (!gradle.includes("useLegacyPackaging")) {
+    const packagingBlock = `
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }`;
+    if (/android\s*\{/.test(gradle)) {
+      gradle = gradle.replace(/android\s*\{/, `android {${packagingBlock}`);
+    }
+  }
+
   fs.writeFileSync(appGradlePath, gradle, "utf8");
+  console.log("Updated build.gradle with abiFilters, CMake native build, and useLegacyPackaging.");
 }
 
-console.log("Android alarm setup, app name, and 32/64-bit ABI configuration completed.");
+console.log("Android alarm setup, app name, and 32/64-bit native library configuration completed.");
