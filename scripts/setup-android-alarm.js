@@ -7,7 +7,10 @@ const javaDir = path.join("android", "app", "src", "main", "java", "com", "app",
 fs.mkdirSync(javaDir, { recursive: true });
 
 for (const file of ["MainActivity.java", "ClockAlarmReceiver.java", "BootReceiver.java", "ClockAlarmPlugin.java"]) {
-  fs.copyFileSync(path.join("android-native", file), path.join(javaDir, file));
+  const srcJava = path.join("android-native", file);
+  if (fs.existsSync(srcJava)) {
+    fs.copyFileSync(srcJava, path.join(javaDir, file));
+  }
 }
 
 const cppSrcDir = path.join("android-native", "cpp");
@@ -35,25 +38,26 @@ if (fs.existsSync(stringsPath)) {
 }
 
 const manifestPath = path.join("android", "app", "src", "main", "AndroidManifest.xml");
-let manifest = fs.readFileSync(manifestPath, "utf8");
+if (fs.existsSync(manifestPath)) {
+  let manifest = fs.readFileSync(manifestPath, "utf8");
 
-const permissions = [
-  '<uses-permission android:name="android.permission.WAKE_LOCK" />',
-  '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
-  '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
-  '<uses-permission android:name="android.permission.USE_EXACT_ALARM" />'
-].join("\n    ");
+  const permissions = [
+    '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+    '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
+    '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
+    '<uses-permission android:name="android.permission.USE_EXACT_ALARM" />'
+  ].join("\n    ");
 
-for (const perm of permissions.split("\n    ")) {
-  if (!manifest.includes(perm)) {
-    manifest = manifest.replace(
-      /(<uses-permission[^>]*>)/,
-      `${permissions}\n    $1`
-    );
+  for (const perm of permissions.split("\n    ")) {
+    if (!manifest.includes(perm)) {
+      manifest = manifest.replace(
+        /(<uses-permission[^>]*>)/,
+        `${permissions}\n    $1`
+      );
+    }
   }
-}
 
-const receivers = `
+  const receivers = `
         <receiver
             android:name="${pkgName}.ClockAlarmReceiver"
             android:enabled="true"
@@ -69,26 +73,26 @@ const receivers = `
         </receiver>
 `;
 
-if (!manifest.includes("ClockAlarmReceiver")) {
-  manifest = manifest.replace("</application>", `${receivers}\n    </application>`);
-}
+  if (!manifest.includes("ClockAlarmReceiver")) {
+    manifest = manifest.replace("</application>", `${receivers}\n    </application>`);
+  }
 
-fs.writeFileSync(manifestPath, manifest, "utf8");
+  fs.writeFileSync(manifestPath, manifest, "utf8");
+}
 
 const appGradlePath = path.join("android", "app", "build.gradle");
 if (fs.existsSync(appGradlePath)) {
   let gradle = fs.readFileSync(appGradlePath, "utf8");
+
+  gradle = gradle.replace(/cmakeVersion\s+["'][^"']+["']/g, 'version "3.22.1"');
 
   if (!gradle.includes("abiFilters")) {
     const abiBlock = `
         ndk {
             abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
         }`;
-
     if (/defaultConfig\s*\{/.test(gradle)) {
       gradle = gradle.replace(/defaultConfig\s*\{/, `defaultConfig {${abiBlock}`);
-    } else {
-      gradle += `\nandroid {\n    defaultConfig {${abiBlock}\n    }\n}\n`;
     }
   }
 
@@ -97,28 +101,16 @@ if (fs.existsSync(appGradlePath)) {
     externalNativeBuild {
         cmake {
             path "src/main/cpp/CMakeLists.txt"
-            cmakeVersion "3.22.1"
+            version "3.22.1"
         }
     }`;
-    if (/android\s*\{/.test(gradle)) {
-      gradle = gradle.replace(/android\s*\{/, `android {${cmakeBlock}`);
-    }
-  }
-
-  if (!gradle.includes("useLegacyPackaging")) {
-    const packagingBlock = `
-    packagingOptions {
-        jniLibs {
-            useLegacyPackaging true
-        }
-    }`;
-    if (/android\s*\{/.test(gradle)) {
-      gradle = gradle.replace(/android\s*\{/, `android {${packagingBlock}`);
+    if (/^[ \t]*android\s*\{/m.test(gradle)) {
+      gradle = gradle.replace(/^[ \t]*android\s*\{/m, (match) => `${match}\n${cmakeBlock}`);
     }
   }
 
   fs.writeFileSync(appGradlePath, gradle, "utf8");
-  console.log("Updated build.gradle with abiFilters, CMake native build, and useLegacyPackaging.");
+  console.log("Updated build.gradle with abiFilters and CMake native build.");
 }
 
 console.log("Android alarm setup, app name, and 32/64-bit native library configuration completed.");
