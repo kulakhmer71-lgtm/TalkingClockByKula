@@ -1,9 +1,11 @@
-name: Build Android APK
+name: Build Talking Clock APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
+      - master
 
 jobs:
   build-apk:
@@ -13,37 +15,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Set up Java 17
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "17"
+          java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          api-level: 34
-          build-tools-version: "34.0.0"
+      - name: Setup Android SDK, NDK, and CMake
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "ndk;26.3.11579264" "cmake;3.22.1"
 
       - name: Install npm dependencies
         run: npm install
 
-      - name: Add Android platform and sync web assets
-        run: |
-          npx cap add android || true
-          npx cap sync android
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
 
-      - name: Inject native alarm classes and manifest entries
+      - name: Inject native alarm classes, app name, and 32/64-bit native setup
         run: node scripts/setup-android-alarm.js
 
       - name: Build Debug APK
-        working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: |
+          cd android
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
