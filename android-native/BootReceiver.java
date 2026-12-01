@@ -14,6 +14,13 @@ public class BootReceiver extends BroadcastReceiver {
             if (intervalMinutes > 0) {
                 ClockAlarmReceiver.scheduleNextAlarm(context, intervalMinutes);
             }
+
+            boolean alarmEnabled = prefs.getBoolean(ClockAlarmReceiver.KEY_ALARM_ENABLED, false);
+            if (alarmEnabled) {
+                int alarmHour = prefs.getInt(ClockAlarmReceiver.KEY_ALARM_HOUR, 7);
+                int alarmMinute = prefs.getInt(ClockAlarmReceiver.KEY_ALARM_MINUTE, 0);
+                ClockAlarmReceiver.scheduleCustomAlarm(context, alarmHour, alarmMinute);
+            }
         }
     }
 }
