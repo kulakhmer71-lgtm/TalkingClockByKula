@@ -3,6 +3,9 @@ const path = require("path");
 
 const pkgName = "com.app.talkingclock";
 const appDisplayName = "Talking Clock by kula";
+const appVersionCode = 2;
+const appVersionName = "1.1";
+
 const javaDir = path.join("android", "app", "src", "main", "java", "com", "app", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
 
@@ -85,6 +88,8 @@ if (fs.existsSync(appGradlePath)) {
   let gradle = fs.readFileSync(appGradlePath, "utf8");
 
   gradle = gradle.replace(/cmakeVersion\s+["'][^"']+["']/g, 'version "3.22.1"');
+  gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${appVersionCode}`);
+  gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${appVersionName}"`);
 
   if (!gradle.includes("abiFilters")) {
     const abiBlock = `
@@ -110,7 +115,7 @@ if (fs.existsSync(appGradlePath)) {
   }
 
   fs.writeFileSync(appGradlePath, gradle, "utf8");
-  console.log("Updated build.gradle with abiFilters and CMake native build.");
+  console.log(`Updated build.gradle: versionCode=${appVersionCode}, versionName=${appVersionName}`);
 }
 
-console.log("Android alarm setup, app name, and 32/64-bit native library configuration completed.");
+console.log("Android setup completed.");
