@@ -9,66 +9,73 @@
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
+      outline: none;
     }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
-      overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top, #132238 0%, #070b14 70%);
+      background: #070c16;
       color: #f8fafc;
     }
-    .app-shell {
-      height: 100%;
-      max-width: 520px;
-      margin: 0 auto;
-      padding: 20px 18px 24px;
+    .screen {
+      min-height: 100vh;
+      width: 100%;
+      padding: 20px 18px 28px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
+      background: radial-gradient(circle at top, #13233b 0%, #070c16 72%);
+    }
+    .settings-screen {
+      display: none;
+      min-height: 100vh;
+      width: 100%;
+      padding: 18px 18px 32px;
+      background: #070c16;
+    }
+    .settings-wrap {
+      max-width: 540px;
+      margin: 0 auto;
     }
     .top-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      background: rgba(17, 27, 46, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      border-radius: 18px;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #101a2e;
+      border: 1px solid #223454;
+      border-radius: 16px;
     }
     .app-title {
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 800;
       color: #f8fafc;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .small-btn {
-      padding: 9px 15px;
+    .nav-btn {
+      padding: 10px 16px;
       font-size: 14px;
       font-weight: 700;
-      background: linear-gradient(135deg, #1e2f4d, #152238);
-      color: #fef08a;
-      border: 1px solid rgba(250, 204, 21, 0.35);
+      background: #182744;
+      color: #fde047;
+      border: 1px solid #35507d;
       border-radius: 12px;
       cursor: pointer;
       flex-shrink: 0;
     }
-    .small-btn:active {
-      transform: scale(0.98);
-    }
     .clock-card {
       text-align: center;
-      padding: 32px 18px;
-      background: linear-gradient(180deg, rgba(20, 33, 56, 0.92) 0%, rgba(11, 18, 32, 0.96) 100%);
-      border: 1px solid rgba(56, 189, 248, 0.22);
-      border-radius: 28px;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+      padding: 36px 18px;
+      background: #101a2e;
+      border: 1px solid #223454;
+      border-radius: 24px;
     }
     .time-text {
       font-size: 58px;
@@ -77,7 +84,6 @@
       color: #ffffff;
       line-height: 1.1;
       font-variant-numeric: tabular-nums;
-      text-shadow: 0 2px 14px rgba(56, 189, 248, 0.22);
     }
     .ampm-text {
       display: inline-block;
@@ -87,7 +93,7 @@
       font-weight: 800;
       color: #fde047;
       background: rgba(250, 204, 21, 0.14);
-      border: 1px solid rgba(250, 204, 21, 0.38);
+      border: 1px solid rgba(250, 204, 21, 0.35);
       border-radius: 999px;
     }
     .status-text {
@@ -98,55 +104,39 @@
     }
     .speak-btn {
       width: 100%;
-      height: 168px;
+      height: 172px;
       font-size: 26px;
       font-weight: 800;
-      letter-spacing: 0.5px;
-      color: #090d16;
+      color: #070c16;
       background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
-      border: 1px solid rgba(254, 240, 138, 0.7);
-      border-radius: 28px;
-      box-shadow: 0 12px 28px rgba(234, 179, 8, 0.28);
+      border: none;
+      border-radius: 24px;
       cursor: pointer;
     }
     .speak-btn:active {
       background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
-      transform: scale(0.99);
     }
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(4, 7, 13, 0.9);
-      padding: 16px;
-      overflow-y: auto;
-      z-index: 50;
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #1e2f4d;
     }
-    .modal-card {
-      background: linear-gradient(180deg, #131e33 0%, #0c1322 100%);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 24px;
-      padding: 18px;
-      max-width: 500px;
-      margin: 0 auto;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
-    }
-    .modal-title {
-      font-size: 20px;
+    .page-title {
+      font-size: 21px;
       font-weight: 800;
       color: #fde047;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
     }
     .setting-row {
-      margin-bottom: 14px;
+      margin-bottom: 15px;
     }
     .setting-label {
       display: block;
       font-size: 14px;
       font-weight: 700;
-      margin-bottom: 6px;
+      margin-bottom: 7px;
       color: #e2e8f0;
     }
     .hour-pair {
@@ -156,51 +146,49 @@
     .hour-pair > div {
       flex: 1;
     }
+    select {
+      width: 100%;
+      padding: 13px 14px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 14px;
+      border: 1px solid #2e456e;
+      background: #101a2e;
+      color: #ffffff;
+    }
     .controls {
       display: flex;
       gap: 10px;
+      margin-top: 8px;
     }
     .ctrl-btn {
       flex: 1;
       padding: 13px 12px;
       font-size: 15px;
       font-weight: 700;
-      background: #17243d;
+      background: #15223b;
       color: #f8fafc;
-      border: 1px solid #2e436b;
+      border: 1px solid #2c436b;
       border-radius: 14px;
       cursor: pointer;
     }
-    .ctrl-btn:active {
-      background: #203254;
-    }
-    select, input[type="time"] {
-      width: 100%;
-      padding: 12px;
-      font-size: 16px;
-      font-weight: 600;
-      border-radius: 12px;
-      border: 1px solid #354c78;
-      background: #17243d;
-      color: #ffffff;
-    }
-    .modal-actions {
+    .bottom-actions {
       display: flex;
       gap: 10px;
-      margin-top: 18px;
+      margin-top: 22px;
     }
     .save-btn {
       background: linear-gradient(180deg, #fde047 0%, #eab308 100%) !important;
-      color: #090d16 !important;
+      color: #070c16 !important;
       border: none !important;
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
+  <div id="mainScreen" class="screen">
     <div class="top-bar">
       <div class="app-title">Talking Clock by kula</div>
-      <button id="openSettingsBtn" class="small-btn" type="button">Settings</button>
+      <button id="openSettingsBtn" class="nav-btn" type="button">Settings</button>
     </div>
 
     <div class="clock-card">
@@ -212,9 +200,12 @@
     <button id="speakNowBtn" class="speak-btn" type="button">ANNOUNCE TIME</button>
   </div>
 
-  <div id="settingsModal" class="modal-backdrop">
-    <div class="modal-card">
-      <div id="settingsTitle" class="modal-title">Settings</div>
+  <div id="settingsScreen" class="settings-screen">
+    <div class="settings-wrap">
+      <div class="page-header">
+        <div id="settingsTitle" class="page-title">Settings</div>
+        <button id="backBtn" class="nav-btn" type="button">Back</button>
+      </div>
 
       <div class="setting-row">
         <label id="langLabel" class="setting-label" for="languageSelect">Language</label>
@@ -291,14 +282,14 @@
           <option value="chime2.mp3">Chime 2</option>
           <option value="chime3.mp3">Chime 3</option>
         </select>
-        <div class="controls" style="margin-top:8px;">
+        <div class="controls">
           <button id="testChimeBtn" class="ctrl-btn" type="button">Test Chime</button>
         </div>
       </div>
 
       <div class="setting-row">
-        <label id="alarmTimeLabel" class="setting-label" for="alarmTimeInput">Alarm Time</label>
-        <input id="alarmTimeInput" type="time" value="07:00" />
+        <label id="alarmTimeLabel" class="setting-label" for="alarmTimeSelect">Alarm Time</label>
+        <select id="alarmTimeSelect"></select>
       </div>
 
       <div class="setting-row">
@@ -307,14 +298,13 @@
           <option value="false">OFF</option>
           <option value="true">ON</option>
         </select>
+        <div class="controls">
+          <button id="testBeatBtn" class="ctrl-btn" type="button">Test Beat</button>
+        </div>
       </div>
 
-      <div class="controls">
-        <button id="testBeatBtn" class="ctrl-btn" type="button">Test Beat</button>
-      </div>
-
-      <div class="modal-actions">
-        <button id="closeSettingsBtn" class="ctrl-btn" type="button">Close</button>
+      <div class="bottom-actions">
+        <button id="closeSettingsBtn" class="ctrl-btn" type="button">Cancel</button>
         <button id="saveSettingsBtn" class="ctrl-btn save-btn" type="button">Save</button>
       </div>
     </div>
