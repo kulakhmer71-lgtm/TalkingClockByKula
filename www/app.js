@@ -4,8 +4,7 @@ const statusText = document.getElementById("statusText");
 const speakNowBtn = document.getElementById("speakNowBtn");
 const volumeSelect = document.getElementById("volumeSelect");
 const intervalSelect = document.getElementById("intervalSelect");
-const chimeToggleBtn = document.getElementById("chimeToggleBtn");
-const formatBtn = document.getElementById("formatBtn");
+const chimeEnabledSelect = document.getElementById("chimeEnabledSelect");
 const openSettingsBtn = document.getElementById("openSettingsBtn");
 const closeSettingsBtn = document.getElementById("closeSettingsBtn");
 const saveSettingsBtn = document.getElementById("saveSettingsBtn");
@@ -21,6 +20,7 @@ const windowModeLabel = document.getElementById("windowModeLabel");
 const windowHoursRow = document.getElementById("windowHoursRow");
 const startHourLabel = document.getElementById("startHourLabel");
 const endHourLabel = document.getElementById("endHourLabel");
+const chimeStateLabel = document.getElementById("chimeStateLabel");
 const chimeLabel = document.getElementById("chimeLabel");
 const alarmTimeLabel = document.getElementById("alarmTimeLabel");
 const alarmStatusLabel = document.getElementById("alarmStatusLabel");
@@ -38,82 +38,94 @@ const testChimeBtn = document.getElementById("testChimeBtn");
 const testBeatBtn = document.getElementById("testBeatBtn");
 
 const i18n = {
-  km: {
-    ready: "ត្រៀមរួចរាល់",
-    volumeSettingLabel: "កម្រិតសំឡេងកម្មវិធី (5% - 100%)",
-    volPrefix: "សំឡេង៖",
-    intervalSettingLabel: "ជ្រើសរើសនាទីប្រាប់ម៉ោង",
-    minsOption: "នាទី",
-    offOption: "បិទ (OFF)",
-    settingsBtn: "ការកំណត់",
-    settingsTitle: "ការកំណត់ (Settings)",
-    langLabel: "ភាសាផ្ទៃកម្មវិធី (UI Language)",
-    voiceLabel: "សំឡេងអ្នកអាន (Voice)",
-    voiceRose: "Rose (English)",
-    formatLabel: "ទ្រង់ទ្រាយម៉ោង (12H / 24H)",
-    windowModeLabel: "កំណត់ម៉ោងអាន (ចាប់ពីម៉ោង - ដល់ម៉ោង)",
-    windowAll24: "អានពេញ 24 ម៉ោង (All 24 Hours)",
-    windowCustom: "កំណត់ចន្លោះម៉ោង (Custom Start - End)",
-    startHourLabel: "ចាប់ពីម៉ោង",
-    endHourLabel: "ដល់ម៉ោង",
-    chimeLabel: "ជ្រើសរើសសំឡេងជួង (៣ ជម្រើស)",
-    testChime: "សាកសំឡេងជួង",
-    alarmTimeLabel: "ម៉ោងរោទ៍ (សំឡេងប៊ីត៖ alarm_beat.mp3)",
-    alarmStatusLabel: "ស្ថានភាពម៉ោងរោទ៍",
-    alarmOff: "បិទម៉ោងរោទ៍ (OFF)",
-    alarmOn: "បើកម៉ោងរោទ៍ (ON)",
-    testBeat: "សាកសំឡេងប៊ីត",
-    closeBtn: "បិទ",
-    saveBtn: "រក្សាទុក",
-    speakBtn: "ប្រាប់ម៉ោងឥឡូវ",
-    intervalPrefix: "ប្រាប់រៀងរាល់៖",
-    chimePrefix: "ជួងមុនអាន៖",
-    on: "បើក",
-    off: "បិទ",
-    h24Label: "២៤ ម៉ោង"
-  },
   en: {
     ready: "Ready",
     volumeSettingLabel: "App Volume (5% - 100%)",
     volPrefix: "Vol:",
     intervalSettingLabel: "Announcement Interval",
-    minsOption: "m",
+    minsOption: "min",
     offOption: "OFF",
     settingsBtn: "Settings",
     settingsTitle: "Settings",
-    langLabel: "UI Language",
+    langLabel: "Language",
     voiceLabel: "Voice",
-    voiceRose: "Rose (English)",
-    formatLabel: "Clock Format (12H / 24H)",
-    windowModeLabel: "Active Speaking Window (Start - End)",
-    windowAll24: "All 24 Hours",
-    windowCustom: "Custom Start - End Hour",
+    voiceRose: "Rose",
+    formatLabel: "Time Format",
+    format12h: "12 Hours (AM / PM)",
+    format24h: "24 Hours",
+    windowModeLabel: "Active Window",
+    windowAll24: "24 Hours",
+    windowCustom: "Custom Range",
     startHourLabel: "Start Hour",
     endHourLabel: "End Hour",
-    chimeLabel: "Pre-Chime Sound (3 Choices)",
+    chimeStateLabel: "Pre-Chime",
+    chimeLabel: "Chime Sound",
+    chime1: "Chime 1",
+    chime2: "Chime 2",
+    chime3: "Chime 3",
     testChime: "Test Chime",
-    alarmTimeLabel: "Alarm Time (Beat Sound: alarm_beat.mp3)",
-    alarmStatusLabel: "Alarm Status",
-    alarmOff: "Alarm OFF",
-    alarmOn: "Alarm ON",
+    alarmTimeLabel: "Alarm Time",
+    alarmStatusLabel: "Alarm",
+    alarmOff: "OFF",
+    alarmOn: "ON",
     testBeat: "Test Beat",
     closeBtn: "Close",
     saveBtn: "Save",
     speakBtn: "ANNOUNCE TIME",
     intervalPrefix: "Every:",
-    chimePrefix: "Pre-Chime:",
     on: "ON",
     off: "OFF",
-    h24Label: "24-HOUR"
+    h24Label: "24H",
+    alarmActivePrefix: "Alarm ON:"
+  },
+  km: {
+    ready: "ត្រៀមរួចរាល់",
+    volumeSettingLabel: "កម្រិតសំឡេងកម្មវិធី (5% - 100%)",
+    volPrefix: "សំឡេង៖",
+    intervalSettingLabel: "រយៈពេលប្រាប់ម៉ោង",
+    minsOption: "នាទី",
+    offOption: "បិទ",
+    settingsBtn: "ការកំណត់",
+    settingsTitle: "ការកំណត់",
+    langLabel: "ភាសា",
+    voiceLabel: "សំឡេងអ្នកអាន",
+    voiceRose: "Rose",
+    formatLabel: "ទម្រង់ម៉ោង",
+    format12h: "12 ម៉ោង (AM / PM)",
+    format24h: "24 ម៉ោង",
+    windowModeLabel: "ចន្លោះម៉ោងអាន",
+    windowAll24: "ពេញ 24 ម៉ោង",
+    windowCustom: "កំណត់ម៉ោងផ្ទាល់ខ្លួន",
+    startHourLabel: "ចាប់ពីម៉ោង",
+    endHourLabel: "ដល់ម៉ោង",
+    chimeStateLabel: "ជួងមុនអាន",
+    chimeLabel: "សំឡេងជួង",
+    chime1: "ជួងទី ១",
+    chime2: "ជួងទី ២",
+    chime3: "ជួងទី ៣",
+    testChime: "សាកសំឡេងជួង",
+    alarmTimeLabel: "ម៉ោងរោទ៍",
+    alarmStatusLabel: "ម៉ោងរោទ៍",
+    alarmOff: "បិទ",
+    alarmOn: "បើក",
+    testBeat: "សាកសំឡេងប៊ីត",
+    closeBtn: "បិទ",
+    saveBtn: "រក្សាទុក",
+    speakBtn: "ប្រាប់ម៉ោងឥឡូវ",
+    intervalPrefix: "រៀងរាល់៖",
+    on: "បើក",
+    off: "បិទ",
+    h24Label: "24H",
+    alarmActivePrefix: "ម៉ោងរោទ៍បើក៖"
   }
 };
 
 function detectSystemLanguage() {
   try {
-    const sysLang = (navigator.language || (navigator.languages && navigator.languages[0]) || "km").toLowerCase();
-    return sysLang.startsWith("en") ? "en" : "km";
+    const sysLang = (navigator.language || (navigator.languages && navigator.languages[0]) || "en").toLowerCase();
+    return sysLang.startsWith("km") ? "km" : "en";
   } catch (e) {
-    return "km";
+    return "en";
   }
 }
 
@@ -157,7 +169,7 @@ populateHourSelects();
 populateVolumeSelect();
 
 const savedLang = localStorage.getItem("talkingClock_lang");
-let appVolumePercent = 100;
+let appVolumePercent = 50;
 let intervalMinutes = 60;
 let chimeEnabled = true;
 let chimeSound = "chime1.mp3";
@@ -171,7 +183,7 @@ let alarmEnabled = false;
 let alarmTime = "07:00";
 
 function t() {
-  return i18n[language] || i18n.km;
+  return i18n[language] || i18n.en;
 }
 
 function getClockAlarmPlugin() {
@@ -190,11 +202,6 @@ function refreshIntervalDropdownLabels() {
   intervalSelect.value = String(intervalMinutes);
 }
 
-function refreshChimeToggleLabel() {
-  const dict = t();
-  chimeToggleBtn.textContent = `${dict.chimePrefix} ${chimeEnabled ? dict.on : dict.off}`;
-}
-
 function toggleWindowHoursVisibility() {
   windowHoursRow.style.display = activeWindowSelect.value === "true" ? "block" : "none";
 }
@@ -203,6 +210,7 @@ function applyLanguageUI() {
   const dict = t();
   document.title = "Talking Clock by kula";
   document.documentElement.lang = language;
+
   volumeSettingLabel.textContent = dict.volumeSettingLabel;
   intervalSettingLabel.textContent = dict.intervalSettingLabel;
   openSettingsBtn.textContent = dict.settingsBtn;
@@ -210,28 +218,42 @@ function applyLanguageUI() {
   langLabel.textContent = dict.langLabel;
   voiceLabel.textContent = dict.voiceLabel;
   voiceProfileSelect.options[0].text = dict.voiceRose;
+
   formatLabel.textContent = dict.formatLabel;
+  timeFormatSelect.options[0].text = dict.format12h;
+  timeFormatSelect.options[1].text = dict.format24h;
+
   windowModeLabel.textContent = dict.windowModeLabel;
   activeWindowSelect.options[0].text = dict.windowAll24;
   activeWindowSelect.options[1].text = dict.windowCustom;
+
   startHourLabel.textContent = dict.startHourLabel;
   endHourLabel.textContent = dict.endHourLabel;
+
+  chimeStateLabel.textContent = dict.chimeStateLabel;
+  chimeEnabledSelect.options[0].text = dict.on;
+  chimeEnabledSelect.options[1].text = dict.off;
+
   chimeLabel.textContent = dict.chimeLabel;
+  chimeSoundSelect.options[0].text = dict.chime1;
+  chimeSoundSelect.options[1].text = dict.chime2;
+  chimeSoundSelect.options[2].text = dict.chime3;
   testChimeBtn.textContent = dict.testChime;
+
   alarmTimeLabel.textContent = dict.alarmTimeLabel;
   alarmStatusLabel.textContent = dict.alarmStatusLabel;
   alarmEnabledSelect.options[0].text = dict.alarmOff;
   alarmEnabledSelect.options[1].text = dict.alarmOn;
   testBeatBtn.textContent = dict.testBeat;
+
   closeSettingsBtn.textContent = dict.closeBtn;
   saveSettingsBtn.textContent = dict.saveBtn;
   speakNowBtn.textContent = dict.speakBtn;
 
-  formatBtn.textContent = timeFormat === "12h" ? "12H" : "24H";
-  refreshChimeToggleLabel();
   refreshIntervalDropdownLabels();
 
   volumeSelect.value = String(appVolumePercent);
+  chimeEnabledSelect.value = String(chimeEnabled);
   languageSelect.value = language;
   voiceProfileSelect.value = voiceProfile;
   timeFormatSelect.value = timeFormat;
@@ -267,11 +289,13 @@ async function syncNativeSchedule() {
         appVolumePercent
       });
     } catch (err) {
-      statusText.textContent = "Schedule update failed";
+      statusText.textContent = language === "km" ? "កំណត់កាលវិភាគមិនបាន" : "Schedule update failed";
       return;
     }
   }
-  statusText.textContent = getStatusSummary();
+  statusText.textContent = alarmEnabled
+    ? `${t().alarmActivePrefix} ${alarmTime}`
+    : getStatusSummary();
 }
 
 async function syncCustomAlarm() {
@@ -288,7 +312,7 @@ async function syncCustomAlarm() {
         minute
       });
     } catch (err) {
-      statusText.textContent = "Alarm update failed";
+      statusText.textContent = language === "km" ? "កំណត់ម៉ោងរោទ៍មិនបាន" : "Alarm update failed";
     }
   }
 }
@@ -377,18 +401,6 @@ async function testBeatSound() {
 
 speakNowBtn.addEventListener("click", announceNow);
 
-chimeToggleBtn.addEventListener("click", () => {
-  chimeEnabled = !chimeEnabled;
-  refreshChimeToggleLabel();
-});
-
-formatBtn.addEventListener("click", async () => {
-  timeFormat = timeFormat === "12h" ? "24h" : "12h";
-  applyLanguageUI();
-  updateClockUI();
-  await syncNativeSchedule();
-});
-
 activeWindowSelect.addEventListener("change", toggleWindowHoursVisibility);
 
 openSettingsBtn.addEventListener("click", () => {
@@ -401,8 +413,8 @@ openSettingsBtn.addEventListener("click", () => {
   startHourSelect.value = String(startHour);
   endHourSelect.value = String(endHour);
   toggleWindowHoursVisibility();
+  chimeEnabledSelect.value = String(chimeEnabled);
   chimeSoundSelect.value = chimeSound;
-  refreshChimeToggleLabel();
   alarmTimeInput.value = alarmTime;
   alarmEnabledSelect.value = String(alarmEnabled);
   settingsModal.style.display = "block";
@@ -416,14 +428,15 @@ testChimeBtn.addEventListener("click", testSelectedChime);
 testBeatBtn.addEventListener("click", testBeatSound);
 
 saveSettingsBtn.addEventListener("click", async () => {
-  appVolumePercent = parseInt(volumeSelect.value || "100", 10);
+  appVolumePercent = parseInt(volumeSelect.value || "50", 10);
   intervalMinutes = parseInt(intervalSelect.value || "60", 10);
-  language = languageSelect.value === "en" ? "en" : "km";
+  language = languageSelect.value === "km" ? "km" : "en";
   localStorage.setItem("talkingClock_lang", language);
   timeFormat = timeFormatSelect.value;
   activeWindowEnabled = activeWindowSelect.value === "true";
   startHour = parseInt(startHourSelect.value || "0", 10);
   endHour = parseInt(endHourSelect.value || "23", 10);
+  chimeEnabled = chimeEnabledSelect.value === "true";
   chimeSound = chimeSoundSelect.value;
   alarmTime = alarmTimeInput.value || "07:00";
   alarmEnabled = alarmEnabledSelect.value === "true";
@@ -435,7 +448,7 @@ saveSettingsBtn.addEventListener("click", async () => {
 
   settingsModal.style.display = "none";
   statusText.textContent = alarmEnabled
-    ? `${language === "km" ? "ម៉ោងរោទ៍បើក៖" : "Alarm ON:"} ${alarmTime}`
+    ? `${t().alarmActivePrefix} ${alarmTime}`
     : getStatusSummary();
 });
 
