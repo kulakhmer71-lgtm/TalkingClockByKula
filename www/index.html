@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="km">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -8,6 +8,7 @@
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
     html, body {
       margin: 0;
@@ -15,116 +16,128 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0b101b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #132238 0%, #070b14 70%);
       color: #f8fafc;
     }
     .app-shell {
       height: 100%;
       max-width: 520px;
       margin: 0 auto;
-      padding: 18px 18px 22px;
+      padding: 20px 18px 24px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      gap: 16px;
     }
     .top-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(17, 27, 46, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 18px;
     }
     .app-title {
       font-size: 16px;
-      font-weight: 700;
-      color: #e2e8f0;
+      font-weight: 800;
+      color: #f8fafc;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .top-actions {
-      display: flex;
-      gap: 8px;
-      flex-shrink: 0;
-    }
     .small-btn {
-      padding: 9px 13px;
+      padding: 9px 15px;
       font-size: 14px;
       font-weight: 700;
-      background: #182234;
-      color: #f8fafc;
-      border: 1px solid #334155;
+      background: linear-gradient(135deg, #1e2f4d, #152238);
+      color: #fef08a;
+      border: 1px solid rgba(250, 204, 21, 0.35);
       border-radius: 12px;
       cursor: pointer;
+      flex-shrink: 0;
+    }
+    .small-btn:active {
+      transform: scale(0.98);
     }
     .clock-card {
       text-align: center;
-      padding: 28px 16px;
-      background: #121a2a;
-      border: 1px solid #24324a;
-      border-radius: 24px;
+      padding: 32px 18px;
+      background: linear-gradient(180deg, rgba(20, 33, 56, 0.92) 0%, rgba(11, 18, 32, 0.96) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 28px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
     }
     .time-text {
-      font-size: 56px;
+      font-size: 58px;
       font-weight: 800;
       letter-spacing: 1.5px;
       color: #ffffff;
       line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 14px rgba(56, 189, 248, 0.22);
     }
     .ampm-text {
       display: inline-block;
-      margin-top: 10px;
-      padding: 4px 14px;
-      font-size: 15px;
-      font-weight: 700;
-      color: #facc15;
-      background: rgba(250, 204, 21, 0.12);
-      border: 1px solid rgba(250, 204, 21, 0.35);
+      margin-top: 12px;
+      padding: 5px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fde047;
+      background: rgba(250, 204, 21, 0.14);
+      border: 1px solid rgba(250, 204, 21, 0.38);
       border-radius: 999px;
     }
     .status-text {
       margin-top: 14px;
       font-size: 14px;
-      font-weight: 500;
-      color: #93c5fd;
+      font-weight: 600;
+      color: #7dd3fc;
     }
     .speak-btn {
       width: 100%;
-      height: 170px;
-      font-size: 28px;
+      height: 168px;
+      font-size: 26px;
       font-weight: 800;
-      color: #0b101b;
-      background: #facc15;
-      border: none;
-      border-radius: 24px;
+      letter-spacing: 0.5px;
+      color: #090d16;
+      background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+      border: 1px solid rgba(254, 240, 138, 0.7);
+      border-radius: 28px;
+      box-shadow: 0 12px 28px rgba(234, 179, 8, 0.28);
       cursor: pointer;
     }
     .speak-btn:active {
-      background: #fde047;
+      background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
+      transform: scale(0.99);
     }
     .modal-backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(5, 8, 15, 0.88);
+      background: rgba(4, 7, 13, 0.9);
       padding: 16px;
       overflow-y: auto;
       z-index: 50;
     }
     .modal-card {
-      background: #121a2a;
-      border: 1px solid #334155;
-      border-radius: 20px;
+      background: linear-gradient(180deg, #131e33 0%, #0c1322 100%);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 24px;
       padding: 18px;
       max-width: 500px;
       margin: 0 auto;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
     }
     .modal-title {
       font-size: 20px;
       font-weight: 800;
+      color: #fde047;
       margin-bottom: 14px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid #24324a;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
     }
     .setting-row {
       margin-bottom: 14px;
@@ -132,7 +145,7 @@
     .setting-label {
       display: block;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 700;
       margin-bottom: 6px;
       color: #e2e8f0;
     }
@@ -152,29 +165,33 @@
       padding: 13px 12px;
       font-size: 15px;
       font-weight: 700;
-      background: #182234;
+      background: #17243d;
       color: #f8fafc;
-      border: 1px solid #334155;
+      border: 1px solid #2e436b;
       border-radius: 14px;
       cursor: pointer;
     }
+    .ctrl-btn:active {
+      background: #203254;
+    }
     select, input[type="time"] {
       width: 100%;
-      padding: 11px 12px;
+      padding: 12px;
       font-size: 16px;
+      font-weight: 600;
       border-radius: 12px;
-      border: 1px solid #3b4d6b;
-      background: #182234;
+      border: 1px solid #354c78;
+      background: #17243d;
       color: #ffffff;
     }
     .modal-actions {
       display: flex;
       gap: 10px;
-      margin-top: 16px;
+      margin-top: 18px;
     }
     .save-btn {
-      background: #facc15 !important;
-      color: #0b101b !important;
+      background: linear-gradient(180deg, #fde047 0%, #eab308 100%) !important;
+      color: #090d16 !important;
       border: none !important;
     }
   </style>
@@ -183,118 +200,122 @@
   <div class="app-shell">
     <div class="top-bar">
       <div class="app-title">Talking Clock by kula</div>
-      <div class="top-actions">
-        <button id="formatBtn" class="small-btn">12H</button>
-        <button id="openSettingsBtn" class="small-btn">ការកំណត់</button>
-      </div>
+      <button id="openSettingsBtn" class="small-btn" type="button">Settings</button>
     </div>
 
     <div class="clock-card">
       <div id="timeDisplay" class="time-text">--:--:--</div>
       <div id="ampmDisplay" class="ampm-text"></div>
-      <div id="statusText" class="status-text">ត្រៀមរួចរាល់</div>
+      <div id="statusText" class="status-text">Ready</div>
     </div>
 
-    <button id="speakNowBtn" class="speak-btn">ប្រាប់ម៉ោងឥឡូវ</button>
+    <button id="speakNowBtn" class="speak-btn" type="button">ANNOUNCE TIME</button>
   </div>
 
   <div id="settingsModal" class="modal-backdrop">
     <div class="modal-card">
-      <div id="settingsTitle" class="modal-title">ការកំណត់ (Settings)</div>
+      <div id="settingsTitle" class="modal-title">Settings</div>
 
       <div class="setting-row">
-        <label id="volumeSettingLabel" class="setting-label" for="volumeSelect">កម្រិតសំឡេងកម្មវិធី (5% - 100%)</label>
+        <label id="langLabel" class="setting-label" for="languageSelect">Language</label>
+        <select id="languageSelect">
+          <option value="en">English</option>
+          <option value="km">ភាសាខ្មែរ</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <label id="formatLabel" class="setting-label" for="timeFormatSelect">Time Format</label>
+        <select id="timeFormatSelect">
+          <option value="12h">12 Hours (AM / PM)</option>
+          <option value="24h">24 Hours</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <label id="volumeSettingLabel" class="setting-label" for="volumeSelect">App Volume (5% - 100%)</label>
         <select id="volumeSelect"></select>
       </div>
 
       <div class="setting-row">
-        <label id="intervalSettingLabel" class="setting-label" for="intervalSelect">ជ្រើសរើសនាទីប្រាប់ម៉ោង</label>
+        <label id="intervalSettingLabel" class="setting-label" for="intervalSelect">Announcement Interval</label>
         <select id="intervalSelect">
-          <option value="15">15 នាទី</option>
-          <option value="30">30 នាទី</option>
-          <option value="45">45 នាទី</option>
-          <option value="60" selected>60 នាទី</option>
-          <option value="0">បិទ (OFF)</option>
+          <option value="15">15</option>
+          <option value="30">30</option>
+          <option value="45">45</option>
+          <option value="60" selected>60</option>
+          <option value="0">OFF</option>
         </select>
       </div>
 
       <div class="setting-row">
-        <label id="langLabel" class="setting-label" for="languageSelect">ភាសាផ្ទៃកម្មវិធី (UI Language)</label>
-        <select id="languageSelect">
-          <option value="km">ភាសាខ្មែរ (Khmer)</option>
-          <option value="en">English</option>
-        </select>
-      </div>
-
-      <div class="setting-row">
-        <label id="voiceLabel" class="setting-label" for="voiceProfileSelect">សំឡេងអ្នកអាន (Voice)</label>
+        <label id="voiceLabel" class="setting-label" for="voiceProfileSelect">Voice</label>
         <select id="voiceProfileSelect">
-          <option value="rose">Rose (English)</option>
+          <option value="rose">Rose</option>
         </select>
       </div>
 
       <div class="setting-row">
-        <label id="formatLabel" class="setting-label" for="timeFormatSelect">ទ្រង់ទ្រាយម៉ោង (12H / 24H)</label>
-        <select id="timeFormatSelect">
-          <option value="12h">12 ម៉ោង (AM / PM)</option>
-          <option value="24h">24 ម៉ោង</option>
-        </select>
-      </div>
-
-      <div class="setting-row">
-        <label id="windowModeLabel" class="setting-label" for="activeWindowSelect">កំណត់ម៉ោងអាន (ចាប់ពីម៉ោង - ដល់ម៉ោង)</label>
+        <label id="windowModeLabel" class="setting-label" for="activeWindowSelect">Active Window</label>
         <select id="activeWindowSelect">
-          <option value="false">អានពេញ 24 ម៉ោង (All 24 Hours)</option>
-          <option value="true">កំណត់ចន្លោះម៉ោង (Custom Start - End)</option>
+          <option value="false">24 Hours</option>
+          <option value="true">Custom Range</option>
         </select>
       </div>
 
       <div id="windowHoursRow" class="setting-row" style="display:none;">
         <div class="hour-pair">
           <div>
-            <label id="startHourLabel" class="setting-label" for="startHourSelect">ចាប់ពីម៉ោង</label>
+            <label id="startHourLabel" class="setting-label" for="startHourSelect">Start Hour</label>
             <select id="startHourSelect"></select>
           </div>
           <div>
-            <label id="endHourLabel" class="setting-label" for="endHourSelect">ដល់ម៉ោង</label>
+            <label id="endHourLabel" class="setting-label" for="endHourSelect">End Hour</label>
             <select id="endHourSelect"></select>
           </div>
         </div>
       </div>
 
       <div class="setting-row">
-        <label id="chimeLabel" class="setting-label" for="chimeSoundSelect">ជ្រើសរើសសំឡេងជួង (៣ ជម្រើស)</label>
+        <label id="chimeStateLabel" class="setting-label" for="chimeEnabledSelect">Pre-Chime</label>
+        <select id="chimeEnabledSelect">
+          <option value="true">ON</option>
+          <option value="false">OFF</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <label id="chimeLabel" class="setting-label" for="chimeSoundSelect">Chime Sound</label>
         <select id="chimeSoundSelect">
-          <option value="chime1.mp3">ជួងទី ១ (chime1.mp3)</option>
-          <option value="chime2.mp3">ជួងទី ២ (chime2.mp3)</option>
-          <option value="chime3.mp3">ជួងទី ៣ (chime3.mp3)</option>
+          <option value="chime1.mp3">Chime 1</option>
+          <option value="chime2.mp3">Chime 2</option>
+          <option value="chime3.mp3">Chime 3</option>
         </select>
         <div class="controls" style="margin-top:8px;">
-          <button id="chimeToggleBtn" class="ctrl-btn" type="button">ជួងមុនអាន៖ បើក</button>
-          <button id="testChimeBtn" class="ctrl-btn" type="button">សាកសំឡេងជួង</button>
+          <button id="testChimeBtn" class="ctrl-btn" type="button">Test Chime</button>
         </div>
       </div>
 
       <div class="setting-row">
-        <label id="alarmTimeLabel" class="setting-label" for="alarmTimeInput">ម៉ោងរោទ៍ (សំឡេងប៊ីត៖ alarm_beat.mp3)</label>
+        <label id="alarmTimeLabel" class="setting-label" for="alarmTimeInput">Alarm Time</label>
         <input id="alarmTimeInput" type="time" value="07:00" />
       </div>
 
       <div class="setting-row">
-        <label id="alarmStatusLabel" class="setting-label" for="alarmEnabledSelect">ស្ថានភាពម៉ោងរោទ៍</label>
+        <label id="alarmStatusLabel" class="setting-label" for="alarmEnabledSelect">Alarm</label>
         <select id="alarmEnabledSelect">
-          <option value="false">បិទម៉ោងរោទ៍ (OFF)</option>
-          <option value="true">បើកម៉ោងរោទ៍ (ON)</option>
+          <option value="false">OFF</option>
+          <option value="true">ON</option>
         </select>
       </div>
 
       <div class="controls">
-        <button id="testBeatBtn" class="ctrl-btn" type="button">សាកសំឡេងប៊ីត</button>
+        <button id="testBeatBtn" class="ctrl-btn" type="button">Test Beat</button>
       </div>
 
       <div class="modal-actions">
-        <button id="closeSettingsBtn" class="ctrl-btn" type="button">បិទ</button>
-        <button id="saveSettingsBtn" class="ctrl-btn save-btn" type="button">រក្សាទុក</button>
+        <button id="closeSettingsBtn" class="ctrl-btn" type="button">Close</button>
+        <button id="saveSettingsBtn" class="ctrl-btn save-btn" type="button">Save</button>
       </div>
     </div>
   </div>
