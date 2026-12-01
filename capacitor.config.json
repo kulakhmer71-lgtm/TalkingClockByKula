@@ -1,1 +1,8 @@
-
+{
+  "appId": "com.app.talkingclock",
+  "appName": "Talking Clock",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
