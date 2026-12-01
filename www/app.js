@@ -1,3 +1,7 @@
+const mainScreen = document.getElementById("mainScreen");
+const settingsScreen = document.getElementById("settingsScreen");
+const backBtn = document.getElementById("backBtn");
+
 const timeDisplay = document.getElementById("timeDisplay");
 const ampmDisplay = document.getElementById("ampmDisplay");
 const statusText = document.getElementById("statusText");
@@ -8,7 +12,6 @@ const chimeEnabledSelect = document.getElementById("chimeEnabledSelect");
 const openSettingsBtn = document.getElementById("openSettingsBtn");
 const closeSettingsBtn = document.getElementById("closeSettingsBtn");
 const saveSettingsBtn = document.getElementById("saveSettingsBtn");
-const settingsModal = document.getElementById("settingsModal");
 
 const volumeSettingLabel = document.getElementById("volumeSettingLabel");
 const intervalSettingLabel = document.getElementById("intervalSettingLabel");
@@ -32,7 +35,7 @@ const activeWindowSelect = document.getElementById("activeWindowSelect");
 const startHourSelect = document.getElementById("startHourSelect");
 const endHourSelect = document.getElementById("endHourSelect");
 const chimeSoundSelect = document.getElementById("chimeSoundSelect");
-const alarmTimeInput = document.getElementById("alarmTimeInput");
+const alarmTimeSelect = document.getElementById("alarmTimeSelect");
 const alarmEnabledSelect = document.getElementById("alarmEnabledSelect");
 const testChimeBtn = document.getElementById("testChimeBtn");
 const testBeatBtn = document.getElementById("testBeatBtn");
@@ -46,6 +49,7 @@ const i18n = {
     minsOption: "min",
     offOption: "OFF",
     settingsBtn: "Settings",
+    backBtn: "Back",
     settingsTitle: "Settings",
     langLabel: "Language",
     voiceLabel: "Voice",
@@ -69,7 +73,7 @@ const i18n = {
     alarmOff: "OFF",
     alarmOn: "ON",
     testBeat: "Test Beat",
-    closeBtn: "Close",
+    closeBtn: "Cancel",
     saveBtn: "Save",
     speakBtn: "ANNOUNCE TIME",
     intervalPrefix: "Every:",
@@ -86,6 +90,7 @@ const i18n = {
     minsOption: "នាទី",
     offOption: "បិទ",
     settingsBtn: "ការកំណត់",
+    backBtn: "ត្រឡប់",
     settingsTitle: "ការកំណត់",
     langLabel: "ភាសា",
     voiceLabel: "សំឡេងអ្នកអាន",
@@ -109,7 +114,7 @@ const i18n = {
     alarmOff: "បិទ",
     alarmOn: "បើក",
     testBeat: "សាកសំឡេងប៊ីត",
-    closeBtn: "បិទ",
+    closeBtn: "បោះបង់",
     saveBtn: "រក្សាទុក",
     speakBtn: "ប្រាប់ម៉ោងឥឡូវ",
     intervalPrefix: "រៀងរាល់៖",
@@ -165,8 +170,24 @@ function populateVolumeSelect() {
   }
 }
 
+function populateAlarmTimeSelect() {
+  alarmTimeSelect.innerHTML = "";
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += 5) {
+      const val = `${pad2(h)}:${pad2(m)}`;
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      const suffix = h >= 12 ? "PM" : "AM";
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = `${h12}:${pad2(m)} ${suffix} (${val})`;
+      alarmTimeSelect.appendChild(opt);
+    }
+  }
+}
+
 populateHourSelects();
 populateVolumeSelect();
+populateAlarmTimeSelect();
 
 const savedLang = localStorage.getItem("talkingClock_lang");
 let appVolumePercent = 50;
@@ -214,6 +235,7 @@ function applyLanguageUI() {
   volumeSettingLabel.textContent = dict.volumeSettingLabel;
   intervalSettingLabel.textContent = dict.intervalSettingLabel;
   openSettingsBtn.textContent = dict.settingsBtn;
+  backBtn.textContent = dict.backBtn;
   settingsTitle.textContent = dict.settingsTitle;
   langLabel.textContent = dict.langLabel;
   voiceLabel.textContent = dict.voiceLabel;
@@ -257,6 +279,7 @@ function applyLanguageUI() {
   languageSelect.value = language;
   voiceProfileSelect.value = voiceProfile;
   timeFormatSelect.value = timeFormat;
+  alarmTimeSelect.value = alarmTime;
 }
 
 function getStatusSummary() {
@@ -399,11 +422,7 @@ async function testBeatSound() {
   await playAudioList(["audio/alarm_beat.mp3"]);
 }
 
-speakNowBtn.addEventListener("click", announceNow);
-
-activeWindowSelect.addEventListener("change", toggleWindowHoursVisibility);
-
-openSettingsBtn.addEventListener("click", () => {
+function showSettingsScreen() {
   volumeSelect.value = String(appVolumePercent);
   intervalSelect.value = String(intervalMinutes);
   languageSelect.value = language;
@@ -415,15 +434,25 @@ openSettingsBtn.addEventListener("click", () => {
   toggleWindowHoursVisibility();
   chimeEnabledSelect.value = String(chimeEnabled);
   chimeSoundSelect.value = chimeSound;
-  alarmTimeInput.value = alarmTime;
+  alarmTimeSelect.value = alarmTime;
   alarmEnabledSelect.value = String(alarmEnabled);
-  settingsModal.style.display = "block";
-});
 
-closeSettingsBtn.addEventListener("click", () => {
-  settingsModal.style.display = "none";
-});
+  mainScreen.style.display = "none";
+  settingsScreen.style.display = "block";
+  window.scrollTo(0, 0);
+}
 
+function showMainScreen() {
+  settingsScreen.style.display = "none";
+  mainScreen.style.display = "flex";
+  window.scrollTo(0, 0);
+}
+
+speakNowBtn.addEventListener("click", announceNow);
+activeWindowSelect.addEventListener("change", toggleWindowHoursVisibility);
+openSettingsBtn.addEventListener("click", showSettingsScreen);
+backBtn.addEventListener("click", showMainScreen);
+closeSettingsBtn.addEventListener("click", showMainScreen);
 testChimeBtn.addEventListener("click", testSelectedChime);
 testBeatBtn.addEventListener("click", testBeatSound);
 
@@ -438,7 +467,7 @@ saveSettingsBtn.addEventListener("click", async () => {
   endHour = parseInt(endHourSelect.value || "23", 10);
   chimeEnabled = chimeEnabledSelect.value === "true";
   chimeSound = chimeSoundSelect.value;
-  alarmTime = alarmTimeInput.value || "07:00";
+  alarmTime = alarmTimeSelect.value || "07:00";
   alarmEnabled = alarmEnabledSelect.value === "true";
 
   applyLanguageUI();
@@ -446,7 +475,7 @@ saveSettingsBtn.addEventListener("click", async () => {
   await syncNativeSchedule();
   await syncCustomAlarm();
 
-  settingsModal.style.display = "none";
+  showMainScreen();
   statusText.textContent = alarmEnabled
     ? `${t().alarmActivePrefix} ${alarmTime}`
     : getStatusSummary();
