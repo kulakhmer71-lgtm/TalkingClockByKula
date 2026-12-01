@@ -20,6 +20,12 @@ public class ClockAlarmPlugin extends Plugin {
         String timeFormat = call.getString("timeFormat", "12h");
         String language = call.getString("language", "km");
         String voiceProfile = call.getString("voiceProfile", "rose");
+        boolean activeWindowEnabled = call.getBoolean("activeWindowEnabled", false);
+        int startHour = call.getInt("startHour", 0);
+        int endHour = call.getInt("endHour", 23);
+        int appVolumePercent = call.getInt("appVolumePercent", 100);
+        if (appVolumePercent < 5) appVolumePercent = 5;
+        if (appVolumePercent > 100) appVolumePercent = 100;
 
         Context ctx = getContext();
         SharedPreferences.Editor editor = ctx.getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE).edit();
@@ -29,6 +35,10 @@ public class ClockAlarmPlugin extends Plugin {
         editor.putString(ClockAlarmReceiver.KEY_TIME_FORMAT, timeFormat);
         editor.putString(ClockAlarmReceiver.KEY_LANGUAGE, language);
         editor.putString(ClockAlarmReceiver.KEY_VOICE_PROFILE, "rose");
+        editor.putBoolean(ClockAlarmReceiver.KEY_ACTIVE_WINDOW_ENABLED, activeWindowEnabled);
+        editor.putInt(ClockAlarmReceiver.KEY_START_HOUR, startHour);
+        editor.putInt(ClockAlarmReceiver.KEY_END_HOUR, endHour);
+        editor.putInt(ClockAlarmReceiver.KEY_APP_VOLUME, appVolumePercent);
         editor.apply();
 
         if (intervalMinutes > 0) {
@@ -45,6 +55,10 @@ public class ClockAlarmPlugin extends Plugin {
         ret.put("timeFormat", timeFormat);
         ret.put("language", language);
         ret.put("voiceProfile", "rose");
+        ret.put("activeWindowEnabled", activeWindowEnabled);
+        ret.put("startHour", startHour);
+        ret.put("endHour", endHour);
+        ret.put("appVolumePercent", appVolumePercent);
         call.resolve(ret);
     }
 
