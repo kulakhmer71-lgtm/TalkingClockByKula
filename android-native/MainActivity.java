@@ -6,11 +6,9 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.res.AssetFileDescriptor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,9 +27,7 @@ import android.widget.Toast;
 
 import com.getcapacitor.BridgeActivity;
 
-import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
@@ -86,6 +82,9 @@ public class MainActivity extends BridgeActivity {
     private Button btnChimeSound;
     private Button testChimeBtn;
 
+    private TextView lblAlarmSound;
+    private Button btnAlarmSound;
+
     private TextView lblAlarmTime;
     private Button btnAlarmTime;
 
@@ -107,6 +106,7 @@ public class MainActivity extends BridgeActivity {
     private int endHour = 23;
     private boolean chimeEnabled = true;
     private String chimeSound = "chime1.mp3";
+    private String alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
     private String alarmTime = "07:00";
     private boolean alarmEnabled = false;
 
@@ -114,6 +114,7 @@ public class MainActivity extends BridgeActivity {
     private final Handler audioHandler = new Handler(Looper.getMainLooper());
     private MediaPlayer activePlayer;
     private int playGeneration = 0;
+    private TimeAudioPlayer timeAudioPlayer;
 
     private final Runnable clockRunnable = new Runnable() {
         @Override
@@ -127,7 +128,9 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
+            timeAudioPlayer = new TimeAudioPlayer();
             loadPreferences();
+            timeAudioPlayer.setVolumePercent(appVolumePercent);
             buildNativeUI();
             applyLanguageAndValues();
             updateClockUI();
@@ -205,6 +208,10 @@ public class MainActivity extends BridgeActivity {
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
         chimeEnabled = prefs.getBoolean("chimeEnabled", true);
         chimeSound = prefs.getString("chimeSound", "chime1.mp3");
+        alarmSound = prefs.getString("alarmSound", TimeAudioPlayer.ALARM_ROOSTER);
+        if (!TimeAudioPlayer.ALARM_ROOSTER.equals(alarmSound) && !TimeAudioPlayer.ALARM_BEEP.equals(alarmSound)) {
+            alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
+        }
         alarmTime = prefs.getString("alarmTime", "07:00");
         alarmEnabled = prefs.getBoolean("alarmEnabled", false);
     }
@@ -222,6 +229,7 @@ public class MainActivity extends BridgeActivity {
         ed.putInt("endHour", endHour);
         ed.putBoolean("chimeEnabled", chimeEnabled);
         ed.putString("chimeSound", chimeSound);
+        ed.putString("alarmSound", alarmSound);
         ed.putString("alarmTime", alarmTime);
         ed.putBoolean("alarmEnabled", alarmEnabled);
         ed.apply();
@@ -443,6 +451,10 @@ public class MainActivity extends BridgeActivity {
         chimeGroupCard.addView(testChimeBtn, testChimeParams);
 
         LinearLayout alarmGroupCard = createGroupBox(settingsBody);
+        SelectorField fAlarmSound = addSettingBox(alarmGroupCard);
+        lblAlarmSound = fAlarmSound.label;
+        btnAlarmSound = fAlarmSound.button;
+
         SelectorField fAlarmTime = addSettingBox(alarmGroupCard);
         lblAlarmTime = fAlarmTime.label;
         btnAlarmTime = fAlarmTime.button;
@@ -517,6 +529,7 @@ public class MainActivity extends BridgeActivity {
     private static class SelectorField {
         final TextView label;
         final Button button;
+
         SelectorField(TextView label, Button button) {
             this.label = label;
             this.button = button;
@@ -615,7 +628,7 @@ public class MainActivity extends BridgeActivity {
         settingsTitleText.setText(isKm ? "ការកំណត់" : "Settings");
         speakNowBtn.setText(isKm ? "ប្រាប់ម៉ោងឥឡូវ" : "ANNOUNCE TIME");
         testChimeBtn.setText(isKm ? "សាកសំឡេងជួង" : "Test Chime");
-        testBeatBtn.setText(isKm ? "សាកសំឡេងប៊ីត" : "Test Beat");
+        testBeatBtn.setText(isKm ? "សាកសំឡេងរោទ៍" : "Test Alarm");
         cancelSettingsBtn.setText(isKm ? "បោះបង់" : "Cancel");
         saveSettingsBtn.setText(isKm ? "រក្សាទុក" : "Save");
 
@@ -658,6 +671,9 @@ public class MainActivity extends BridgeActivity {
         lblChimeSound.setText(isKm ? "សំឡេងជួង" : "Chime Sound");
         setDropDownAccessibility(btnChimeSound, getChimeLabel(chimeSound, isKm), isKm);
 
+        lblAlarmSound.setText(isKm ? "សំឡេងរោទ៍" : "Alarm Sound");
+        setDropDownAccessibility(btnAlarmSound, alarmSound, isKm);
+
         lblAlarmTime.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm Time");
         setDropDownAccessibility(btnAlarmTime, alarmTime, isKm);
 
@@ -681,6 +697,11 @@ public class MainActivity extends BridgeActivity {
         });
 
         cancelSettingsBtn.setOnClickListener(v -> {
+            loadPreferences();
+            if (timeAudioPlayer != null) {
+                timeAudioPlayer.setVolumePercent(appVolumePercent);
+            }
+            applyLanguageAndValues();
             settingsScreen.setVisibility(View.GONE);
             mainScreen.setVisibility(View.VISIBLE);
         });
@@ -730,6 +751,9 @@ public class MainActivity extends BridgeActivity {
             }
             showDialogList(lblVolume.getText().toString(), opts, cur, idx -> {
                 appVolumePercent = (idx + 1) * 5;
+                if (timeAudioPlayer != null) {
+                    timeAudioPlayer.setVolumePercent(appVolumePercent);
+                }
                 applyLanguageAndValues();
             });
         });
@@ -824,6 +848,15 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
+        btnAlarmSound.setOnClickListener(v -> {
+            String[] opts = new String[]{TimeAudioPlayer.ALARM_ROOSTER, TimeAudioPlayer.ALARM_BEEP};
+            int cur = TimeAudioPlayer.ALARM_BEEP.equals(alarmSound) ? 1 : 0;
+            showDialogList(lblAlarmSound.getText().toString(), opts, cur, idx -> {
+                alarmSound = (idx == 1) ? TimeAudioPlayer.ALARM_BEEP : TimeAudioPlayer.ALARM_ROOSTER;
+                applyLanguageAndValues();
+            });
+        });
+
         btnAlarmTime.setOnClickListener(v -> {
             String[] opts = new String[288];
             int cur = 84;
@@ -855,22 +888,39 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        speakNowBtn.setOnClickListener(v -> announceCurrentTime(false));
+        speakNowBtn.setOnClickListener(v -> announceCurrentTime(chimeEnabled));
 
         testChimeBtn.setOnClickListener(v -> {
-            List<String> list = new ArrayList<>();
-            list.add("public/audio/" + chimeSound);
-            playAssetPlaylist(list, appVolumePercent);
+            stopPlayback();
+            if (timeAudioPlayer != null) {
+                timeAudioPlayer.setVolumePercent(appVolumePercent);
+                int chimeNum = extractChimeNumber(chimeSound);
+                timeAudioPlayer.playChime(this, chimeNum, () ->
+                        runOnUiThread(this::updateStatusText)
+                );
+                statusDisplayText.setText("Playing " + chimeSound);
+            }
         });
 
         testBeatBtn.setOnClickListener(v -> {
-            List<String> list = new ArrayList<>();
-            list.add("public/audio/alarm_beat.mp3");
-            playAssetPlaylist(list, appVolumePercent);
+            stopPlayback();
+            if (timeAudioPlayer != null) {
+                timeAudioPlayer.setVolumePercent(appVolumePercent);
+                String selectedAlarm = (alarmSound == null || alarmSound.trim().isEmpty())
+                        ? TimeAudioPlayer.ALARM_ROOSTER
+                        : alarmSound;
+                timeAudioPlayer.testAlarmSound(this, selectedAlarm, () ->
+                        runOnUiThread(this::updateStatusText)
+                );
+                statusDisplayText.setText("Testing " + selectedAlarm);
+            }
         });
 
         saveSettingsBtn.setOnClickListener(v -> {
             savePreferences();
+            if (timeAudioPlayer != null) {
+                timeAudioPlayer.setVolumePercent(appVolumePercent);
+            }
             applyLanguageAndValues();
             updateClockUI();
             schedulePeriodicAlarm();
@@ -878,6 +928,17 @@ public class MainActivity extends BridgeActivity {
             settingsScreen.setVisibility(View.GONE);
             mainScreen.setVisibility(View.VISIBLE);
         });
+    }
+
+    private int extractChimeNumber(String soundFile) {
+        if (soundFile == null) return 1;
+        String digits = soundFile.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return 1;
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return 1;
+        }
     }
 
     private void updateClockUI() {
@@ -900,7 +961,7 @@ public class MainActivity extends BridgeActivity {
     private void updateStatusText() {
         boolean isKm = "km".equals(language);
         if (alarmEnabled) {
-            statusDisplayText.setText((isKm ? "ម៉ោងរោទ៍បើក៖ " : "Alarm ON: ") + alarmTime);
+            statusDisplayText.setText((isKm ? "ម៉ោងរោទ៍បើក៖ " : "Alarm ON: ") + alarmTime + " (" + alarmSound + ")");
             return;
         }
         String base = (intervalMinutes == 0)
@@ -914,87 +975,33 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private String resolvePrefixAssetPath(String folder) {
-        String candidate = folder + "/prefix_" + speechStyle + ".mp3";
-        try {
-            AssetFileDescriptor afd = getAssets().openFd(candidate);
-            afd.close();
-            return candidate;
-        } catch (Throwable ignored) {
-            return folder + "/prefix.mp3";
-        }
-    }
-
     private void announceCurrentTime(boolean withChime) {
-        Calendar now = Calendar.getInstance();
-        int rawH = now.get(Calendar.HOUR_OF_DAY);
-        int m = now.get(Calendar.MINUTE);
-        String folder = "public/audio/en/rose";
-
-        int spokenH = rawH;
-        String amPmFile = null;
-        if ("12h".equals(timeFormat)) {
-            amPmFile = (rawH >= 12) ? (folder + "/pm.mp3") : (folder + "/am.mp3");
-            spokenH = (rawH % 12 == 0) ? 12 : (rawH % 12);
-        }
-
-        List<String> playlist = new ArrayList<>();
-        if (withChime && chimeEnabled) {
-            playlist.add("public/audio/" + chimeSound);
-        }
-        playlist.add(resolvePrefixAssetPath(folder));
-        playlist.add(String.format(Locale.US, "%s/hour_%02d.mp3", folder, spokenH));
-        playlist.add(folder + "/connector.mp3");
-        playlist.add(String.format(Locale.US, "%s/min_%02d.mp3", folder, m));
-        if (amPmFile != null) {
-            playlist.add(amPmFile);
-        }
-        playlist.add(folder + "/suffix.mp3");
-
-        playAssetPlaylist(playlist, appVolumePercent);
-    }
-
-    private void playAssetPlaylist(List<String> assetPaths, int volumePercent) {
         stopPlayback();
-        final int gen = ++playGeneration;
-        final float gain = Math.max(0.05f, Math.min(1.0f, volumePercent / 100.0f));
-        playNextAsset(assetPaths, 0, gain, gen);
-    }
+        if (timeAudioPlayer == null) return;
+        timeAudioPlayer.setVolumePercent(appVolumePercent);
 
-    private void playNextAsset(final List<String> paths, final int index, final float gain, final int gen) {
-        if (gen != playGeneration || index >= paths.size()) {
-            return;
-        }
-        try {
-            AssetFileDescriptor afd = getAssets().openFd(paths.get(index));
-            activePlayer = new MediaPlayer();
-            activePlayer.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build());
-            activePlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-            afd.close();
-            activePlayer.setVolume(gain, gain);
-            activePlayer.setOnCompletionListener(mp -> {
-                mp.release();
-                activePlayer = null;
-                audioHandler.post(() -> playNextAsset(paths, index + 1, gain, gen));
-            });
-            activePlayer.setOnErrorListener((mp, what, extra) -> {
-                mp.release();
-                activePlayer = null;
-                audioHandler.post(() -> playNextAsset(paths, index + 1, gain, gen));
-                return true;
-            });
-            activePlayer.prepare();
-            activePlayer.start();
-        } catch (Throwable e) {
-            audioHandler.post(() -> playNextAsset(paths, index + 1, gain, gen));
+        boolean is24Hour = "24h".equals(timeFormat);
+        boolean includePrefix = "the_time_is".equals(speechStyle);
+        int chimeNum = (withChime && chimeEnabled) ? extractChimeNumber(chimeSound) : 0;
+
+        statusDisplayText.setText("Speaking...");
+        if (chimeNum > 0) {
+            timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includePrefix, () ->
+                    runOnUiThread(this::updateStatusText)
+            );
+        } else {
+            timeAudioPlayer.speakCurrentTime(this, is24Hour, includePrefix, () ->
+                    runOnUiThread(this::updateStatusText)
+            );
         }
     }
 
     private void stopPlayback() {
         playGeneration++;
+        audioHandler.removeCallbacksAndMessages(null);
+        if (timeAudioPlayer != null) {
+            timeAudioPlayer.stop();
+        }
         if (activePlayer != null) {
             try {
                 if (activePlayer.isPlaying()) activePlayer.stop();
