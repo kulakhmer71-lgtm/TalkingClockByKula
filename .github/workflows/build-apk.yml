@@ -39,10 +39,32 @@ jobs:
 
       - name: Sync Capacitor Android project
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
+          rm -rf /tmp/talkingclock_keep
+          mkdir -p /tmp/talkingclock_keep
+
+          if [ -f "android/app/src/main/java/com/app/talkingclock/TimeAudioPlayer.java" ]; then
+            mkdir -p /tmp/talkingclock_keep/java/com/app/talkingclock
+            cp "android/app/src/main/java/com/app/talkingclock/TimeAudioPlayer.java" /tmp/talkingclock_keep/java/com/app/talkingclock/
           fi
+
+          if [ -d "android/app/src/main/assets/audio" ]; then
+            mkdir -p /tmp/talkingclock_keep/assets
+            cp -r "android/app/src/main/assets/audio" /tmp/talkingclock_keep/assets/
+          fi
+
+          rm -rf android
+          npx cap add android
           npx cap sync android
+
+          if [ -f "/tmp/talkingclock_keep/java/com/app/talkingclock/TimeAudioPlayer.java" ]; then
+            mkdir -p "android/app/src/main/java/com/app/talkingclock"
+            cp "/tmp/talkingclock_keep/java/com/app/talkingclock/TimeAudioPlayer.java" "android/app/src/main/java/com/app/talkingclock/"
+          fi
+
+          if [ -d "/tmp/talkingclock_keep/assets/audio" ]; then
+            mkdir -p "android/app/src/main/assets"
+            cp -r "/tmp/talkingclock_keep/assets/audio" "android/app/src/main/assets/"
+          fi
 
       - name: Inject native alarm classes, app name, and 32/64-bit native setup
         run: node scripts/setup-android-alarm.js
@@ -52,6 +74,7 @@ jobs:
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
           cd android
+          chmod +x ./gradlew
           ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK artifact
@@ -59,3 +82,12 @@ jobs:
         with:
           name: talking-clock-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+```[span_14](start_span)[span_14](end_span)[span_15](start_span)[span_15](end_span)[span_16](start_span)[span_16](end_span)[span_17](start_span)[span_17](end_span)[span_18](start_span)[span_18](end_span)
+
+---
+
+### ចំណុចដែលគួរដឹងបន្ថែម
+* **មិនបាត់ file របស់អ្នកទេ៖** ទោះបីមាន `rm -rf android` ក៏ដោយ ក៏ script បាន copy `TimeAudioPlayer.java` និង folder `audio` ទៅទុកក្នុង `/tmp/talkingclock_keep` មុន ហើយ copy ត្រឡប់ចូល `android/app/src/main/...` វិញក្រោយ `npx cap add android` និង `npx cap sync android` ចប់[span_19](start_span)[span_19](end_span)[span_20](start_span)[span_20](end_span)។
+* **ប្រសិនបើមានបញ្ហា compile នៅក្នុង `MainActivity.java` ឬ `TimeAudioPlayer.java`：** នៅពេល `./gradlew assembleDebug` ដំណើរការបានហើយ[span_21](start_span)[span_21](end_span)[span_22](start_span)[span_22](end_span) បើមានកំហុស Java/Gradle ណាបន្ត អ្នកអាចផ្ញើ log នៃ step **Build Debug APK** មកឲ្យខ្ញុំមើលបន្ថែមបាន[span_23](start_span)[span_23](end_span)[span_24](start_span)[span_24](end_span)។
+
+តើអ្នកបាន update file `build-apk.yml` រួចសាកល្បង run workflow ម្ដងទៀតឬនៅ[span_25](start_span)[span_25](end_span)?
