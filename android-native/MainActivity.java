@@ -124,24 +124,33 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        loadPreferences();
-        buildNativeUI();
-        applyLanguageAndValues();
-        updateClockUI();
-        schedulePeriodicAlarm();
-        scheduleCustomAlarm();
+        try {
+            loadPreferences();
+            buildNativeUI();
+            applyLanguageAndValues();
+            updateClockUI();
+            schedulePeriodicAlarm();
+            scheduleCustomAlarm();
+        } catch (Exception e) {
+            Toast.makeText(this, "Init error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        clockHandler.post(clockRunnable);
+        try {
+            clockHandler.removeCallbacks(clockRunnable);
+            clockHandler.post(clockRunnable);
+        } catch (Exception ignored) {}
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        clockHandler.removeCallbacks(clockRunnable);
+        try {
+            clockHandler.removeCallbacks(clockRunnable);
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -168,18 +177,34 @@ public class MainActivity extends AppCompatActivity {
         return d;
     }
 
+    private void safeSetSelection(Spinner spinner, int index) {
+        if (spinner == null || spinner.getAdapter() == null) return;
+        int count = spinner.getAdapter().getCount();
+        if (count <= 0) return;
+        int bounded = Math.max(0, Math.min(count - 1, index));
+        spinner.setSelection(bounded);
+    }
+
     private void loadPreferences() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String sysLang = Locale.getDefault().getLanguage();
         String defaultLang = (sysLang != null && sysLang.toLowerCase(Locale.US).startsWith("km")) ? "km" : "en";
 
         language = prefs.getString("language", defaultLang);
+        if (!"km".equals(language) && !"en".equals(language)) {
+            language = "en";
+        }
         timeFormat = prefs.getString("timeFormat", "12h");
+        if (!"24h".equals(timeFormat) && !"12h".equals(timeFormat)) {
+            timeFormat = "12h";
+        }
         appVolumePercent = prefs.getInt("appVolumePercent", 50);
+        if (appVolumePercent < 5 || appVolumePercent > 100) appVolumePercent = 50;
+
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
-        startHour = prefs.getInt("startHour", 5);
-        endHour = prefs.getInt("endHour", 23);
+        startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
+        endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
         chimeEnabled = prefs.getBoolean("chimeEnabled", true);
         chimeSound = prefs.getString("chimeSound", "chime1.mp3");
         alarmTime = prefs.getString("alarmTime", "07:00");
@@ -214,13 +239,11 @@ public class MainActivity extends AppCompatActivity {
         rootContainer = new FrameLayout(this);
         rootContainer.setBackgroundColor(bgDark);
 
-        // --- MAIN SCREEN ---
         mainScreen = new LinearLayout(this);
         mainScreen.setOrientation(LinearLayout.VERTICAL);
         mainScreen.setPadding(dp(18), dp(20), dp(18), dp(24));
         mainScreen.setGravity(Gravity.FILL_HORIZONTAL);
 
-        // Top Bar
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -246,7 +269,6 @@ public class MainActivity extends AppCompatActivity {
 
         mainScreen.addView(topBar);
 
-        // Middle Clock Card
         LinearLayout centerWrap = new LinearLayout(this);
         centerWrap.setOrientation(LinearLayout.VERTICAL);
         centerWrap.setGravity(Gravity.CENTER);
@@ -299,7 +321,6 @@ public class MainActivity extends AppCompatActivity {
         ));
         mainScreen.addView(centerWrap, centerWrapParams);
 
-        // Big Speak Button
         speakNowBtn = new Button(this);
         speakNowBtn.setAllCaps(false);
         speakNowBtn.setTextColor(bgDark);
@@ -315,7 +336,6 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        // --- SETTINGS SCREEN (NATIVE SCROLL + SPINNERS) ---
         settingsScreen = new ScrollView(this);
         settingsScreen.setBackgroundColor(bgDark);
         settingsScreen.setVisibility(View.GONE);
@@ -324,7 +344,6 @@ public class MainActivity extends AppCompatActivity {
         settingsBody.setOrientation(LinearLayout.VERTICAL);
         settingsBody.setPadding(dp(18), dp(18), dp(18), dp(36));
 
-        // Header
         LinearLayout settingsHeader = new LinearLayout(this);
         settingsHeader.setOrientation(LinearLayout.HORIZONTAL);
         settingsHeader.setGravity(Gravity.CENTER_VERTICAL);
@@ -349,7 +368,6 @@ public class MainActivity extends AppCompatActivity {
 
         settingsBody.addView(settingsHeader);
 
-        // Spinner Fields
         lblLanguage = addSectionLabel(settingsBody);
         spLanguage = addStyledSpinner(settingsBody);
 
@@ -430,7 +448,6 @@ public class MainActivity extends AppCompatActivity {
         testBeatParams.topMargin = dp(8);
         settingsBody.addView(testBeatBtn, testBeatParams);
 
-        // Cancel & Save Row
         LinearLayout bottomRow = new LinearLayout(this);
         bottomRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams bottomRowParams = new LinearLayout.LayoutParams(
@@ -549,23 +566,20 @@ public class MainActivity extends AppCompatActivity {
         lblAlarmTime.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm Time");
         lblAlarmStatus.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm");
 
-        // Language Spinner
         List<String> langItems = new ArrayList<>();
         langItems.add("English");
         langItems.add("ភាសាខ្មែរ");
         spLanguage.setAdapter(makeSpinnerAdapter(langItems));
-        spLanguage.setSelection(isKm ? 1 : 0);
+        safeSetSelection(spLanguage, isKm ? 1 : 0);
 
-        // Format Spinner
         List<String> fmtItems = new ArrayList<>();
         fmtItems.add(isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)");
         fmtItems.add(isKm ? "24 ម៉ោង" : "24 Hours");
         spFormat.setAdapter(makeSpinnerAdapter(fmtItems));
-        spFormat.setSelection("24h".equals(timeFormat) ? 1 : 0);
+        safeSetSelection(spFormat, "24h".equals(timeFormat) ? 1 : 0);
 
-        // Volume Spinner (5% to 100%)
         List<String> volItems = new ArrayList<>();
-        int volIdx = 9; // default 50%
+        int volIdx = 9;
         int idxCounter = 0;
         for (int v = 5; v <= 100; v += 5) {
             volItems.add(v + "%");
@@ -573,9 +587,8 @@ public class MainActivity extends AppCompatActivity {
             idxCounter++;
         }
         spVolume.setAdapter(makeSpinnerAdapter(volItems));
-        spVolume.setSelection(volIdx);
+        safeSetSelection(spVolume, volIdx);
 
-        // Interval Spinner
         List<String> intItems = new ArrayList<>();
         String minWord = isKm ? "នាទី" : "min";
         String offWord = isKm ? "បិទ" : "OFF";
@@ -592,23 +605,20 @@ public class MainActivity extends AppCompatActivity {
         else if (intervalMinutes == 45) intIdx = 2;
         else if (intervalMinutes == 60) intIdx = 3;
         else if (intervalMinutes == 0) intIdx = 4;
-        spInterval.setSelection(intIdx);
+        safeSetSelection(spInterval, intIdx);
 
-        // Voice Spinner
         List<String> voiceItems = new ArrayList<>();
         voiceItems.add("Rose");
         spVoice.setAdapter(makeSpinnerAdapter(voiceItems));
-        spVoice.setSelection(0);
+        safeSetSelection(spVoice, 0);
 
-        // Window Mode Spinner
         List<String> winItems = new ArrayList<>();
         winItems.add(isKm ? "ពេញ 24 ម៉ោង" : "24 Hours");
         winItems.add(isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range");
         spWindowMode.setAdapter(makeSpinnerAdapter(winItems));
-        spWindowMode.setSelection(activeWindowEnabled ? 1 : 0);
+        safeSetSelection(spWindowMode, activeWindowEnabled ? 1 : 0);
         customHoursBox.setVisibility(activeWindowEnabled ? View.VISIBLE : View.GONE);
 
-        // Start & End Hour Spinners
         List<String> hourItems = new ArrayList<>();
         for (int h = 0; h < 24; h++) {
             int h12 = (h % 12 == 0) ? 12 : (h % 12);
@@ -616,18 +626,16 @@ public class MainActivity extends AppCompatActivity {
             hourItems.add(String.format(Locale.US, "%02d:00 (%02d:00 %s)", h, h12, suf));
         }
         spStartHour.setAdapter(makeSpinnerAdapter(hourItems));
-        spStartHour.setSelection(Math.max(0, Math.min(23, startHour)));
+        safeSetSelection(spStartHour, startHour);
         spEndHour.setAdapter(makeSpinnerAdapter(hourItems));
-        spEndHour.setSelection(Math.max(0, Math.min(23, endHour)));
+        safeSetSelection(spEndHour, endHour);
 
-        // Pre-Chime Spinner
         List<String> preChimeItems = new ArrayList<>();
         preChimeItems.add(onWord);
         preChimeItems.add(offWord);
         spPreChime.setAdapter(makeSpinnerAdapter(preChimeItems));
-        spPreChime.setSelection(chimeEnabled ? 0 : 1);
+        safeSetSelection(spPreChime, chimeEnabled ? 0 : 1);
 
-        // Chime Sound Spinner (No .mp3 shown)
         List<String> chimeItems = new ArrayList<>();
         chimeItems.add(isKm ? "ជួងទី ១" : "Chime 1");
         chimeItems.add(isKm ? "ជួងទី ២" : "Chime 2");
@@ -636,11 +644,10 @@ public class MainActivity extends AppCompatActivity {
         int chimeIdx = 0;
         if ("chime2.mp3".equals(chimeSound)) chimeIdx = 1;
         else if ("chime3.mp3".equals(chimeSound)) chimeIdx = 2;
-        spChimeSound.setSelection(chimeIdx);
+        safeSetSelection(spChimeSound, chimeIdx);
 
-        // Alarm Time Spinner (every 5 mins)
         List<String> alarmTimeItems = new ArrayList<>();
-        int alarmIdx = 84; // 07:00
+        int alarmIdx = 84;
         int aCounter = 0;
         for (int h = 0; h < 24; h++) {
             for (int m = 0; m < 60; m += 5) {
@@ -653,14 +660,13 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         spAlarmTime.setAdapter(makeSpinnerAdapter(alarmTimeItems));
-        spAlarmTime.setSelection(alarmIdx);
+        safeSetSelection(spAlarmTime, alarmIdx);
 
-        // Alarm Status Spinner
         List<String> alarmStatusItems = new ArrayList<>();
         alarmStatusItems.add(offWord);
         alarmStatusItems.add(onWord);
         spAlarmStatus.setAdapter(makeSpinnerAdapter(alarmStatusItems));
-        spAlarmStatus.setSelection(alarmEnabled ? 1 : 0);
+        safeSetSelection(spAlarmStatus, alarmEnabled ? 1 : 0);
 
         updateStatusText();
     }
@@ -863,68 +869,74 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void schedulePeriodicAlarm() {
-        AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return;
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
 
-        Intent intent = new Intent(this, ClockAlarmReceiver.class);
-        intent.setAction("com.app.talkingclock.PERIODIC_SPEAK");
-        PendingIntent pi = PendingIntent.getBroadcast(
-                this, 1001, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        am.cancel(pi);
+            Intent intent = new Intent(this, ClockAlarmReceiver.class);
+            intent.setAction("com.app.talkingclock.PERIODIC_SPEAK");
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getBroadcast(this, 1001, intent, flags);
+            am.cancel(pi);
 
-        if (intervalMinutes <= 0) return;
+            if (intervalMinutes <= 0) return;
 
-        Calendar next = Calendar.getInstance();
-        next.set(Calendar.SECOND, 0);
-        next.set(Calendar.MILLISECOND, 0);
-        int curMin = next.get(Calendar.MINUTE);
-        int rem = curMin % intervalMinutes;
-        int addMins = (rem == 0) ? intervalMinutes : (intervalMinutes - rem);
-        next.add(Calendar.MINUTE, addMins);
+            Calendar next = Calendar.getInstance();
+            next.set(Calendar.SECOND, 0);
+            next.set(Calendar.MILLISECOND, 0);
+            int curMin = next.get(Calendar.MINUTE);
+            int rem = curMin % intervalMinutes;
+            int addMins = (rem == 0) ? intervalMinutes : (intervalMinutes - rem);
+            next.add(Calendar.MINUTE, addMins);
 
-        long triggerAt = next.getTimeInMillis();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        } else {
-            am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        }
+            long triggerAt = next.getTimeInMillis();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else {
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } catch (Exception ignored) {}
     }
 
     private void scheduleCustomAlarm() {
-        AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return;
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
 
-        Intent intent = new Intent(this, ClockAlarmReceiver.class);
-        intent.setAction("com.app.talkingclock.CUSTOM_ALARM");
-        PendingIntent pi = PendingIntent.getBroadcast(
-                this, 1002, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        am.cancel(pi);
+            Intent intent = new Intent(this, ClockAlarmReceiver.class);
+            intent.setAction("com.app.talkingclock.CUSTOM_ALARM");
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getBroadcast(this, 1002, intent, flags);
+            am.cancel(pi);
 
-        if (!alarmEnabled) return;
+            if (!alarmEnabled) return;
 
-        String[] parts = alarmTime.split(":");
-        int hour = Integer.parseInt(parts[0]);
-        int minute = Integer.parseInt(parts[1]);
+            String[] parts = alarmTime.split(":");
+            int hour = Integer.parseInt(parts[0]);
+            int minute = Integer.parseInt(parts[1]);
 
-        Calendar target = Calendar.getInstance();
-        target.set(Calendar.HOUR_OF_DAY, hour);
-        target.set(Calendar.MINUTE, minute);
-        target.set(Calendar.SECOND, 0);
-        target.set(Calendar.MILLISECOND, 0);
+            Calendar target = Calendar.getInstance();
+            target.set(Calendar.HOUR_OF_DAY, hour);
+            target.set(Calendar.MINUTE, minute);
+            target.set(Calendar.SECOND, 0);
+            target.set(Calendar.MILLISECOND, 0);
 
-        if (target.getTimeInMillis() <= System.currentTimeMillis()) {
-            target.add(Calendar.DAY_OF_YEAR, 1);
-        }
+            if (target.getTimeInMillis() <= System.currentTimeMillis()) {
+                target.add(Calendar.DAY_OF_YEAR, 1);
+            }
 
-        long triggerAt = target.getTimeInMillis();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        } else {
-            am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        }
+            long triggerAt = target.getTimeInMillis();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else {
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } catch (Exception ignored) {}
     }
 }
