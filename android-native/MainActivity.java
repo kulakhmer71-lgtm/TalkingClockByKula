@@ -9,7 +9,6 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -97,7 +96,7 @@ public class MainActivity extends BridgeActivity {
 
     private String language = "en";
     private String timeFormat = "12h";
-    private String speechStyle = "the_time_is";
+    private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int appVolumePercent = 50;
     private int intervalMinutes = 60;
     private final String voiceProfile = "rose";
@@ -111,9 +110,6 @@ public class MainActivity extends BridgeActivity {
     private boolean alarmEnabled = false;
 
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
-    private final Handler audioHandler = new Handler(Looper.getMainLooper());
-    private MediaPlayer activePlayer;
-    private int playGeneration = 0;
     private TimeAudioPlayer timeAudioPlayer;
 
     private final Runnable clockRunnable = new Runnable() {
@@ -128,7 +124,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
-            timeAudioPlayer = new TimeAudioPlayer();
+            timeAudioPlayer = new TimeAudioPlayer(this);
             loadPreferences();
             timeAudioPlayer.setVolumePercent(appVolumePercent);
             buildNativeUI();
@@ -161,6 +157,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         stopPlayback();
+        if (timeAudioPlayer != null) {
+            timeAudioPlayer.release();
+        }
         super.onDestroy();
     }
 
@@ -195,9 +194,9 @@ public class MainActivity extends BridgeActivity {
         if (!"24h".equals(timeFormat) && !"12h".equals(timeFormat)) {
             timeFormat = "12h";
         }
-        speechStyle = prefs.getString("speechStyle", "the_time_is");
-        if (!"the_time_is".equals(speechStyle) && !"it_is".equals(speechStyle)) {
-            speechStyle = "the_time_is";
+        speechStyle = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
+        if (!TimeAudioPlayer.STYLE_THE_TIME_IS.equals(speechStyle) && !TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle)) {
+            speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
         }
         appVolumePercent = prefs.getInt("appVolumePercent", 50);
         if (appVolumePercent < 5 || appVolumePercent > 100) appVolumePercent = 50;
@@ -575,8 +574,8 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void setDropDownAccessibility(Button btn, String valueText, boolean isKm) {
-        String suffix = isKm ? "បញ្ជីទម្លាក់ចុះ" : "drop down list";
-        btn.setText(valueText + "  ▼");
+        String suffix = isKm ? "Dropdown" : "drop down list";
+        btn.setText(valueText + "  v");
         btn.setContentDescription(valueText + ", " + suffix);
     }
 
@@ -592,7 +591,7 @@ public class MainActivity extends BridgeActivity {
             cb.onSelected(which);
             dialog.dismiss();
         });
-        builder.setNegativeButton("km".equals(language) ? "បិទ" : "Close", null);
+        builder.setNegativeButton("km".equals(language) ? "Close" : "Close", null);
         builder.show();
     }
 
@@ -603,81 +602,81 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String getIntervalLabel(int mins, boolean isKm) {
-        if (mins == 0) return isKm ? "បិទ" : "OFF";
-        return mins + (isKm ? " នាទី" : " min");
+        if (mins == 0) return isKm ? "OFF" : "OFF";
+        return mins + (isKm ? " min" : " min");
     }
 
     private String getChimeLabel(String file, boolean isKm) {
-        if ("chime2.mp3".equals(file)) return isKm ? "ជួងទី ២" : "Chime 2";
-        if ("chime3.mp3".equals(file)) return isKm ? "ជួងទី ៣" : "Chime 3";
-        return isKm ? "ជួងទី ១" : "Chime 1";
+        if ("chime2.mp3".equals(file)) return isKm ? "Chime 2" : "Chime 2";
+        if ("chime3.mp3".equals(file)) return isKm ? "Chime 3" : "Chime 3";
+        return isKm ? "Chime 1" : "Chime 1";
     }
 
     private String getSpeechStyleLabel(String style, boolean isKm) {
-        if ("it_is".equals(style)) return "It is";
+        if (TimeAudioPlayer.STYLE_IT_IS.equals(style)) return "It is";
         return "The time is";
     }
 
     private void applyLanguageAndValues() {
         boolean isKm = "km".equals(language);
-        String onWord = isKm ? "បើក" : "ON";
-        String offWord = isKm ? "បិទ" : "OFF";
+        String onWord = isKm ? "ON" : "ON";
+        String offWord = isKm ? "OFF" : "OFF";
 
-        openSettingsBtn.setText(isKm ? "ការកំណត់" : "Settings");
-        backBtn.setText(isKm ? "ត្រឡប់" : "Back");
-        settingsTitleText.setText(isKm ? "ការកំណត់" : "Settings");
-        speakNowBtn.setText(isKm ? "ប្រាប់ម៉ោងឥឡូវ" : "ANNOUNCE TIME");
-        testChimeBtn.setText(isKm ? "សាកសំឡេងជួង" : "Test Chime");
-        testBeatBtn.setText(isKm ? "សាកសំឡេងរោទ៍" : "Test Alarm");
-        cancelSettingsBtn.setText(isKm ? "បោះបង់" : "Cancel");
-        saveSettingsBtn.setText(isKm ? "រក្សាទុក" : "Save");
+        openSettingsBtn.setText(isKm ? "Settings" : "Settings");
+        backBtn.setText(isKm ? "Back" : "Back");
+        settingsTitleText.setText(isKm ? "Settings" : "Settings");
+        speakNowBtn.setText(isKm ? "ANNOUNCE TIME" : "ANNOUNCE TIME");
+        testChimeBtn.setText(isKm ? "Test Chime" : "Test Chime");
+        testBeatBtn.setText(isKm ? "Test Alarm" : "Test Alarm");
+        cancelSettingsBtn.setText(isKm ? "Cancel" : "Cancel");
+        saveSettingsBtn.setText(isKm ? "Save" : "Save");
 
-        lblLanguage.setText(isKm ? "ភាសា" : "Language");
-        setDropDownAccessibility(btnLanguage, isKm ? "ភាសាខ្មែរ" : "English", isKm);
+        lblLanguage.setText(isKm ? "Language" : "Language");
+        setDropDownAccessibility(btnLanguage, isKm ? "Khmer (EN UI)" : "English", isKm);
 
-        lblFormat.setText(isKm ? "ទម្រង់ម៉ោង" : "Time Format");
+        lblFormat.setText(isKm ? "Time Format" : "Time Format");
         String fmtVal = "24h".equals(timeFormat)
-                ? (isKm ? "24 ម៉ោង" : "24 Hours")
-                : (isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)");
+                ? (isKm ? "24 Hours" : "24 Hours")
+                : (isKm ? "12 Hours (AM / PM)" : "12 Hours (AM / PM)");
         setDropDownAccessibility(btnFormat, fmtVal, isKm);
 
-        lblSpeechStyle.setText(isKm ? "ស្តាយនិយាយ" : "Speech Style");
+        lblSpeechStyle.setText(isKm ? "Speech Style" : "Speech Style");
         setDropDownAccessibility(btnSpeechStyle, getSpeechStyleLabel(speechStyle, isKm), isKm);
 
-        lblVolume.setText(isKm ? "កម្រិតសំឡេងកម្មវិធី (5% - 100%)" : "App Volume (5% - 100%)");
+        lblVolume.setText(isKm ? "App Volume (5% - 100%)" : "App Volume (5% - 100%)");
         setDropDownAccessibility(btnVolume, appVolumePercent + "%", isKm);
 
-        lblInterval.setText(isKm ? "រយៈពេលប្រាប់ម៉ោង" : "Announcement Interval");
+        lblInterval.setText(isKm ? "Announcement Interval" : "Announcement Interval");
         setDropDownAccessibility(btnInterval, getIntervalLabel(intervalMinutes, isKm), isKm);
 
-        lblVoice.setText(isKm ? "សំឡេងអ្នកអាន" : "Voice");
+        lblVoice.setText(isKm ? "Voice" : "Voice");
         setDropDownAccessibility(btnVoice, "Rose", isKm);
 
-        lblWindowMode.setText(isKm ? "ចន្លោះម៉ោងអាន" : "Active Window");
+        lblWindowMode.setText(isKm ? "Active Window" : "Active Window");
         String winVal = activeWindowEnabled
-                ? (isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range")
-                : (isKm ? "ពេញ 24 ម៉ោង" : "24 Hours");
+                ? (isKm ? "Custom Range" : "Custom Range")
+                : (isKm ? "24 Hours" : "24 Hours");
         setDropDownAccessibility(btnWindowMode, winVal, isKm);
 
         customHoursBox.setVisibility(activeWindowEnabled ? View.VISIBLE : View.GONE);
-        lblStartHour.setText(isKm ? "ចាប់ពីម៉ោង" : "Start Hour");
+        lblStartHour.setText(isKm ? "Start Hour" : "Start Hour");
         setDropDownAccessibility(btnStartHour, formatHourOption(startHour), isKm);
-        lblEndHour.setText(isKm ? "ដល់ម៉ោង" : "End Hour");
+        lblEndHour.setText(isKm ? "End Hour" : "End Hour");
         setDropDownAccessibility(btnEndHour, formatHourOption(endHour), isKm);
 
-        lblPreChime.setText(isKm ? "ជួងមុនអាន" : "Pre-Chime");
+        lblPreChime.setText(isKm ? "Pre-Chime" : "Pre-Chime");
         setDropDownAccessibility(btnPreChime, chimeEnabled ? onWord : offWord, isKm);
 
-        lblChimeSound.setText(isKm ? "សំឡេងជួង" : "Chime Sound");
+        lblChimeSound.setText(isKm ? "Chime Sound" : "Chime Sound");
         setDropDownAccessibility(btnChimeSound, getChimeLabel(chimeSound, isKm), isKm);
 
-        lblAlarmSound.setText(isKm ? "សំឡេងរោទ៍" : "Alarm Sound");
+        lblAlarmSound.setText(isKm ? "Alarm Sound" : "Alarm Sound");
         setDropDownAccessibility(btnAlarmSound, alarmSound, isKm);
 
-        lblAlarmTime.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm Time");
+        lblAlarmTime.setText(isKm ? "Alarm Time" : "Alarm Time");
         setDropDownAccessibility(btnAlarmTime, alarmTime, isKm);
 
-        lblAlarmStatus.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm");
+        lblAlarmStatus.setText(isKm ? "Alarm" : "Alarm");
         setDropDownAccessibility(btnAlarmStatus, alarmEnabled ? onWord : offWord, isKm);
 
         updateStatusText();
@@ -707,7 +706,7 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnLanguage.setOnClickListener(v -> {
-            String[] opts = new String[]{"English", "ភាសាខ្មែរ"};
+            String[] opts = new String[]{"English", "Khmer"};
             showDialogList(lblLanguage.getText().toString(), opts, "km".equals(language) ? 1 : 0, idx -> {
                 language = (idx == 1) ? "km" : "en";
                 applyLanguageAndValues();
@@ -717,8 +716,8 @@ public class MainActivity extends BridgeActivity {
         btnFormat.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{
-                    isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)",
-                    isKm ? "24 ម៉ោង" : "24 Hours"
+                    isKm ? "12 Hours (AM / PM)" : "12 Hours (AM / PM)",
+                    isKm ? "24 Hours" : "24 Hours"
             };
             showDialogList(lblFormat.getText().toString(), opts, "24h".equals(timeFormat) ? 1 : 0, idx -> {
                 timeFormat = (idx == 1) ? "24h" : "12h";
@@ -730,13 +729,13 @@ public class MainActivity extends BridgeActivity {
         btnSpeechStyle.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{
-                    getSpeechStyleLabel("the_time_is", isKm),
-                    getSpeechStyleLabel("it_is", isKm)
+                    getSpeechStyleLabel(TimeAudioPlayer.STYLE_THE_TIME_IS, isKm),
+                    getSpeechStyleLabel(TimeAudioPlayer.STYLE_IT_IS, isKm)
             };
-            int cur = "it_is".equals(speechStyle) ? 1 : 0;
+            int cur = TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle) ? 1 : 0;
 
             showDialogList(lblSpeechStyle.getText().toString(), opts, cur, idx -> {
-                speechStyle = (idx == 1) ? "it_is" : "the_time_is";
+                speechStyle = (idx == 1) ? TimeAudioPlayer.STYLE_IT_IS : TimeAudioPlayer.STYLE_THE_TIME_IS;
                 applyLanguageAndValues();
             });
         });
@@ -760,13 +759,13 @@ public class MainActivity extends BridgeActivity {
 
         btnInterval.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
-            String minWord = isKm ? " នាទី" : " min";
+            String minWord = isKm ? " min" : " min";
             String[] opts = new String[]{
                     "15" + minWord,
                     "30" + minWord,
                     "45" + minWord,
                     "60" + minWord,
-                    isKm ? "បិទ" : "OFF"
+                    isKm ? "OFF" : "OFF"
             };
             int cur = 3;
             if (intervalMinutes == 15) cur = 0;
@@ -795,8 +794,8 @@ public class MainActivity extends BridgeActivity {
         btnWindowMode.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{
-                    isKm ? "ពេញ 24 ម៉ោង" : "24 Hours",
-                    isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range"
+                    isKm ? "24 Hours" : "24 Hours",
+                    isKm ? "Custom Range" : "Custom Range"
             };
             showDialogList(lblWindowMode.getText().toString(), opts, activeWindowEnabled ? 1 : 0, idx -> {
                 activeWindowEnabled = (idx == 1);
@@ -824,7 +823,7 @@ public class MainActivity extends BridgeActivity {
 
         btnPreChime.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
-            String[] opts = new String[]{isKm ? "បើក" : "ON", isKm ? "បិទ" : "OFF"};
+            String[] opts = new String[]{isKm ? "ON" : "ON", isKm ? "OFF" : "OFF"};
             showDialogList(lblPreChime.getText().toString(), opts, chimeEnabled ? 0 : 1, idx -> {
                 chimeEnabled = (idx == 0);
                 applyLanguageAndValues();
@@ -834,9 +833,9 @@ public class MainActivity extends BridgeActivity {
         btnChimeSound.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{
-                    isKm ? "ជួងទី ១" : "Chime 1",
-                    isKm ? "ជួងទី ២" : "Chime 2",
-                    isKm ? "ជួងទី ៣" : "Chime 3"
+                    isKm ? "Chime 1" : "Chime 1",
+                    isKm ? "Chime 2" : "Chime 2",
+                    isKm ? "Chime 3" : "Chime 3"
             };
             int cur = 0;
             if ("chime2.mp3".equals(chimeSound)) cur = 1;
@@ -881,7 +880,7 @@ public class MainActivity extends BridgeActivity {
 
         btnAlarmStatus.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
-            String[] opts = new String[]{isKm ? "បិទ" : "OFF", isKm ? "បើក" : "ON"};
+            String[] opts = new String[]{isKm ? "OFF" : "OFF", isKm ? "ON" : "ON"};
             showDialogList(lblAlarmStatus.getText().toString(), opts, alarmEnabled ? 1 : 0, idx -> {
                 alarmEnabled = (idx == 1);
                 applyLanguageAndValues();
@@ -961,13 +960,13 @@ public class MainActivity extends BridgeActivity {
     private void updateStatusText() {
         boolean isKm = "km".equals(language);
         if (alarmEnabled) {
-            statusDisplayText.setText((isKm ? "ម៉ោងរោទ៍បើក៖ " : "Alarm ON: ") + alarmTime + " (" + alarmSound + ")");
+            statusDisplayText.setText((isKm ? "Alarm ON: " : "Alarm ON: ") + alarmTime + " (" + alarmSound + ")");
             return;
         }
         String base = (intervalMinutes == 0)
-                ? (isKm ? "រៀងរាល់៖ បិទ" : "Every: OFF")
-                : (isKm ? ("រៀងរាល់៖ " + intervalMinutes + " នាទី") : ("Every: " + intervalMinutes + " min"));
-        String volPart = (isKm ? "សំឡេង៖ " : "Vol: ") + appVolumePercent + "%";
+                ? (isKm ? "Every: OFF" : "Every: OFF")
+                : (isKm ? ("Every: " + intervalMinutes + " min") : ("Every: " + intervalMinutes + " min"));
+        String volPart = (isKm ? "Vol: " : "Vol: ") + appVolumePercent + "%";
         if (activeWindowEnabled) {
             statusDisplayText.setText(String.format(Locale.US, "%s • %s (%02d:00-%02d:00)", base, volPart, startHour, endHour));
         } else {
@@ -981,33 +980,24 @@ public class MainActivity extends BridgeActivity {
         timeAudioPlayer.setVolumePercent(appVolumePercent);
 
         boolean is24Hour = "24h".equals(timeFormat);
-        boolean includePrefix = "the_time_is".equals(speechStyle);
+        boolean includePrefix = true;
         int chimeNum = (withChime && chimeEnabled) ? extractChimeNumber(chimeSound) : 0;
 
         statusDisplayText.setText("Speaking...");
         if (chimeNum > 0) {
-            timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includePrefix, () ->
+            timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includePrefix, speechStyle, () ->
                     runOnUiThread(this::updateStatusText)
             );
         } else {
-            timeAudioPlayer.speakCurrentTime(this, is24Hour, includePrefix, () ->
+            timeAudioPlayer.speakCurrentTime(this, is24Hour, includePrefix, speechStyle, () ->
                     runOnUiThread(this::updateStatusText)
             );
         }
     }
 
     private void stopPlayback() {
-        playGeneration++;
-        audioHandler.removeCallbacksAndMessages(null);
         if (timeAudioPlayer != null) {
             timeAudioPlayer.stop();
-        }
-        if (activePlayer != null) {
-            try {
-                if (activePlayer.isPlaying()) activePlayer.stop();
-                activePlayer.release();
-            } catch (Throwable ignored) {}
-            activePlayer = null;
         }
     }
 
