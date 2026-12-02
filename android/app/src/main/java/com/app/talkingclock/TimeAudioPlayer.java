@@ -25,7 +25,18 @@ public class TimeAudioPlayer {
     public static final String STYLE_THE_TIME_IS = "the_time_is";
     public static final String STYLE_IT_IS = "it_is";
 
-    private static final String ALARM_FOLDER = "alarm";
+    private static final String[] ALARM_CANDIDATE_FOLDERS = new String[]{
+            "audio/alarm",
+            "alarm"
+    };
+
+    private static final String[] CHIME_CANDIDATE_FOLDERS = new String[]{
+            "audio/chimes",
+            "audio/chime",
+            "chimes",
+            "chime"
+    };
+
     private static final String[] VOICE_CANDIDATE_FOLDERS = new String[]{
             "audio/voices/rose",
             "voices/en/rose",
@@ -94,9 +105,22 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         releasePlayerOnly();
 
-        String mp3Path = "chime" + safeNum + ".mp3";
-        String wavPath = "chime" + safeNum + ".wav";
-        playAssetWithFallback(resolved, mp3Path, wavPath, token, listener);
+        for (String folder : CHIME_CANDIDATE_FOLDERS) {
+            String[] candidates = new String[]{
+                    folder + "/chime" + safeNum + ".mp3",
+                    folder + "/chime_" + safeNum + ".mp3",
+                    folder + "/" + safeNum + ".mp3"
+            };
+            for (String path : candidates) {
+                if (assetExists(resolved, path)) {
+                    playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
+                    return;
+                }
+            }
+        }
+
+        Log.w(TAG, "Chime mp3 asset not found for chime " + safeNum);
+        notifyComplete(listener);
     }
 
     public void testAlarmSound(Context ctx, String alarmName, OnCompleteListener listener) {
@@ -108,10 +132,26 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         releasePlayerOnly();
 
-        String normalizedName = normalizeAlarmName(alarmName.trim());
-        String mp3Path = ALARM_FOLDER + "/" + normalizedName + ".mp3";
-        String wavPath = ALARM_FOLDER + "/" + normalizedName + ".wav";
-        playAssetWithFallback(resolved, mp3Path, wavPath, token, listener);
+        String trimmed = alarmName.trim();
+        String titleCase = normalizeAlarmName(trimmed);
+        String lowerCase = trimmed.toLowerCase(Locale.US);
+
+        for (String folder : ALARM_CANDIDATE_FOLDERS) {
+            String[] candidates = new String[]{
+                    folder + "/" + titleCase + ".mp3",
+                    folder + "/" + lowerCase + ".mp3",
+                    folder + "/" + trimmed + ".mp3"
+            };
+            for (String path : candidates) {
+                if (assetExists(resolved, path)) {
+                    playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
+                    return;
+                }
+            }
+        }
+
+        Log.w(TAG, "Alarm mp3 asset not found for: " + alarmName);
+        notifyComplete(listener);
     }
 
     public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includePrefix, OnCompleteListener listener) {
@@ -129,7 +169,7 @@ public class TimeAudioPlayer {
         releasePlayerOnly();
 
         String voiceFolder = resolveVoiceFolder(resolved);
-        List<String> queue = buildTimeQueue(voiceFolder, is24Hour, includePrefix, speechStyle);
+        List<String> queue = buildTimeQueue(resolved, voiceFolder, is24Hour, includePrefix, speechStyle);
         if (queue.isEmpty()) {
             notifyComplete(listener);
             return;
@@ -157,14 +197,37 @@ public class TimeAudioPlayer {
 
     private String resolveVoiceFolder(Context ctx) {
         for (String candidate : VOICE_CANDIDATE_FOLDERS) {
-            if (assetExists(ctx, candidate + "/1.mp3") || assetExists(ctx, candidate + "/the_time_is.mp3")) {
+            if (assetExists(ctx, candidate + "/1.mp3")
+                    || assetExists(ctx, candidate + "/the_time_is.mp3")
+                    || assetExists(ctx, candidate + "/it_is.mp3")) {
                 return candidate;
             }
         }
         return VOICE_CANDIDATE_FOLDERS[0];
     }
 
-    private List<String> buildTimeQueue(String baseFolder, boolean is24Hour, boolean includePrefix, String speechStyle) {
+    private String resolvePrefixAsset(Context ctx, String baseFolder, String speechStyle) {
+        String[] candidates = STYLE_IT_IS.equals(speechStyle)
+                ? new String[]{
+                        baseFolder + "/it_is.mp3",
+                        baseFolder + "/itis.mp3",
+                        baseFolder + "/it-is.mp3"
+                }
+                : new String[]{
+                        baseFolder + "/the_time_is.mp3",
+                        baseFolder + "/thetimeis.mp3",
+                        baseFolder + "/the-time-is.mp3"
+                };
+
+        for (String path : candidates) {
+            if (assetExists(ctx, path)) {
+                return path;
+            }
+        }
+        return candidates[0];
+    }
+
+    private List<String> buildTimeQueue(Context ctx, String baseFolder, boolean is24Hour, boolean includePrefix, String speechStyle) {
         Calendar now = Calendar.getInstance();
         int rawHour = now.get(Calendar.HOUR_OF_DAY);
         int minute = now.get(Calendar.MINUTE);
@@ -172,8 +235,7 @@ public class TimeAudioPlayer {
         List<String> items = new ArrayList<>();
 
         if (includePrefix) {
-            String prefixFile = STYLE_IT_IS.equals(speechStyle) ? "it_is.mp3" : "the_time_is.mp3";
-            items.add(baseFolder + "/" + prefixFile);
+            items.add(resolvePrefixAsset(ctx, baseFolder, speechStyle));
         }
 
         if (is24Hour) {
@@ -234,20 +296,6 @@ public class TimeAudioPlayer {
         }
 
         playSingleAsset(ctx, path, token, () -> playQueueAtIndex(ctx, queue, index + 1, token, listener));
-    }
-
-    private void playAssetWithFallback(Context ctx, String primaryPath, String fallbackPath, int token, OnCompleteListener listener) {
-        if (token != playbackToken) {
-            return;
-        }
-        if (assetExists(ctx, primaryPath)) {
-            playSingleAsset(ctx, primaryPath, token, () -> notifyComplete(listener));
-        } else if (fallbackPath != null && assetExists(ctx, fallbackPath)) {
-            playSingleAsset(ctx, fallbackPath, token, () -> notifyComplete(listener));
-        } else {
-            Log.w(TAG, "Audio asset not found: " + primaryPath);
-            notifyComplete(listener);
-        }
     }
 
     private void playSingleAsset(Context ctx, String assetPath, Integer token, Runnable onDone) {
