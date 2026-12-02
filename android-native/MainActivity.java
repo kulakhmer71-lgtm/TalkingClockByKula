@@ -58,6 +58,9 @@ public class MainActivity extends BridgeActivity {
     private TextView lblFormat;
     private Button btnFormat;
 
+    private TextView lblSpeechStyle;
+    private Button btnSpeechStyle;
+
     private TextView lblVolume;
     private Button btnVolume;
 
@@ -95,6 +98,7 @@ public class MainActivity extends BridgeActivity {
 
     private String language = "en";
     private String timeFormat = "12h";
+    private String speechStyle = "the_time_is";
     private int appVolumePercent = 50;
     private int intervalMinutes = 60;
     private final String voiceProfile = "rose";
@@ -188,6 +192,10 @@ public class MainActivity extends BridgeActivity {
         if (!"24h".equals(timeFormat) && !"12h".equals(timeFormat)) {
             timeFormat = "12h";
         }
+        speechStyle = prefs.getString("speechStyle", "the_time_is");
+        if (!"the_time_is".equals(speechStyle) && !"it_is".equals(speechStyle)) {
+            speechStyle = "the_time_is";
+        }
         appVolumePercent = prefs.getInt("appVolumePercent", 50);
         if (appVolumePercent < 5 || appVolumePercent > 100) appVolumePercent = 50;
 
@@ -205,6 +213,7 @@ public class MainActivity extends BridgeActivity {
         SharedPreferences.Editor ed = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit();
         ed.putString("language", language);
         ed.putString("timeFormat", timeFormat);
+        ed.putString("speechStyle", speechStyle);
         ed.putInt("appVolumePercent", appVolumePercent);
         ed.putInt("intervalMinutes", intervalMinutes);
         ed.putString("voiceProfile", voiceProfile);
@@ -330,12 +339,12 @@ public class MainActivity extends BridgeActivity {
 
         LinearLayout settingsBody = new LinearLayout(this);
         settingsBody.setOrientation(LinearLayout.VERTICAL);
-        settingsBody.setPadding(dp(18), dp(18), dp(18), dp(36));
+        settingsBody.setPadding(dp(16), dp(16), dp(16), dp(36));
 
         LinearLayout settingsHeader = new LinearLayout(this);
         settingsHeader.setOrientation(LinearLayout.HORIZONTAL);
         settingsHeader.setGravity(Gravity.CENTER_VERTICAL);
-        settingsHeader.setPadding(0, 0, 0, dp(14));
+        settingsHeader.setPadding(dp(4), dp(4), dp(4), dp(12));
 
         settingsTitleText = new TextView(this);
         settingsTitleText.setTextColor(goldCol);
@@ -356,23 +365,33 @@ public class MainActivity extends BridgeActivity {
 
         settingsBody.addView(settingsHeader);
 
-        lblLanguage = addSectionLabel(settingsBody);
-        btnLanguage = addListSelectorButton(settingsBody);
+        SelectorField fLang = addSettingBox(settingsBody);
+        lblLanguage = fLang.label;
+        btnLanguage = fLang.button;
 
-        lblFormat = addSectionLabel(settingsBody);
-        btnFormat = addListSelectorButton(settingsBody);
+        SelectorField fFmt = addSettingBox(settingsBody);
+        lblFormat = fFmt.label;
+        btnFormat = fFmt.button;
 
-        lblVolume = addSectionLabel(settingsBody);
-        btnVolume = addListSelectorButton(settingsBody);
+        SelectorField fStyle = addSettingBox(settingsBody);
+        lblSpeechStyle = fStyle.label;
+        btnSpeechStyle = fStyle.button;
 
-        lblInterval = addSectionLabel(settingsBody);
-        btnInterval = addListSelectorButton(settingsBody);
+        SelectorField fVol = addSettingBox(settingsBody);
+        lblVolume = fVol.label;
+        btnVolume = fVol.button;
 
-        lblVoice = addSectionLabel(settingsBody);
-        btnVoice = addListSelectorButton(settingsBody);
+        SelectorField fInt = addSettingBox(settingsBody);
+        lblInterval = fInt.label;
+        btnInterval = fInt.button;
 
-        lblWindowMode = addSectionLabel(settingsBody);
-        btnWindowMode = addListSelectorButton(settingsBody);
+        SelectorField fVoice = addSettingBox(settingsBody);
+        lblVoice = fVoice.label;
+        btnVoice = fVoice.button;
+
+        SelectorField fWin = addSettingBox(settingsBody);
+        lblWindowMode = fWin.label;
+        btnWindowMode = fWin.button;
 
         customHoursBox = new LinearLayout(this);
         customHoursBox.setOrientation(LinearLayout.HORIZONTAL);
@@ -382,66 +401,74 @@ public class MainActivity extends BridgeActivity {
         );
         pairParams.topMargin = dp(8);
 
-        LinearLayout startCol = new LinearLayout(this);
-        startCol.setOrientation(LinearLayout.VERTICAL);
-        lblStartHour = addSectionLabel(startCol);
-        btnStartHour = addListSelectorButton(startCol);
+        LinearLayout startWrap = new LinearLayout(this);
+        startWrap.setOrientation(LinearLayout.VERTICAL);
+        SelectorField fStart = addSettingBox(startWrap);
+        lblStartHour = fStart.label;
+        btnStartHour = fStart.button;
         LinearLayout.LayoutParams colLeftParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        colLeftParams.rightMargin = dp(6);
-        customHoursBox.addView(startCol, colLeftParams);
+        colLeftParams.rightMargin = dp(5);
+        customHoursBox.addView(startWrap, colLeftParams);
 
-        LinearLayout endCol = new LinearLayout(this);
-        endCol.setOrientation(LinearLayout.VERTICAL);
-        lblEndHour = addSectionLabel(endCol);
-        btnEndHour = addListSelectorButton(endCol);
+        LinearLayout endWrap = new LinearLayout(this);
+        endWrap.setOrientation(LinearLayout.VERTICAL);
+        SelectorField fEnd = addSettingBox(endWrap);
+        lblEndHour = fEnd.label;
+        btnEndHour = fEnd.button;
         LinearLayout.LayoutParams colRightParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        colRightParams.leftMargin = dp(6);
-        customHoursBox.addView(endCol, colRightParams);
+        colRightParams.leftMargin = dp(5);
+        customHoursBox.addView(endWrap, colRightParams);
 
         settingsBody.addView(customHoursBox, pairParams);
 
-        lblPreChime = addSectionLabel(settingsBody);
-        btnPreChime = addListSelectorButton(settingsBody);
+        SelectorField fPreChime = addSettingBox(settingsBody);
+        lblPreChime = fPreChime.label;
+        btnPreChime = fPreChime.button;
 
-        lblChimeSound = addSectionLabel(settingsBody);
-        btnChimeSound = addListSelectorButton(settingsBody);
+        LinearLayout chimeGroupCard = createGroupBox(settingsBody);
+        SelectorField fChimeSound = addSettingBox(chimeGroupCard);
+        lblChimeSound = fChimeSound.label;
+        btnChimeSound = fChimeSound.button;
 
         testChimeBtn = new Button(this);
         testChimeBtn.setAllCaps(false);
         testChimeBtn.setTextColor(Color.WHITE);
         testChimeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         testChimeBtn.setTypeface(null, Typeface.BOLD);
-        testChimeBtn.setBackground(makeCardBg(btnBg, borderCol, 14));
+        testChimeBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
         LinearLayout.LayoutParams testChimeParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
         );
-        testChimeParams.topMargin = dp(8);
-        settingsBody.addView(testChimeBtn, testChimeParams);
+        testChimeParams.topMargin = dp(10);
+        chimeGroupCard.addView(testChimeBtn, testChimeParams);
 
-        lblAlarmTime = addSectionLabel(settingsBody);
-        btnAlarmTime = addListSelectorButton(settingsBody);
+        LinearLayout alarmGroupCard = createGroupBox(settingsBody);
+        SelectorField fAlarmTime = addSettingBox(alarmGroupCard);
+        lblAlarmTime = fAlarmTime.label;
+        btnAlarmTime = fAlarmTime.button;
 
-        lblAlarmStatus = addSectionLabel(settingsBody);
-        btnAlarmStatus = addListSelectorButton(settingsBody);
+        SelectorField fAlarmStatus = addSettingBox(alarmGroupCard);
+        lblAlarmStatus = fAlarmStatus.label;
+        btnAlarmStatus = fAlarmStatus.button;
 
         testBeatBtn = new Button(this);
         testBeatBtn.setAllCaps(false);
         testBeatBtn.setTextColor(Color.WHITE);
         testBeatBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         testBeatBtn.setTypeface(null, Typeface.BOLD);
-        testBeatBtn.setBackground(makeCardBg(btnBg, borderCol, 14));
+        testBeatBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
         LinearLayout.LayoutParams testBeatParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
         );
-        testBeatParams.topMargin = dp(8);
-        settingsBody.addView(testBeatBtn, testBeatParams);
+        testBeatParams.topMargin = dp(10);
+        alarmGroupCard.addView(testBeatBtn, testBeatParams);
 
         LinearLayout bottomRow = new LinearLayout(this);
         bottomRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams bottomRowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        bottomRowParams.topMargin = dp(22);
+        bottomRowParams.topMargin = dp(20);
 
         cancelSettingsBtn = new Button(this);
         cancelSettingsBtn.setAllCaps(false);
@@ -474,21 +501,48 @@ public class MainActivity extends BridgeActivity {
         bindListeners();
     }
 
-    private TextView addSectionLabel(LinearLayout parent) {
-        TextView tv = new TextView(this);
-        tv.setTextColor(Color.parseColor("#E2E8F0"));
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        tv.setTypeface(null, Typeface.BOLD);
+    private LinearLayout createGroupBox(LinearLayout parent) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(8), dp(12), dp(12));
+        box.setBackground(makeCardBg(Color.parseColor("#0D1626"), Color.parseColor("#243759"), 16));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        lp.topMargin = dp(14);
-        lp.bottomMargin = dp(6);
-        parent.addView(tv, lp);
-        return tv;
+        lp.topMargin = dp(10);
+        parent.addView(box, lp);
+        return box;
     }
 
-    private Button addListSelectorButton(LinearLayout parent) {
+    private static class SelectorField {
+        final TextView label;
+        final Button button;
+        SelectorField(TextView label, Button button) {
+            this.label = label;
+            this.button = button;
+        }
+    }
+
+    private SelectorField addSettingBox(LinearLayout parent) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(10), dp(12), dp(12));
+        box.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 16));
+        LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        boxLp.topMargin = dp(8);
+
+        TextView tv = new TextView(this);
+        tv.setTextColor(Color.parseColor("#CBD5E1"));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tv.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        tvLp.bottomMargin = dp(6);
+        box.addView(tv, tvLp);
+
         Button b = new Button(this);
         b.setAllCaps(false);
         b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -496,12 +550,14 @@ public class MainActivity extends BridgeActivity {
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         b.setTypeface(null, Typeface.BOLD);
         b.setPadding(dp(14), dp(10), dp(14), dp(10));
-        b.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#2E456E"), 14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
+        b.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 12));
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
         );
-        parent.addView(b, lp);
-        return b;
+        box.addView(b, bLp);
+
+        parent.addView(box, boxLp);
+        return new SelectorField(tv, b);
     }
 
     private interface ChoiceCallback {
@@ -537,6 +593,11 @@ public class MainActivity extends BridgeActivity {
         return isKm ? "ជួងទី ១" : "Chime 1";
     }
 
+    private String getSpeechStyleLabel(String style, boolean isKm) {
+        if ("it_is".equals(style)) return "It is";
+        return "The time is";
+    }
+
     private void applyLanguageAndValues() {
         boolean isKm = "km".equals(language);
         String onWord = isKm ? "បើក" : "ON";
@@ -556,6 +617,9 @@ public class MainActivity extends BridgeActivity {
 
         lblFormat.setText(isKm ? "ទម្រង់ម៉ោង" : "Time Format");
         btnFormat.setText(("24h".equals(timeFormat) ? (isKm ? "24 ម៉ោង" : "24 Hours") : (isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)")) + "  ▼");
+
+        lblSpeechStyle.setText(isKm ? "ស្តាយនិយាយ" : "Speech Style");
+        btnSpeechStyle.setText(getSpeechStyleLabel(speechStyle, isKm) + "  ▼");
 
         lblVolume.setText(isKm ? "កម្រិតសំឡេងកម្មវិធី (5% - 100%)" : "App Volume (5% - 100%)");
         btnVolume.setText(appVolumePercent + "%  ▼");
@@ -626,6 +690,20 @@ public class MainActivity extends BridgeActivity {
                 timeFormat = (idx == 1) ? "24h" : "12h";
                 applyLanguageAndValues();
                 updateClockUI();
+            });
+        });
+
+        btnSpeechStyle.setOnClickListener(v -> {
+            boolean isKm = "km".equals(language);
+            String[] opts = new String[]{
+                    getSpeechStyleLabel("the_time_is", isKm),
+                    getSpeechStyleLabel("it_is", isKm)
+            };
+            int cur = "it_is".equals(speechStyle) ? 1 : 0;
+
+            showSingleChoiceList(lblSpeechStyle.getText().toString(), opts, cur, idx -> {
+                speechStyle = (idx == 1) ? "it_is" : "the_time_is";
+                applyLanguageAndValues();
             });
         });
 
@@ -823,6 +901,17 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private String resolvePrefixAssetPath(String folder) {
+        String candidate = folder + "/prefix_" + speechStyle + ".mp3";
+        try {
+            AssetFileDescriptor afd = getAssets().openFd(candidate);
+            afd.close();
+            return candidate;
+        } catch (Throwable ignored) {
+            return folder + "/prefix.mp3";
+        }
+    }
+
     private void announceCurrentTime(boolean withChime) {
         Calendar now = Calendar.getInstance();
         int rawH = now.get(Calendar.HOUR_OF_DAY);
@@ -840,7 +929,7 @@ public class MainActivity extends BridgeActivity {
         if (withChime && chimeEnabled) {
             playlist.add("public/audio/" + chimeSound);
         }
-        playlist.add(folder + "/prefix.mp3");
+        playlist.add(resolvePrefixAssetPath(folder));
         playlist.add(String.format(Locale.US, "%s/hour_%02d.mp3", folder, spokenH));
         playlist.add(folder + "/connector.mp3");
         playlist.add(String.format(Locale.US, "%s/min_%02d.mp3", folder, m));
