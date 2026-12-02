@@ -19,12 +19,18 @@ import java.util.Locale;
 public class TimeAudioPlayer {
     private static final String TAG = "TimeAudioPlayer";
 
-    // ឈ្មោះសំឡេងក្នុង folder alarm (ផ្ដើមដោយអក្សរធំពីមុខ)
     public static final String ALARM_ROOSTER = "Rooster";
     public static final String ALARM_BEEP = "Beep";
 
+    public static final String STYLE_THE_TIME_IS = "the_time_is";
+    public static final String STYLE_IT_IS = "it_is";
+
     private static final String ALARM_FOLDER = "alarm";
-    private static final String VOICE_BASE_FOLDER = "voices/en/rose";
+    private static final String[] VOICE_CANDIDATE_FOLDERS = new String[]{
+            "audio/voices/rose",
+            "voices/en/rose",
+            "voices/rose"
+    };
 
     public interface OnCompleteListener {
         void onComplete();
@@ -109,6 +115,10 @@ public class TimeAudioPlayer {
     }
 
     public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includePrefix, OnCompleteListener listener) {
+        speakCurrentTime(ctx, is24Hour, includePrefix, STYLE_THE_TIME_IS, listener);
+    }
+
+    public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includePrefix, String speechStyle, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
             notifyComplete(listener);
@@ -118,7 +128,8 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         releasePlayerOnly();
 
-        List<String> queue = buildEnglishTimeQueue(is24Hour, includePrefix);
+        String voiceFolder = resolveVoiceFolder(resolved);
+        List<String> queue = buildTimeQueue(voiceFolder, is24Hour, includePrefix, speechStyle);
         if (queue.isEmpty()) {
             notifyComplete(listener);
             return;
@@ -127,6 +138,10 @@ public class TimeAudioPlayer {
     }
 
     public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includePrefix, OnCompleteListener listener) {
+        playChimeAndSpeakTime(ctx, chimeNum, is24Hour, includePrefix, STYLE_THE_TIME_IS, listener);
+    }
+
+    public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includePrefix, String speechStyle, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
             notifyComplete(listener);
@@ -134,44 +149,68 @@ public class TimeAudioPlayer {
         }
 
         if (chimeNum > 0) {
-            playChime(resolved, chimeNum, () -> speakCurrentTime(resolved, is24Hour, includePrefix, listener));
+            playChime(resolved, chimeNum, () -> speakCurrentTime(resolved, is24Hour, includePrefix, speechStyle, listener));
         } else {
-            speakCurrentTime(resolved, is24Hour, includePrefix, listener);
+            speakCurrentTime(resolved, is24Hour, includePrefix, speechStyle, listener);
         }
     }
 
-    private List<String> buildEnglishTimeQueue(boolean is24Hour, boolean includePrefix) {
+    private String resolveVoiceFolder(Context ctx) {
+        for (String candidate : VOICE_CANDIDATE_FOLDERS) {
+            if (assetExists(ctx, candidate + "/1.mp3") || assetExists(ctx, candidate + "/the_time_is.mp3")) {
+                return candidate;
+            }
+        }
+        return VOICE_CANDIDATE_FOLDERS[0];
+    }
+
+    private List<String> buildTimeQueue(String baseFolder, boolean is24Hour, boolean includePrefix, String speechStyle) {
         Calendar now = Calendar.getInstance();
         int rawHour = now.get(Calendar.HOUR_OF_DAY);
         int minute = now.get(Calendar.MINUTE);
 
         List<String> items = new ArrayList<>();
+
         if (includePrefix) {
-            items.add(VOICE_BASE_FOLDER + "/the_time_is.mp3");
+            String prefixFile = STYLE_IT_IS.equals(speechStyle) ? "it_is.mp3" : "the_time_is.mp3";
+            items.add(baseFolder + "/" + prefixFile);
         }
 
         if (is24Hour) {
-            items.add(VOICE_BASE_FOLDER + "/hour_" + rawHour + ".mp3");
+            int hour24 = (rawHour == 0) ? 24 : rawHour;
+            items.add(baseFolder + "/" + hour24 + ".mp3");
+
             if (minute == 0) {
-                items.add(VOICE_BASE_FOLDER + "/hundred_hours.mp3");
+                items.add(baseFolder + "/oclock.mp3");
+            } else if (minute < 10) {
+                items.add(baseFolder + "/o.mp3");
+                items.add(baseFolder + "/on.mp3");
+                items.add(baseFolder + "/" + minute + ".mp3");
+                items.add(baseFolder + "/minutes.mp3");
             } else {
-                items.add(VOICE_BASE_FOLDER + "/minute_" + minute + ".mp3");
+                items.add(baseFolder + "/on.mp3");
+                items.add(baseFolder + "/" + minute + ".mp3");
+                items.add(baseFolder + "/minutes.mp3");
             }
         } else {
             int hour12 = rawHour % 12;
-            if (hour12 == 0) hour12 = 12;
-            String amPm = (rawHour >= 12) ? "pm" : "am";
-
-            items.add(VOICE_BASE_FOLDER + "/hour_" + hour12 + ".mp3");
-            if (minute == 0) {
-                items.add(VOICE_BASE_FOLDER + "/oclock.mp3");
-            } else if (minute < 10) {
-                items.add(VOICE_BASE_FOLDER + "/oh.mp3");
-                items.add(VOICE_BASE_FOLDER + "/minute_" + minute + ".mp3");
-            } else {
-                items.add(VOICE_BASE_FOLDER + "/minute_" + minute + ".mp3");
+            if (hour12 == 0) {
+                hour12 = 12;
             }
-            items.add(VOICE_BASE_FOLDER + "/" + amPm + ".mp3");
+            String amPm = (rawHour >= 12) ? "pm.mp3" : "am.mp3";
+
+            items.add(baseFolder + "/" + hour12 + ".mp3");
+
+            if (minute == 0) {
+                items.add(baseFolder + "/oclock.mp3");
+            } else if (minute < 10) {
+                items.add(baseFolder + "/o.mp3");
+                items.add(baseFolder + "/" + minute + ".mp3");
+            } else {
+                items.add(baseFolder + "/" + minute + ".mp3");
+            }
+
+            items.add(baseFolder + "/" + amPm);
         }
 
         return items;
@@ -275,7 +314,7 @@ public class TimeAudioPlayer {
         if (ALARM_BEEP.equalsIgnoreCase(name)) {
             return ALARM_BEEP;
         }
-        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1).toLowerCase(Locale.US);
     }
 
     private void applyVolumeToPlayer() {
