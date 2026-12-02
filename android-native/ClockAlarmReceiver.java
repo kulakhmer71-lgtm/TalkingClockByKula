@@ -55,18 +55,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         Context appCtx = context.getApplicationContext();
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
 
-        int volumePercent = prefs.getInt(KEY_APP_VOLUME, 50);
-        if (volumePercent < 5 || volumePercent > 100) {
-            volumePercent = 50;
-        }
-
-        String timeFormat = prefs.getString(KEY_TIME_FORMAT, "12h");
-        boolean is24Hour = "24h".equals(timeFormat);
-
-        String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
-        boolean chimeEnabled = prefs.getBoolean(KEY_CHIME, true);
-        String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
-
         if (ACTION_PERIODIC_SPEAK.equals(action)) {
             int intervalMinutes = prefs.getInt(KEY_INTERVAL, 60);
             if (intervalMinutes > 0) {
@@ -76,6 +64,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             boolean activeWindowEnabled = prefs.getBoolean(KEY_ACTIVE_WINDOW_ENABLED, false);
             int startHour = prefs.getInt(KEY_START_HOUR, 5);
             int endHour = prefs.getInt(KEY_END_HOUR, 23);
+            boolean chimeEnabled = prefs.getBoolean(KEY_CHIME, true);
 
             if (intervalMinutes <= 0 || !isWithinActiveWindow(activeWindowEnabled, startHour, endHour)) {
                 return;
@@ -268,34 +257,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     public static void playCustomAlarmBeat(Context ctx, TimeAudioPlayer.OnCompleteListener onComplete) {
-        if (ctx == null) {
-            if (onComplete != null) onComplete.onComplete();
-            return;
-        }
-        Context appCtx = ctx.getApplicationContext();
-        SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        int volumePercent = prefs.getInt(KEY_APP_VOLUME, 50);
-        if (volumePercent < 5 || volumePercent > 100) volumePercent = 50;
-
-        String alarmSound = prefs.getString(KEY_ALARM_SOUND, TimeAudioPlayer.ALARM_ROOSTER);
-        if (alarmSound == null || alarmSound.trim().isEmpty()) {
-            alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
-        }
-
-        PowerManager.WakeLock wakeLock = acquireWakeLock(appCtx, "TalkingClock:Alarm");
-        TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
-        player.setVolumePercent(volumePercent);
-
-        player.testAlarmSound(appCtx, alarmSound.trim(), () -> {
-            try {
-                player.release();
-            } catch (Throwable ignored) {
-            }
-            releaseWakeLock(wakeLock);
-            if (onComplete != null) {
-                onComplete.onComplete();
-            }
-        });
+        playTimeSequence(ctx, true, onComplete);
     }
 
     private static int pendingIntentFlags() {
