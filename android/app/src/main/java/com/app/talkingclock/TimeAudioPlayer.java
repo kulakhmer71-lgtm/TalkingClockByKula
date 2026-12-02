@@ -179,14 +179,10 @@ public class TimeAudioPlayer {
         if (is24Hour) {
             int hour24 = (rawHour == 0) ? 24 : rawHour;
             items.add(VOICE_FOLDER + "/" + hour24 + ".mp3");
+            items.add(VOICE_FOLDER + "/hour.mp3");
 
             if (minute == 0) {
                 items.add(VOICE_FOLDER + "/o'clock.mp3");
-            } else if (minute < 10) {
-                items.add(VOICE_FOLDER + "/o.mp3");
-                items.add(VOICE_FOLDER + "/on.mp3");
-                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
-                items.add(VOICE_FOLDER + "/minutes.mp3");
             } else {
                 items.add(VOICE_FOLDER + "/on.mp3");
                 items.add(VOICE_FOLDER + "/" + minute + ".mp3");
