@@ -120,7 +120,7 @@ public class MainActivity extends BridgeActivity {
     };
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
             loadPreferences();
@@ -135,21 +135,16 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         try {
-            if (rootContainer != null && mainScreen != null && settingsScreen != null) {
-                if (settingsScreen.getVisibility() != View.VISIBLE) {
-                    mainScreen.setVisibility(View.VISIBLE);
-                }
-            }
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
         } catch (Throwable ignored) {}
     }
 
     @Override
-    protected void onPause() {
+    public void onPause() {
         super.onPause();
         try {
             clockHandler.removeCallbacks(clockRunnable);
@@ -157,7 +152,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onDestroy() {
+    public void onDestroy() {
         stopPlayback();
         super.onDestroy();
     }
@@ -509,6 +504,10 @@ public class MainActivity extends BridgeActivity {
         return b;
     }
 
+    private interface ChoiceCallback {
+        void onSelected(int index);
+    }
+
     private void showSingleChoiceList(String title, String[] labels, int currentIndex, final ChoiceCallback cb) {
         int safeIdx = Math.max(0, Math.min(labels.length - 1, currentIndex));
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
@@ -519,10 +518,6 @@ public class MainActivity extends BridgeActivity {
         });
         builder.setNegativeButton("km".equals(language) ? "បិទ" : "Close", null);
         builder.show();
-    }
-
-    private interface ChoiceCallback {
-        void onSelected(int index);
     }
 
     private String formatHourOption(int h) {
