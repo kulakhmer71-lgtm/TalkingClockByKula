@@ -19,29 +19,15 @@ import java.util.Locale;
 public class TimeAudioPlayer {
     private static final String TAG = "TimeAudioPlayer";
 
-    public static final String ALARM_ROOSTER = "Rooster";
-    public static final String ALARM_BEEP = "Beep";
+    public static final String ALARM_ROOSTER = "rooster";
+    public static final String ALARM_BEEP = "beep";
 
     public static final String STYLE_THE_TIME_IS = "the_time_is";
     public static final String STYLE_IT_IS = "it_is";
 
-    private static final String[] ALARM_CANDIDATE_FOLDERS = new String[]{
-            "audio/alarm",
-            "alarm"
-    };
-
-    private static final String[] CHIME_CANDIDATE_FOLDERS = new String[]{
-            "audio/chimes",
-            "audio/chime",
-            "chimes",
-            "chime"
-    };
-
-    private static final String[] VOICE_CANDIDATE_FOLDERS = new String[]{
-            "audio/voices/rose",
-            "voices/en/rose",
-            "voices/rose"
-    };
+    private static final String CHIME_FOLDER = "audio/chimes";
+    private static final String ALARM_FOLDER = "audio/alarm";
+    private static final String VOICE_FOLDER = "audio/voices/rose";
 
     public interface OnCompleteListener {
         void onComplete();
@@ -105,21 +91,13 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         releasePlayerOnly();
 
-        for (String folder : CHIME_CANDIDATE_FOLDERS) {
-            String[] candidates = new String[]{
-                    folder + "/chime" + safeNum + ".mp3",
-                    folder + "/chime_" + safeNum + ".mp3",
-                    folder + "/" + safeNum + ".mp3"
-            };
-            for (String path : candidates) {
-                if (assetExists(resolved, path)) {
-                    playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
-                    return;
-                }
-            }
+        String path = CHIME_FOLDER + "/chime" + safeNum + ".mp3";
+        if (assetExists(resolved, path)) {
+            playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
+            return;
         }
 
-        Log.w(TAG, "Chime mp3 asset not found for chime " + safeNum);
+        Log.w(TAG, "Missing chime asset: " + path);
         notifyComplete(listener);
     }
 
@@ -132,33 +110,22 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         releasePlayerOnly();
 
-        String trimmed = alarmName.trim();
-        String titleCase = normalizeAlarmName(trimmed);
-        String lowerCase = trimmed.toLowerCase(Locale.US);
-
-        for (String folder : ALARM_CANDIDATE_FOLDERS) {
-            String[] candidates = new String[]{
-                    folder + "/" + titleCase + ".mp3",
-                    folder + "/" + lowerCase + ".mp3",
-                    folder + "/" + trimmed + ".mp3"
-            };
-            for (String path : candidates) {
-                if (assetExists(resolved, path)) {
-                    playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
-                    return;
-                }
-            }
+        String fileName = alarmName.trim().toLowerCase(Locale.US);
+        String path = ALARM_FOLDER + "/" + fileName + ".mp3";
+        if (assetExists(resolved, path)) {
+            playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
+            return;
         }
 
-        Log.w(TAG, "Alarm mp3 asset not found for: " + alarmName);
+        Log.w(TAG, "Missing alarm asset: " + path);
         notifyComplete(listener);
     }
 
-    public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includePrefix, OnCompleteListener listener) {
-        speakCurrentTime(ctx, is24Hour, includePrefix, STYLE_THE_TIME_IS, listener);
+    public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
+        speakCurrentTime(ctx, is24Hour, includeIntro, STYLE_THE_TIME_IS, listener);
     }
 
-    public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includePrefix, String speechStyle, OnCompleteListener listener) {
+    public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includeIntro, String speechStyle, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
             notifyComplete(listener);
@@ -168,8 +135,7 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         releasePlayerOnly();
 
-        String voiceFolder = resolveVoiceFolder(resolved);
-        List<String> queue = buildTimeQueue(resolved, voiceFolder, is24Hour, includePrefix, speechStyle);
+        List<String> queue = buildTimeQueue(is24Hour, includeIntro, speechStyle);
         if (queue.isEmpty()) {
             notifyComplete(listener);
             return;
@@ -177,11 +143,11 @@ public class TimeAudioPlayer {
         playQueueAtIndex(resolved, queue, 0, token, listener);
     }
 
-    public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includePrefix, OnCompleteListener listener) {
-        playChimeAndSpeakTime(ctx, chimeNum, is24Hour, includePrefix, STYLE_THE_TIME_IS, listener);
+    public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
+        playChimeAndSpeakTime(ctx, chimeNum, is24Hour, includeIntro, STYLE_THE_TIME_IS, listener);
     }
 
-    public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includePrefix, String speechStyle, OnCompleteListener listener) {
+    public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includeIntro, String speechStyle, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
             notifyComplete(listener);
@@ -189,70 +155,42 @@ public class TimeAudioPlayer {
         }
 
         if (chimeNum > 0) {
-            playChime(resolved, chimeNum, () -> speakCurrentTime(resolved, is24Hour, includePrefix, speechStyle, listener));
+            playChime(resolved, chimeNum, () -> speakCurrentTime(resolved, is24Hour, includeIntro, speechStyle, listener));
         } else {
-            speakCurrentTime(resolved, is24Hour, includePrefix, speechStyle, listener);
+            speakCurrentTime(resolved, is24Hour, includeIntro, speechStyle, listener);
         }
     }
 
-    private String resolveVoiceFolder(Context ctx) {
-        for (String candidate : VOICE_CANDIDATE_FOLDERS) {
-            if (assetExists(ctx, candidate + "/1.mp3")
-                    || assetExists(ctx, candidate + "/the_time_is.mp3")
-                    || assetExists(ctx, candidate + "/it_is.mp3")) {
-                return candidate;
-            }
-        }
-        return VOICE_CANDIDATE_FOLDERS[0];
-    }
-
-    private String resolvePrefixAsset(Context ctx, String baseFolder, String speechStyle) {
-        String[] candidates = STYLE_IT_IS.equals(speechStyle)
-                ? new String[]{
-                        baseFolder + "/it_is.mp3",
-                        baseFolder + "/itis.mp3",
-                        baseFolder + "/it-is.mp3"
-                }
-                : new String[]{
-                        baseFolder + "/the_time_is.mp3",
-                        baseFolder + "/thetimeis.mp3",
-                        baseFolder + "/the-time-is.mp3"
-                };
-
-        for (String path : candidates) {
-            if (assetExists(ctx, path)) {
-                return path;
-            }
-        }
-        return candidates[0];
-    }
-
-    private List<String> buildTimeQueue(Context ctx, String baseFolder, boolean is24Hour, boolean includePrefix, String speechStyle) {
+    private List<String> buildTimeQueue(boolean is24Hour, boolean includeIntro, String speechStyle) {
         Calendar now = Calendar.getInstance();
         int rawHour = now.get(Calendar.HOUR_OF_DAY);
         int minute = now.get(Calendar.MINUTE);
 
         List<String> items = new ArrayList<>();
 
-        if (includePrefix) {
-            items.add(resolvePrefixAsset(ctx, baseFolder, speechStyle));
+        if (includeIntro) {
+            if (STYLE_IT_IS.equals(speechStyle)) {
+                items.add(VOICE_FOLDER + "/it_is.mp3");
+            } else {
+                items.add(VOICE_FOLDER + "/the_time_is.mp3");
+            }
         }
 
         if (is24Hour) {
             int hour24 = (rawHour == 0) ? 24 : rawHour;
-            items.add(baseFolder + "/" + hour24 + ".mp3");
+            items.add(VOICE_FOLDER + "/" + hour24 + ".mp3");
 
             if (minute == 0) {
-                items.add(baseFolder + "/oclock.mp3");
+                items.add(VOICE_FOLDER + "/o'clock.mp3");
             } else if (minute < 10) {
-                items.add(baseFolder + "/o.mp3");
-                items.add(baseFolder + "/on.mp3");
-                items.add(baseFolder + "/" + minute + ".mp3");
-                items.add(baseFolder + "/minutes.mp3");
+                items.add(VOICE_FOLDER + "/o.mp3");
+                items.add(VOICE_FOLDER + "/on.mp3");
+                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
+                items.add(VOICE_FOLDER + "/minutes.mp3");
             } else {
-                items.add(baseFolder + "/on.mp3");
-                items.add(baseFolder + "/" + minute + ".mp3");
-                items.add(baseFolder + "/minutes.mp3");
+                items.add(VOICE_FOLDER + "/on.mp3");
+                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
+                items.add(VOICE_FOLDER + "/minutes.mp3");
             }
         } else {
             int hour12 = rawHour % 12;
@@ -261,18 +199,18 @@ public class TimeAudioPlayer {
             }
             String amPm = (rawHour >= 12) ? "pm.mp3" : "am.mp3";
 
-            items.add(baseFolder + "/" + hour12 + ".mp3");
+            items.add(VOICE_FOLDER + "/" + hour12 + ".mp3");
 
             if (minute == 0) {
-                items.add(baseFolder + "/oclock.mp3");
+                items.add(VOICE_FOLDER + "/o'clock.mp3");
             } else if (minute < 10) {
-                items.add(baseFolder + "/o.mp3");
-                items.add(baseFolder + "/" + minute + ".mp3");
+                items.add(VOICE_FOLDER + "/o.mp3");
+                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
             } else {
-                items.add(baseFolder + "/" + minute + ".mp3");
+                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
             }
 
-            items.add(baseFolder + "/" + amPm);
+            items.add(VOICE_FOLDER + "/" + amPm);
         }
 
         return items;
@@ -353,16 +291,6 @@ public class TimeAudioPlayer {
         } catch (IOException e) {
             return false;
         }
-    }
-
-    private String normalizeAlarmName(String name) {
-        if (ALARM_ROOSTER.equalsIgnoreCase(name)) {
-            return ALARM_ROOSTER;
-        }
-        if (ALARM_BEEP.equalsIgnoreCase(name)) {
-            return ALARM_BEEP;
-        }
-        return Character.toUpperCase(name.charAt(0)) + name.substring(1).toLowerCase(Locale.US);
     }
 
     private void applyVolumeToPlayer() {
