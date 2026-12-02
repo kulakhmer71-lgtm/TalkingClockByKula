@@ -20,11 +20,9 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ListPopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -553,6 +551,7 @@ public class MainActivity extends BridgeActivity {
         b.setTypeface(null, Typeface.BOLD);
         b.setPadding(dp(14), dp(10), dp(14), dp(10));
         b.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 12));
+        b.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
         );
@@ -562,40 +561,16 @@ public class MainActivity extends BridgeActivity {
         return new SelectorField(tv, b);
     }
 
+    private void setDropDownAccessibility(Button btn, String valueText, boolean isKm) {
+        String suffix = isKm ? "បញ្ជីទម្លាក់ចុះ" : "drop down list";
+        btn.setText(valueText + "  ▼");
+        btn.setContentDescription(valueText + ", " + suffix);
+    }
+
     private interface ChoiceCallback {
         void onSelected(int index);
     }
 
-    // សម្រាប់មុខងារខ្លី៖ បញ្ជីទម្លាក់ចុះនៅក្រោមប៊ូតុង (Drop-down list)
-    private void showDropDownList(View anchor, String[] labels, int currentIndex, final ChoiceCallback cb) {
-        int safeIdx = Math.max(0, Math.min(labels.length - 1, currentIndex));
-        ListPopupWindow popup = new ListPopupWindow(this);
-        popup.setAnchorView(anchor);
-        popup.setModal(true);
-        popup.setBackgroundDrawable(makeCardBg(Color.parseColor("#14223B"), Color.parseColor("#47679E"), 12));
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
-            @Override
-            public View getView(int position, View convertView, ViewGroup parent) {
-                TextView row = (TextView) super.getView(position, convertView, parent);
-                row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-                row.setTypeface(null, position == safeIdx ? Typeface.BOLD : Typeface.NORMAL);
-                row.setTextColor(position == safeIdx ? Color.parseColor("#FACC15") : Color.WHITE);
-                row.setBackgroundColor(position == safeIdx ? Color.parseColor("#1F3357") : Color.TRANSPARENT);
-                return row;
-            }
-        };
-        popup.setAdapter(adapter);
-        popup.setWidth(anchor.getWidth());
-
-        popup.setOnItemClickListener((parent, view, position, id) -> {
-            popup.dismiss();
-            cb.onSelected(position);
-        });
-        popup.show();
-    }
-
-    // សម្រាប់មុខងារដែលមានជម្រើសវែង/ច្រើន៖ ប្រអប់ជម្រើសលោតឡើង (Dialog list)
     private void showDialogList(String title, String[] labels, int currentIndex, final ChoiceCallback cb) {
         int safeIdx = Math.max(0, Math.min(labels.length - 1, currentIndex));
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
@@ -645,43 +620,49 @@ public class MainActivity extends BridgeActivity {
         saveSettingsBtn.setText(isKm ? "រក្សាទុក" : "Save");
 
         lblLanguage.setText(isKm ? "ភាសា" : "Language");
-        btnLanguage.setText((isKm ? "ភាសាខ្មែរ" : "English") + "  ▼");
+        setDropDownAccessibility(btnLanguage, isKm ? "ភាសាខ្មែរ" : "English", isKm);
 
         lblFormat.setText(isKm ? "ទម្រង់ម៉ោង" : "Time Format");
-        btnFormat.setText(("24h".equals(timeFormat) ? (isKm ? "24 ម៉ោង" : "24 Hours") : (isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)")) + "  ▼");
+        String fmtVal = "24h".equals(timeFormat)
+                ? (isKm ? "24 ម៉ោង" : "24 Hours")
+                : (isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)");
+        setDropDownAccessibility(btnFormat, fmtVal, isKm);
 
         lblSpeechStyle.setText(isKm ? "ស្តាយនិយាយ" : "Speech Style");
-        btnSpeechStyle.setText(getSpeechStyleLabel(speechStyle, isKm) + "  ▼");
+        setDropDownAccessibility(btnSpeechStyle, getSpeechStyleLabel(speechStyle, isKm), isKm);
 
         lblVolume.setText(isKm ? "កម្រិតសំឡេងកម្មវិធី (5% - 100%)" : "App Volume (5% - 100%)");
-        btnVolume.setText(appVolumePercent + "%  ▼");
+        setDropDownAccessibility(btnVolume, appVolumePercent + "%", isKm);
 
         lblInterval.setText(isKm ? "រយៈពេលប្រាប់ម៉ោង" : "Announcement Interval");
-        btnInterval.setText(getIntervalLabel(intervalMinutes, isKm) + "  ▼");
+        setDropDownAccessibility(btnInterval, getIntervalLabel(intervalMinutes, isKm), isKm);
 
         lblVoice.setText(isKm ? "សំឡេងអ្នកអាន" : "Voice");
-        btnVoice.setText("Rose  ▼");
+        setDropDownAccessibility(btnVoice, "Rose", isKm);
 
         lblWindowMode.setText(isKm ? "ចន្លោះម៉ោងអាន" : "Active Window");
-        btnWindowMode.setText((activeWindowEnabled ? (isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range") : (isKm ? "ពេញ 24 ម៉ោង" : "24 Hours")) + "  ▼");
+        String winVal = activeWindowEnabled
+                ? (isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range")
+                : (isKm ? "ពេញ 24 ម៉ោង" : "24 Hours");
+        setDropDownAccessibility(btnWindowMode, winVal, isKm);
 
         customHoursBox.setVisibility(activeWindowEnabled ? View.VISIBLE : View.GONE);
         lblStartHour.setText(isKm ? "ចាប់ពីម៉ោង" : "Start Hour");
-        btnStartHour.setText(formatHourOption(startHour) + "  ▼");
+        setDropDownAccessibility(btnStartHour, formatHourOption(startHour), isKm);
         lblEndHour.setText(isKm ? "ដល់ម៉ោង" : "End Hour");
-        btnEndHour.setText(formatHourOption(endHour) + "  ▼");
+        setDropDownAccessibility(btnEndHour, formatHourOption(endHour), isKm);
 
         lblPreChime.setText(isKm ? "ជួងមុនអាន" : "Pre-Chime");
-        btnPreChime.setText((chimeEnabled ? onWord : offWord) + "  ▼");
+        setDropDownAccessibility(btnPreChime, chimeEnabled ? onWord : offWord, isKm);
 
         lblChimeSound.setText(isKm ? "សំឡេងជួង" : "Chime Sound");
-        btnChimeSound.setText(getChimeLabel(chimeSound, isKm) + "  ▼");
+        setDropDownAccessibility(btnChimeSound, getChimeLabel(chimeSound, isKm), isKm);
 
         lblAlarmTime.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm Time");
-        btnAlarmTime.setText(alarmTime + "  ▼");
+        setDropDownAccessibility(btnAlarmTime, alarmTime, isKm);
 
         lblAlarmStatus.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm");
-        btnAlarmStatus.setText((alarmEnabled ? onWord : offWord) + "  ▼");
+        setDropDownAccessibility(btnAlarmStatus, alarmEnabled ? onWord : offWord, isKm);
 
         updateStatusText();
     }
@@ -704,30 +685,27 @@ public class MainActivity extends BridgeActivity {
             mainScreen.setVisibility(View.VISIBLE);
         });
 
-        // ខ្លី -> Drop-down
         btnLanguage.setOnClickListener(v -> {
             String[] opts = new String[]{"English", "ភាសាខ្មែរ"};
-            showDropDownList(v, opts, "km".equals(language) ? 1 : 0, idx -> {
+            showDialogList(lblLanguage.getText().toString(), opts, "km".equals(language) ? 1 : 0, idx -> {
                 language = (idx == 1) ? "km" : "en";
                 applyLanguageAndValues();
             });
         });
 
-        // ខ្លី -> Drop-down
         btnFormat.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{
                     isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)",
                     isKm ? "24 ម៉ោង" : "24 Hours"
             };
-            showDropDownList(v, opts, "24h".equals(timeFormat) ? 1 : 0, idx -> {
+            showDialogList(lblFormat.getText().toString(), opts, "24h".equals(timeFormat) ? 1 : 0, idx -> {
                 timeFormat = (idx == 1) ? "24h" : "12h";
                 applyLanguageAndValues();
                 updateClockUI();
             });
         });
 
-        // ខ្លី -> Drop-down
         btnSpeechStyle.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{
@@ -736,13 +714,12 @@ public class MainActivity extends BridgeActivity {
             };
             int cur = "it_is".equals(speechStyle) ? 1 : 0;
 
-            showDropDownList(v, opts, cur, idx -> {
+            showDialogList(lblSpeechStyle.getText().toString(), opts, cur, idx -> {
                 speechStyle = (idx == 1) ? "it_is" : "the_time_is";
                 applyLanguageAndValues();
             });
         });
 
-        // វែង (20 ជម្រើស) -> ប្រអប់លោតឡើង
         btnVolume.setOnClickListener(v -> {
             String[] opts = new String[20];
             int cur = 9;
@@ -757,7 +734,6 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        // ខ្លី -> Drop-down
         btnInterval.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String minWord = isKm ? " នាទី" : " min";
@@ -775,7 +751,7 @@ public class MainActivity extends BridgeActivity {
             else if (intervalMinutes == 60) cur = 3;
             else if (intervalMinutes == 0) cur = 4;
 
-            showDropDownList(v, opts, cur, idx -> {
+            showDialogList(lblInterval.getText().toString(), opts, cur, idx -> {
                 if (idx == 0) intervalMinutes = 15;
                 else if (idx == 1) intervalMinutes = 30;
                 else if (idx == 2) intervalMinutes = 45;
@@ -785,28 +761,25 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        // ខ្លី -> Drop-down
-        btnVoice.setOnClickListener(v -> showDropDownList(
-                v,
+        btnVoice.setOnClickListener(v -> showDialogList(
+                lblVoice.getText().toString(),
                 new String[]{"Rose"},
                 0,
                 idx -> applyLanguageAndValues()
         ));
 
-        // ខ្លី -> Drop-down
         btnWindowMode.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{
                     isKm ? "ពេញ 24 ម៉ោង" : "24 Hours",
                     isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range"
             };
-            showDropDownList(v, opts, activeWindowEnabled ? 1 : 0, idx -> {
+            showDialogList(lblWindowMode.getText().toString(), opts, activeWindowEnabled ? 1 : 0, idx -> {
                 activeWindowEnabled = (idx == 1);
                 applyLanguageAndValues();
             });
         });
 
-        // វែង (24 ជម្រើស) -> ប្រអប់លោតឡើង
         btnStartHour.setOnClickListener(v -> {
             String[] opts = new String[24];
             for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h);
@@ -816,7 +789,6 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        // វែង (24 ជម្រើស) -> ប្រអប់លោតឡើង
         btnEndHour.setOnClickListener(v -> {
             String[] opts = new String[24];
             for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h);
@@ -826,17 +798,15 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        // ខ្លី -> Drop-down
         btnPreChime.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{isKm ? "បើក" : "ON", isKm ? "បិទ" : "OFF"};
-            showDropDownList(v, opts, chimeEnabled ? 0 : 1, idx -> {
+            showDialogList(lblPreChime.getText().toString(), opts, chimeEnabled ? 0 : 1, idx -> {
                 chimeEnabled = (idx == 0);
                 applyLanguageAndValues();
             });
         });
 
-        // ខ្លី -> Drop-down
         btnChimeSound.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{
@@ -848,13 +818,12 @@ public class MainActivity extends BridgeActivity {
             if ("chime2.mp3".equals(chimeSound)) cur = 1;
             else if ("chime3.mp3".equals(chimeSound)) cur = 2;
 
-            showDropDownList(v, opts, cur, idx -> {
+            showDialogList(lblChimeSound.getText().toString(), opts, cur, idx -> {
                 chimeSound = (idx == 1) ? "chime2.mp3" : (idx == 2 ? "chime3.mp3" : "chime1.mp3");
                 applyLanguageAndValues();
             });
         });
 
-        // វែង (288 ជម្រើស) -> ប្រអប់លោតឡើង
         btnAlarmTime.setOnClickListener(v -> {
             String[] opts = new String[288];
             int cur = 84;
@@ -877,11 +846,10 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        // ខ្លី -> Drop-down
         btnAlarmStatus.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
             String[] opts = new String[]{isKm ? "បិទ" : "OFF", isKm ? "បើក" : "ON"};
-            showDropDownList(v, opts, alarmEnabled ? 1 : 0, idx -> {
+            showDialogList(lblAlarmStatus.getText().toString(), opts, alarmEnabled ? 1 : 0, idx -> {
                 alarmEnabled = (idx == 1);
                 applyLanguageAndValues();
             });
