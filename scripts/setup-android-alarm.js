@@ -3,8 +3,8 @@ const path = require("path");
 
 const pkgName = "com.app.talkingclock";
 const appDisplayName = "Talking Clock by kula";
-const appVersionCode = 2;
-const appVersionName = "1.1";
+const appVersionCode = 3;
+const appVersionName = "1.2";
 
 const javaDir = path.join("android", "app", "src", "main", "java", "com", "app", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
