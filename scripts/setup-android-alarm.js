@@ -3,13 +3,57 @@ const path = require("path");
 
 const pkgName = "com.app.talkingclock";
 const appDisplayName = "Talking Clock by kula";
-const appVersionCode = 3;
-const appVersionName = "1.2";
+const appVersionCode = 5;
+const appVersionName = "1.4";
 
-const javaDir = path.join("android", "app", "src", "main", "java", "com", "app", "talkingclock");
+function findFilesByName(dir, targetName, results = []) {
+  if (!fs.existsSync(dir)) return results;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      findFilesByName(fullPath, targetName, results);
+    } else if (entry.name === targetName) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+function getPackageFromJavaPath(javaFilePath, javaRoot) {
+  const relDir = path.relative(javaRoot, path.dirname(javaFilePath));
+  if (!relDir || relDir.startsWith("..")) return pkgName;
+  return relDir.split(path.sep).join(".");
+}
+
+const srcMainActivityPath = path.join("android-native", "MainActivity.java");
+const javaRoot = path.join("android", "app", "src", "main", "java");
+fs.mkdirSync(javaRoot, { recursive: true });
+
+if (fs.existsSync(srcMainActivityPath)) {
+  const rawMainActivity = fs.readFileSync(srcMainActivityPath, "utf8");
+  const existingMainActivities = findFilesByName(javaRoot, "MainActivity.java");
+
+  const defaultTarget = path.join(javaRoot, "com", "app", "talkingclock", "MainActivity.java");
+  if (!existingMainActivities.includes(defaultTarget)) {
+    existingMainActivities.push(defaultTarget);
+  }
+
+  for (const destPath of existingMainActivities) {
+    fs.mkdirSync(path.dirname(destPath), { recursive: true });
+    const actualPkg = getPackageFromJavaPath(destPath, javaRoot);
+    const customized = rawMainActivity.replace(
+      /^package\s+[a-zA-Z0-9_.]+\s*;/m,
+      `package ${actualPkg};`
+    );
+    fs.writeFileSync(destPath, customized, "utf8");
+    console.log(`Injected MainActivity into: ${destPath} (package ${actualPkg})`);
+  }
+}
+
+const javaDir = path.join(javaRoot, "com", "app", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
 
-for (const file of ["MainActivity.java", "ClockAlarmReceiver.java", "BootReceiver.java", "ClockAlarmPlugin.java"]) {
+for (const file of ["ClockAlarmReceiver.java", "BootReceiver.java", "ClockAlarmPlugin.java"]) {
   const srcJava = path.join("android-native", file);
   if (fs.existsSync(srcJava)) {
     fs.copyFileSync(srcJava, path.join(javaDir, file));
