@@ -6,9 +6,15 @@ import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
 
 public class TimeAudioPlayer {
     private static final String TAG = "TimeAudioPlayer";
@@ -18,10 +24,17 @@ public class TimeAudioPlayer {
     public static final String ALARM_BEEP = "Beep";
 
     private static final String ALARM_FOLDER = "alarm";
+    private static final String VOICE_BASE_FOLDER = "voices/en/rose";
+
+    public interface OnCompleteListener {
+        void onComplete();
+    }
 
     private Context context;
     private MediaPlayer mediaPlayer;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int volumePercent = 100;
+    private int playbackToken = 0;
 
     public TimeAudioPlayer() {
     }
@@ -38,6 +51,13 @@ public class TimeAudioPlayer {
         }
     }
 
+    private Context resolveContext(Context ctx) {
+        if (ctx != null) {
+            this.context = ctx.getApplicationContext();
+        }
+        return this.context;
+    }
+
     public void setVolumePercent(int volumePercent) {
         this.volumePercent = Math.max(0, Math.min(100, volumePercent));
         applyVolumeToPlayer();
@@ -48,73 +68,214 @@ public class TimeAudioPlayer {
     }
 
     public void playAlarm(String alarmName) {
-        if (context == null || alarmName == null || alarmName.trim().isEmpty()) {
-            return;
-        }
-
-        String normalizedName = normalizeAlarmName(alarmName.trim());
-        playAssetFile(ALARM_FOLDER + "/" + normalizedName + ".mp3", normalizedName);
+        testAlarmSound(this.context, alarmName, null);
     }
 
     public void playAsset(String assetPath) {
         if (context == null || assetPath == null || assetPath.trim().isEmpty()) {
             return;
         }
-        playAssetFile(assetPath.trim(), null);
+        playSingleAsset(context, assetPath.trim(), null, null);
     }
 
-    private String normalizeAlarmName(String name) {
-        if (ALARM_ROOSTER.equalsIgnoreCase(name)) {
-            return ALARM_ROOSTER; // "Rooster"
+    public void playChime(Context ctx, int chimeNum, OnCompleteListener listener) {
+        Context resolved = resolveContext(ctx);
+        if (resolved == null) {
+            notifyComplete(listener);
+            return;
         }
-        if (ALARM_BEEP.equalsIgnoreCase(name)) {
-            return ALARM_BEEP; // "Beep"
-        }
-        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        int safeNum = Math.max(1, chimeNum);
+        int token = ++playbackToken;
+        releasePlayerOnly();
+
+        String mp3Path = "chime" + safeNum + ".mp3";
+        String wavPath = "chime" + safeNum + ".wav";
+        playAssetWithFallback(resolved, mp3Path, wavPath, token, listener);
     }
 
-    private void playAssetFile(String assetPath, String fallbackAlarmName) {
-        stop();
+    public void testAlarmSound(Context ctx, String alarmName, OnCompleteListener listener) {
+        Context resolved = resolveContext(ctx);
+        if (resolved == null || alarmName == null || alarmName.trim().isEmpty()) {
+            notifyComplete(listener);
+            return;
+        }
+        int token = ++playbackToken;
+        releasePlayerOnly();
 
+        String normalizedName = normalizeAlarmName(alarmName.trim());
+        String mp3Path = ALARM_FOLDER + "/" + normalizedName + ".mp3";
+        String wavPath = ALARM_FOLDER + "/" + normalizedName + ".wav";
+        playAssetWithFallback(resolved, mp3Path, wavPath, token, listener);
+    }
+
+    public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includePrefix, OnCompleteListener listener) {
+        Context resolved = resolveContext(ctx);
+        if (resolved == null) {
+            notifyComplete(listener);
+            return;
+        }
+
+        int token = ++playbackToken;
+        releasePlayerOnly();
+
+        List<String> queue = buildEnglishTimeQueue(is24Hour, includePrefix);
+        if (queue.isEmpty()) {
+            notifyComplete(listener);
+            return;
+        }
+        playQueueAtIndex(resolved, queue, 0, token, listener);
+    }
+
+    public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includePrefix, OnCompleteListener listener) {
+        Context resolved = resolveContext(ctx);
+        if (resolved == null) {
+            notifyComplete(listener);
+            return;
+        }
+
+        if (chimeNum > 0) {
+            playChime(resolved, chimeNum, () -> speakCurrentTime(resolved, is24Hour, includePrefix, listener));
+        } else {
+            speakCurrentTime(resolved, is24Hour, includePrefix, listener);
+        }
+    }
+
+    private List<String> buildEnglishTimeQueue(boolean is24Hour, boolean includePrefix) {
+        Calendar now = Calendar.getInstance();
+        int rawHour = now.get(Calendar.HOUR_OF_DAY);
+        int minute = now.get(Calendar.MINUTE);
+
+        List<String> items = new ArrayList<>();
+        if (includePrefix) {
+            items.add(VOICE_BASE_FOLDER + "/the_time_is.mp3");
+        }
+
+        if (is24Hour) {
+            items.add(VOICE_BASE_FOLDER + "/hour_" + rawHour + ".mp3");
+            if (minute == 0) {
+                items.add(VOICE_BASE_FOLDER + "/hundred_hours.mp3");
+            } else {
+                items.add(VOICE_BASE_FOLDER + "/minute_" + minute + ".mp3");
+            }
+        } else {
+            int hour12 = rawHour % 12;
+            if (hour12 == 0) hour12 = 12;
+            String amPm = (rawHour >= 12) ? "pm" : "am";
+
+            items.add(VOICE_BASE_FOLDER + "/hour_" + hour12 + ".mp3");
+            if (minute == 0) {
+                items.add(VOICE_BASE_FOLDER + "/oclock.mp3");
+            } else if (minute < 10) {
+                items.add(VOICE_BASE_FOLDER + "/oh.mp3");
+                items.add(VOICE_BASE_FOLDER + "/minute_" + minute + ".mp3");
+            } else {
+                items.add(VOICE_BASE_FOLDER + "/minute_" + minute + ".mp3");
+            }
+            items.add(VOICE_BASE_FOLDER + "/" + amPm + ".mp3");
+        }
+
+        return items;
+    }
+
+    private void playQueueAtIndex(Context ctx, List<String> queue, int index, int token, OnCompleteListener listener) {
+        if (token != playbackToken) {
+            return;
+        }
+        if (index >= queue.size()) {
+            releasePlayerOnly();
+            notifyComplete(listener);
+            return;
+        }
+
+        String path = queue.get(index);
+        if (!assetExists(ctx, path)) {
+            Log.w(TAG, "Missing audio asset, skipping: " + path);
+            playQueueAtIndex(ctx, queue, index + 1, token, listener);
+            return;
+        }
+
+        playSingleAsset(ctx, path, token, () -> playQueueAtIndex(ctx, queue, index + 1, token, listener));
+    }
+
+    private void playAssetWithFallback(Context ctx, String primaryPath, String fallbackPath, int token, OnCompleteListener listener) {
+        if (token != playbackToken) {
+            return;
+        }
+        if (assetExists(ctx, primaryPath)) {
+            playSingleAsset(ctx, primaryPath, token, () -> notifyComplete(listener));
+        } else if (fallbackPath != null && assetExists(ctx, fallbackPath)) {
+            playSingleAsset(ctx, fallbackPath, token, () -> notifyComplete(listener));
+        } else {
+            Log.w(TAG, "Audio asset not found: " + primaryPath);
+            notifyComplete(listener);
+        }
+    }
+
+    private void playSingleAsset(Context ctx, String assetPath, Integer token, Runnable onDone) {
+        releasePlayerOnly();
         try {
-            AssetFileDescriptor afd = context.getAssets().openFd(assetPath);
-            mediaPlayer = new MediaPlayer();
+            AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+            MediaPlayer mp = new MediaPlayer();
+            mediaPlayer = mp;
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 AudioAttributes attrs = new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build();
-                mediaPlayer.setAudioAttributes(attrs);
+                mp.setAudioAttributes(attrs);
             } else {
-                mediaPlayer.setAudioStreamType(AudioManager.STREAM_ALARM);
+                mp.setAudioStreamType(AudioManager.STREAM_ALARM);
             }
 
-            mediaPlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
             afd.close();
 
             applyVolumeToPlayer();
 
-            mediaPlayer.setOnCompletionListener(mp -> stop());
-            mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-                Log.e(TAG, "MediaPlayer error playing " + assetPath + ": what=" + what + ", extra=" + extra);
-                stop();
+            mp.setOnCompletionListener(player -> {
+                releasePlayerOnly();
+                if (token == null || token == playbackToken) {
+                    if (onDone != null) onDone.run();
+                }
+            });
+
+            mp.setOnErrorListener((player, what, extra) -> {
+                Log.e(TAG, "MediaPlayer error on " + assetPath + " (" + what + ", " + extra + ")");
+                releasePlayerOnly();
+                if (token == null || token == playbackToken) {
+                    if (onDone != null) onDone.run();
+                }
                 return true;
             });
 
-            mediaPlayer.prepare();
-            mediaPlayer.start();
-        } catch (IOException e) {
-            if (fallbackAlarmName != null && !assetPath.endsWith(".wav")) {
-                playAssetFile(ALARM_FOLDER + "/" + fallbackAlarmName + ".wav", null);
-            } else {
-                Log.e(TAG, "Failed to play asset: " + assetPath, e);
-                stop();
+            mp.prepare();
+            mp.start();
+        } catch (IOException | RuntimeException e) {
+            Log.e(TAG, "Failed playing asset: " + assetPath, e);
+            releasePlayerOnly();
+            if (token == null || token == playbackToken) {
+                if (onDone != null) onDone.run();
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Unexpected error playing asset: " + assetPath, e);
-            stop();
         }
+    }
+
+    private boolean assetExists(Context ctx, String assetPath) {
+        try (AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath)) {
+            return afd.getLength() >= 0;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private String normalizeAlarmName(String name) {
+        if (ALARM_ROOSTER.equalsIgnoreCase(name)) {
+            return ALARM_ROOSTER;
+        }
+        if (ALARM_BEEP.equalsIgnoreCase(name)) {
+            return ALARM_BEEP;
+        }
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 
     private void applyVolumeToPlayer() {
@@ -129,7 +290,7 @@ public class TimeAudioPlayer {
         }
     }
 
-    public void stop() {
+    private void releasePlayerOnly() {
         if (mediaPlayer != null) {
             try {
                 if (mediaPlayer.isPlaying()) {
@@ -146,7 +307,26 @@ public class TimeAudioPlayer {
         }
     }
 
+    public void stop() {
+        playbackToken++;
+        mainHandler.removeCallbacksAndMessages(null);
+        releasePlayerOnly();
+    }
+
     public void release() {
         stop();
+    }
+
+    private void notifyComplete(OnCompleteListener listener) {
+        if (listener == null) {
+            return;
+        }
+        mainHandler.post(() -> {
+            try {
+                listener.onComplete();
+            } catch (Exception e) {
+                Log.e(TAG, "Error in OnCompleteListener", e);
+            }
+        });
     }
 }
