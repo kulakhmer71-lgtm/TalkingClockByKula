@@ -12,15 +12,29 @@ public class TimeAudioPlayer {
 
     private static final String ROSE_BASE_PATH = "audio/voices/rose/";
     private static final String ALARM_BASE_PATH = "audio/alarm/";
+    private static final String CHIMES_BASE_PATH = "audio/chimes/";
 
-    public static final String ALARM_ROOSTER = "rooster.mp3";
-    public static final String ALARM_BEAT = "beat.mp3";
+    public static final String ALARM_ROOSTER = "Rooster.mp3";
+    public static final String ALARM_BEEP = "Beep.mp3";
 
     private MediaPlayer mediaPlayer;
     private boolean isPlaying = false;
 
     public interface OnPlaybackCompleteListener {
         void onComplete();
+    }
+
+    public void playChimeAndSpeakTime(Context context, int chimeNumber, boolean is24Hour, boolean includePrefix, OnPlaybackCompleteListener listener) {
+        Calendar cal = Calendar.getInstance();
+        int hourOfDay = cal.get(Calendar.HOUR_OF_DAY);
+        int minute = cal.get(Calendar.MINUTE);
+
+        List<String> queue = new ArrayList<>();
+        if (chimeNumber > 0) {
+            queue.add(CHIMES_BASE_PATH + "chime" + chimeNumber + ".mp3");
+        }
+        queue.addAll(buildTimeAudioQueue(hourOfDay, minute, is24Hour, includePrefix));
+        playQueue(context, queue, listener);
     }
 
     public void speakCurrentTime(Context context, boolean is24Hour, boolean includePrefix, OnPlaybackCompleteListener listener) {
@@ -30,6 +44,13 @@ public class TimeAudioPlayer {
 
         List<String> queue = buildTimeAudioQueue(hourOfDay, minute, is24Hour, includePrefix);
         playQueue(context, queue, listener);
+    }
+
+    public void testAlarmSound(Context context, String alarmFileName, OnPlaybackCompleteListener listener) {
+        String selected = (alarmFileName == null || alarmFileName.trim().isEmpty())
+                ? ALARM_ROOSTER
+                : alarmFileName.trim();
+        playAlarm(context, selected, false, listener);
     }
 
     public void playAlarm(Context context, String alarmFileName, boolean looping, OnPlaybackCompleteListener listener) {
@@ -42,20 +63,26 @@ public class TimeAudioPlayer {
         playSingleAsset(context, ALARM_BASE_PATH + fileName, looping, listener);
     }
 
+    public void playChime(Context context, int chimeNumber, OnPlaybackCompleteListener listener) {
+        stop();
+        playSingleAsset(context, CHIMES_BASE_PATH + "chime" + chimeNumber + ".mp3", false, listener);
+    }
+
     public List<String> buildTimeAudioQueue(int hourOfDay, int minute, boolean is24Hour, boolean includePrefix) {
         List<String> files = new ArrayList<>();
 
         if (includePrefix) {
-            files.add(ROSE_BASE_PATH + "the time is.mp3");
+            files.add(ROSE_BASE_PATH + "thetimeis.mp3");
         }
 
         if (is24Hour) {
             int displayHour24 = (hourOfDay == 0) ? 12 : hourOfDay;
             files.add(ROSE_BASE_PATH + displayHour24 + ".mp3");
+            files.add(ROSE_BASE_PATH + "hour.mp3");
 
             if (minute == 0) {
                 files.add(ROSE_BASE_PATH + "on.mp3");
-                files.add(ROSE_BASE_PATH + "o'clock.mp3");
+                files.add(ROSE_BASE_PATH + "oclock.mp3");
             } else {
                 files.add(ROSE_BASE_PATH + "on.mp3");
                 files.add(ROSE_BASE_PATH + minute + ".mp3");
@@ -71,7 +98,7 @@ public class TimeAudioPlayer {
             files.add(ROSE_BASE_PATH + hour12 + ".mp3");
 
             if (minute == 0) {
-                files.add(ROSE_BASE_PATH + "o'clock.mp3");
+                files.add(ROSE_BASE_PATH + "oclock.mp3");
             } else if (minute >= 1 && minute <= 9) {
                 files.add(ROSE_BASE_PATH + "o.mp3");
                 files.add(ROSE_BASE_PATH + minute + ".mp3");
@@ -79,7 +106,7 @@ public class TimeAudioPlayer {
                 files.add(ROSE_BASE_PATH + minute + ".mp3");
             }
 
-            files.add(ROSE_BASE_PATH + (isPM ? "PM.mp3" : "AM.mp3"));
+            files.add(ROSE_BASE_PATH + (isPM ? "pm.mp3" : "am.mp3"));
         }
 
         return files;
