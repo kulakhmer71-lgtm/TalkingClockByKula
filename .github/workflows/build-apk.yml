@@ -82,12 +82,3 @@ jobs:
         with:
           name: talking-clock-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-```[span_14](start_span)[span_14](end_span)[span_15](start_span)[span_15](end_span)[span_16](start_span)[span_16](end_span)[span_17](start_span)[span_17](end_span)[span_18](start_span)[span_18](end_span)
-
----
-
-### ចំណុចដែលគួរដឹងបន្ថែម
-* **មិនបាត់ file របស់អ្នកទេ៖** ទោះបីមាន `rm -rf android` ក៏ដោយ ក៏ script បាន copy `TimeAudioPlayer.java` និង folder `audio` ទៅទុកក្នុង `/tmp/talkingclock_keep` មុន ហើយ copy ត្រឡប់ចូល `android/app/src/main/...` វិញក្រោយ `npx cap add android` និង `npx cap sync android` ចប់[span_19](start_span)[span_19](end_span)[span_20](start_span)[span_20](end_span)។
-* **ប្រសិនបើមានបញ្ហា compile នៅក្នុង `MainActivity.java` ឬ `TimeAudioPlayer.java`：** នៅពេល `./gradlew assembleDebug` ដំណើរការបានហើយ[span_21](start_span)[span_21](end_span)[span_22](start_span)[span_22](end_span) បើមានកំហុស Java/Gradle ណាបន្ត អ្នកអាចផ្ញើ log នៃ step **Build Debug APK** មកឲ្យខ្ញុំមើលបន្ថែមបាន[span_23](start_span)[span_23](end_span)[span_24](start_span)[span_24](end_span)។
-
-តើអ្នកបាន update file `build-apk.yml` រួចសាកល្បង run workflow ម្ដងទៀតឬនៅ[span_25](start_span)[span_25](end_span)?
