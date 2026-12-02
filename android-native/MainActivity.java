@@ -1,6 +1,5 @@
 package com.app.talkingclock;
 
-import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
@@ -28,12 +27,14 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.getcapacitor.BridgeActivity;
+
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
-public class MainActivity extends Activity {
+public class MainActivity extends BridgeActivity {
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
 
@@ -129,7 +130,7 @@ public class MainActivity extends Activity {
             schedulePeriodicAlarm();
             scheduleCustomAlarm();
         } catch (Throwable t) {
-            Toast.makeText(this, "Start error: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Init: " + t.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -137,6 +138,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         try {
+            if (rootContainer != null && mainScreen != null && settingsScreen != null) {
+                if (settingsScreen.getVisibility() != View.VISIBLE) {
+                    mainScreen.setVisibility(View.VISIBLE);
+                }
+            }
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
         } catch (Throwable ignored) {}
