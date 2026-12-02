@@ -1,6 +1,8 @@
 package com.app.talkingclock;
 
+import android.app.Activity;
 import android.app.AlarmManager;
+import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -19,24 +21,19 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
-
-import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
 
@@ -55,41 +52,41 @@ public class MainActivity extends AppCompatActivity {
     private Button backBtn;
 
     private TextView lblLanguage;
-    private Spinner spLanguage;
+    private Button btnLanguage;
 
     private TextView lblFormat;
-    private Spinner spFormat;
+    private Button btnFormat;
 
     private TextView lblVolume;
-    private Spinner spVolume;
+    private Button btnVolume;
 
     private TextView lblInterval;
-    private Spinner spInterval;
+    private Button btnInterval;
 
     private TextView lblVoice;
-    private Spinner spVoice;
+    private Button btnVoice;
 
     private TextView lblWindowMode;
-    private Spinner spWindowMode;
+    private Button btnWindowMode;
 
     private LinearLayout customHoursBox;
     private TextView lblStartHour;
-    private Spinner spStartHour;
+    private Button btnStartHour;
     private TextView lblEndHour;
-    private Spinner spEndHour;
+    private Button btnEndHour;
 
     private TextView lblPreChime;
-    private Spinner spPreChime;
+    private Button btnPreChime;
 
     private TextView lblChimeSound;
-    private Spinner spChimeSound;
+    private Button btnChimeSound;
     private Button testChimeBtn;
 
     private TextView lblAlarmTime;
-    private Spinner spAlarmTime;
+    private Button btnAlarmTime;
 
     private TextView lblAlarmStatus;
-    private Spinner spAlarmStatus;
+    private Button btnAlarmStatus;
     private Button testBeatBtn;
 
     private Button cancelSettingsBtn;
@@ -131,8 +128,8 @@ public class MainActivity extends AppCompatActivity {
             updateClockUI();
             schedulePeriodicAlarm();
             scheduleCustomAlarm();
-        } catch (Exception e) {
-            Toast.makeText(this, "Init error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Start error: " + t.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -142,7 +139,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
-        } catch (Exception ignored) {}
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -150,7 +147,7 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
         try {
             clockHandler.removeCallbacks(clockRunnable);
-        } catch (Exception ignored) {}
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -175,14 +172,6 @@ public class MainActivity extends AppCompatActivity {
             d.setStroke(dp(1), strokeColor);
         }
         return d;
-    }
-
-    private void safeSetSelection(Spinner spinner, int index) {
-        if (spinner == null || spinner.getAdapter() == null) return;
-        int count = spinner.getAdapter().getCount();
-        if (count <= 0) return;
-        int bounded = Math.max(0, Math.min(count - 1, index));
-        spinner.setSelection(bounded);
     }
 
     private void loadPreferences() {
@@ -255,8 +244,7 @@ public class MainActivity extends AppCompatActivity {
         appTitleText.setTextColor(Color.WHITE);
         appTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         appTitleText.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        topBar.addView(appTitleText, titleParams);
+        topBar.addView(appTitleText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         openSettingsBtn = new Button(this);
         openSettingsBtn.setAllCaps(false);
@@ -327,10 +315,9 @@ public class MainActivity extends AppCompatActivity {
         speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         speakNowBtn.setTypeface(null, Typeface.BOLD);
         speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 24));
-        LinearLayout.LayoutParams speakParams = new LinearLayout.LayoutParams(
+        mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(156)
-        );
-        mainScreen.addView(speakNowBtn, speakParams);
+        ));
 
         rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -369,22 +356,22 @@ public class MainActivity extends AppCompatActivity {
         settingsBody.addView(settingsHeader);
 
         lblLanguage = addSectionLabel(settingsBody);
-        spLanguage = addStyledSpinner(settingsBody);
+        btnLanguage = addListSelectorButton(settingsBody);
 
         lblFormat = addSectionLabel(settingsBody);
-        spFormat = addStyledSpinner(settingsBody);
+        btnFormat = addListSelectorButton(settingsBody);
 
         lblVolume = addSectionLabel(settingsBody);
-        spVolume = addStyledSpinner(settingsBody);
+        btnVolume = addListSelectorButton(settingsBody);
 
         lblInterval = addSectionLabel(settingsBody);
-        spInterval = addStyledSpinner(settingsBody);
+        btnInterval = addListSelectorButton(settingsBody);
 
         lblVoice = addSectionLabel(settingsBody);
-        spVoice = addStyledSpinner(settingsBody);
+        btnVoice = addListSelectorButton(settingsBody);
 
         lblWindowMode = addSectionLabel(settingsBody);
-        spWindowMode = addStyledSpinner(settingsBody);
+        btnWindowMode = addListSelectorButton(settingsBody);
 
         customHoursBox = new LinearLayout(this);
         customHoursBox.setOrientation(LinearLayout.HORIZONTAL);
@@ -397,7 +384,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout startCol = new LinearLayout(this);
         startCol.setOrientation(LinearLayout.VERTICAL);
         lblStartHour = addSectionLabel(startCol);
-        spStartHour = addStyledSpinner(startCol);
+        btnStartHour = addListSelectorButton(startCol);
         LinearLayout.LayoutParams colLeftParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         colLeftParams.rightMargin = dp(6);
         customHoursBox.addView(startCol, colLeftParams);
@@ -405,7 +392,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout endCol = new LinearLayout(this);
         endCol.setOrientation(LinearLayout.VERTICAL);
         lblEndHour = addSectionLabel(endCol);
-        spEndHour = addStyledSpinner(endCol);
+        btnEndHour = addListSelectorButton(endCol);
         LinearLayout.LayoutParams colRightParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         colRightParams.leftMargin = dp(6);
         customHoursBox.addView(endCol, colRightParams);
@@ -413,10 +400,10 @@ public class MainActivity extends AppCompatActivity {
         settingsBody.addView(customHoursBox, pairParams);
 
         lblPreChime = addSectionLabel(settingsBody);
-        spPreChime = addStyledSpinner(settingsBody);
+        btnPreChime = addListSelectorButton(settingsBody);
 
         lblChimeSound = addSectionLabel(settingsBody);
-        spChimeSound = addStyledSpinner(settingsBody);
+        btnChimeSound = addListSelectorButton(settingsBody);
 
         testChimeBtn = new Button(this);
         testChimeBtn.setAllCaps(false);
@@ -431,10 +418,10 @@ public class MainActivity extends AppCompatActivity {
         settingsBody.addView(testChimeBtn, testChimeParams);
 
         lblAlarmTime = addSectionLabel(settingsBody);
-        spAlarmTime = addStyledSpinner(settingsBody);
+        btnAlarmTime = addListSelectorButton(settingsBody);
 
         lblAlarmStatus = addSectionLabel(settingsBody);
-        spAlarmStatus = addStyledSpinner(settingsBody);
+        btnAlarmStatus = addListSelectorButton(settingsBody);
 
         testBeatBtn = new Button(this);
         testBeatBtn.setAllCaps(false);
@@ -500,49 +487,59 @@ public class MainActivity extends AppCompatActivity {
         return tv;
     }
 
-    private Spinner addStyledSpinner(LinearLayout parent) {
-        Spinner sp = new Spinner(this, Spinner.MODE_DROPDOWN);
-        sp.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#2E456E"), 14));
-        sp.setPopupBackgroundDrawable(makeCardBg(Color.parseColor("#14223D"), Color.parseColor("#3A578A"), 12));
-        sp.setPadding(dp(12), dp(12), dp(12), dp(12));
+    private Button addListSelectorButton(LinearLayout parent) {
+        Button b = new Button(this);
+        b.setAllCaps(false);
+        b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setTypeface(null, Typeface.BOLD);
+        b.setPadding(dp(14), dp(10), dp(14), dp(10));
+        b.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#2E456E"), 14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
         );
-        parent.addView(sp, lp);
-        return sp;
+        parent.addView(b, lp);
+        return b;
     }
 
-    private ArrayAdapter<String> makeSpinnerAdapter(List<String> items) {
-        return new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
-            @Override
-            public View getView(int position, View convertView, ViewGroup parent) {
-                View v = super.getView(position, convertView, parent);
-                if (v instanceof TextView) {
-                    TextView tv = (TextView) v;
-                    tv.setTextColor(Color.WHITE);
-                    tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-                    tv.setTypeface(null, Typeface.BOLD);
-                }
-                return v;
-            }
+    private void showSingleChoiceList(String title, String[] labels, int currentIndex, final ChoiceCallback cb) {
+        int safeIdx = Math.max(0, Math.min(labels.length - 1, currentIndex));
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle(title);
+        builder.setSingleChoiceItems(labels, safeIdx, (dialog, which) -> {
+            cb.onSelected(which);
+            dialog.dismiss();
+        });
+        builder.setNegativeButton("km".equals(language) ? "បិទ" : "Close", null);
+        builder.show();
+    }
 
-            @Override
-            public View getDropDownView(int position, View convertView, ViewGroup parent) {
-                View v = super.getDropDownView(position, convertView, parent);
-                if (v instanceof TextView) {
-                    TextView tv = (TextView) v;
-                    tv.setTextColor(Color.WHITE);
-                    tv.setBackgroundColor(Color.parseColor("#14223D"));
-                    tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-                    tv.setPadding(dp(16), dp(14), dp(16), dp(14));
-                }
-                return v;
-            }
-        };
+    private interface ChoiceCallback {
+        void onSelected(int index);
+    }
+
+    private String formatHourOption(int h) {
+        int h12 = (h % 12 == 0) ? 12 : (h % 12);
+        String suf = (h >= 12) ? "PM" : "AM";
+        return String.format(Locale.US, "%02d:00 (%02d:00 %s)", h, h12, suf);
+    }
+
+    private String getIntervalLabel(int mins, boolean isKm) {
+        if (mins == 0) return isKm ? "បិទ" : "OFF";
+        return mins + (isKm ? " នាទី" : " min");
+    }
+
+    private String getChimeLabel(String file, boolean isKm) {
+        if ("chime2.mp3".equals(file)) return isKm ? "ជួងទី ២" : "Chime 2";
+        if ("chime3.mp3".equals(file)) return isKm ? "ជួងទី ៣" : "Chime 3";
+        return isKm ? "ជួងទី ១" : "Chime 1";
     }
 
     private void applyLanguageAndValues() {
         boolean isKm = "km".equals(language);
+        String onWord = isKm ? "បើក" : "ON";
+        String offWord = isKm ? "បិទ" : "OFF";
 
         openSettingsBtn.setText(isKm ? "ការកំណត់" : "Settings");
         backBtn.setText(isKm ? "ត្រឡប់" : "Back");
@@ -554,119 +551,40 @@ public class MainActivity extends AppCompatActivity {
         saveSettingsBtn.setText(isKm ? "រក្សាទុក" : "Save");
 
         lblLanguage.setText(isKm ? "ភាសា" : "Language");
+        btnLanguage.setText((isKm ? "ភាសាខ្មែរ" : "English") + "  ▼");
+
         lblFormat.setText(isKm ? "ទម្រង់ម៉ោង" : "Time Format");
+        btnFormat.setText(("24h".equals(timeFormat) ? (isKm ? "24 ម៉ោង" : "24 Hours") : (isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)")) + "  ▼");
+
         lblVolume.setText(isKm ? "កម្រិតសំឡេងកម្មវិធី (5% - 100%)" : "App Volume (5% - 100%)");
+        btnVolume.setText(appVolumePercent + "%  ▼");
+
         lblInterval.setText(isKm ? "រយៈពេលប្រាប់ម៉ោង" : "Announcement Interval");
+        btnInterval.setText(getIntervalLabel(intervalMinutes, isKm) + "  ▼");
+
         lblVoice.setText(isKm ? "សំឡេងអ្នកអាន" : "Voice");
+        btnVoice.setText("Rose  ▼");
+
         lblWindowMode.setText(isKm ? "ចន្លោះម៉ោងអាន" : "Active Window");
-        lblStartHour.setText(isKm ? "ចាប់ពីម៉ោង" : "Start Hour");
-        lblEndHour.setText(isKm ? "ដល់ម៉ោង" : "End Hour");
-        lblPreChime.setText(isKm ? "ជួងមុនអាន" : "Pre-Chime");
-        lblChimeSound.setText(isKm ? "សំឡេងជួង" : "Chime Sound");
-        lblAlarmTime.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm Time");
-        lblAlarmStatus.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm");
+        btnWindowMode.setText((activeWindowEnabled ? (isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range") : (isKm ? "ពេញ 24 ម៉ោង" : "24 Hours")) + "  ▼");
 
-        List<String> langItems = new ArrayList<>();
-        langItems.add("English");
-        langItems.add("ភាសាខ្មែរ");
-        spLanguage.setAdapter(makeSpinnerAdapter(langItems));
-        safeSetSelection(spLanguage, isKm ? 1 : 0);
-
-        List<String> fmtItems = new ArrayList<>();
-        fmtItems.add(isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)");
-        fmtItems.add(isKm ? "24 ម៉ោង" : "24 Hours");
-        spFormat.setAdapter(makeSpinnerAdapter(fmtItems));
-        safeSetSelection(spFormat, "24h".equals(timeFormat) ? 1 : 0);
-
-        List<String> volItems = new ArrayList<>();
-        int volIdx = 9;
-        int idxCounter = 0;
-        for (int v = 5; v <= 100; v += 5) {
-            volItems.add(v + "%");
-            if (v == appVolumePercent) volIdx = idxCounter;
-            idxCounter++;
-        }
-        spVolume.setAdapter(makeSpinnerAdapter(volItems));
-        safeSetSelection(spVolume, volIdx);
-
-        List<String> intItems = new ArrayList<>();
-        String minWord = isKm ? "នាទី" : "min";
-        String offWord = isKm ? "បិទ" : "OFF";
-        String onWord = isKm ? "បើក" : "ON";
-        intItems.add("15 " + minWord);
-        intItems.add("30 " + minWord);
-        intItems.add("45 " + minWord);
-        intItems.add("60 " + minWord);
-        intItems.add(offWord);
-        spInterval.setAdapter(makeSpinnerAdapter(intItems));
-        int intIdx = 3;
-        if (intervalMinutes == 15) intIdx = 0;
-        else if (intervalMinutes == 30) intIdx = 1;
-        else if (intervalMinutes == 45) intIdx = 2;
-        else if (intervalMinutes == 60) intIdx = 3;
-        else if (intervalMinutes == 0) intIdx = 4;
-        safeSetSelection(spInterval, intIdx);
-
-        List<String> voiceItems = new ArrayList<>();
-        voiceItems.add("Rose");
-        spVoice.setAdapter(makeSpinnerAdapter(voiceItems));
-        safeSetSelection(spVoice, 0);
-
-        List<String> winItems = new ArrayList<>();
-        winItems.add(isKm ? "ពេញ 24 ម៉ោង" : "24 Hours");
-        winItems.add(isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range");
-        spWindowMode.setAdapter(makeSpinnerAdapter(winItems));
-        safeSetSelection(spWindowMode, activeWindowEnabled ? 1 : 0);
         customHoursBox.setVisibility(activeWindowEnabled ? View.VISIBLE : View.GONE);
+        lblStartHour.setText(isKm ? "ចាប់ពីម៉ោង" : "Start Hour");
+        btnStartHour.setText(formatHourOption(startHour) + "  ▼");
+        lblEndHour.setText(isKm ? "ដល់ម៉ោង" : "End Hour");
+        btnEndHour.setText(formatHourOption(endHour) + "  ▼");
 
-        List<String> hourItems = new ArrayList<>();
-        for (int h = 0; h < 24; h++) {
-            int h12 = (h % 12 == 0) ? 12 : (h % 12);
-            String suf = (h >= 12) ? "PM" : "AM";
-            hourItems.add(String.format(Locale.US, "%02d:00 (%02d:00 %s)", h, h12, suf));
-        }
-        spStartHour.setAdapter(makeSpinnerAdapter(hourItems));
-        safeSetSelection(spStartHour, startHour);
-        spEndHour.setAdapter(makeSpinnerAdapter(hourItems));
-        safeSetSelection(spEndHour, endHour);
+        lblPreChime.setText(isKm ? "ជួងមុនអាន" : "Pre-Chime");
+        btnPreChime.setText((chimeEnabled ? onWord : offWord) + "  ▼");
 
-        List<String> preChimeItems = new ArrayList<>();
-        preChimeItems.add(onWord);
-        preChimeItems.add(offWord);
-        spPreChime.setAdapter(makeSpinnerAdapter(preChimeItems));
-        safeSetSelection(spPreChime, chimeEnabled ? 0 : 1);
+        lblChimeSound.setText(isKm ? "សំឡេងជួង" : "Chime Sound");
+        btnChimeSound.setText(getChimeLabel(chimeSound, isKm) + "  ▼");
 
-        List<String> chimeItems = new ArrayList<>();
-        chimeItems.add(isKm ? "ជួងទី ១" : "Chime 1");
-        chimeItems.add(isKm ? "ជួងទី ២" : "Chime 2");
-        chimeItems.add(isKm ? "ជួងទី ៣" : "Chime 3");
-        spChimeSound.setAdapter(makeSpinnerAdapter(chimeItems));
-        int chimeIdx = 0;
-        if ("chime2.mp3".equals(chimeSound)) chimeIdx = 1;
-        else if ("chime3.mp3".equals(chimeSound)) chimeIdx = 2;
-        safeSetSelection(spChimeSound, chimeIdx);
+        lblAlarmTime.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm Time");
+        btnAlarmTime.setText(alarmTime + "  ▼");
 
-        List<String> alarmTimeItems = new ArrayList<>();
-        int alarmIdx = 84;
-        int aCounter = 0;
-        for (int h = 0; h < 24; h++) {
-            for (int m = 0; m < 60; m += 5) {
-                String val = String.format(Locale.US, "%02d:%02d", h, m);
-                int h12 = (h % 12 == 0) ? 12 : (h % 12);
-                String suf = (h >= 12) ? "PM" : "AM";
-                alarmTimeItems.add(String.format(Locale.US, "%d:%02d %s (%s)", h12, m, suf, val));
-                if (val.equals(alarmTime)) alarmIdx = aCounter;
-                aCounter++;
-            }
-        }
-        spAlarmTime.setAdapter(makeSpinnerAdapter(alarmTimeItems));
-        safeSetSelection(spAlarmTime, alarmIdx);
-
-        List<String> alarmStatusItems = new ArrayList<>();
-        alarmStatusItems.add(offWord);
-        alarmStatusItems.add(onWord);
-        spAlarmStatus.setAdapter(makeSpinnerAdapter(alarmStatusItems));
-        safeSetSelection(spAlarmStatus, alarmEnabled ? 1 : 0);
+        lblAlarmStatus.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm");
+        btnAlarmStatus.setText((alarmEnabled ? onWord : offWord) + "  ▼");
 
         updateStatusText();
     }
@@ -689,67 +607,182 @@ public class MainActivity extends AppCompatActivity {
             mainScreen.setVisibility(View.VISIBLE);
         });
 
-        spWindowMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                customHoursBox.setVisibility(position == 1 ? View.VISIBLE : View.GONE);
-            }
+        btnLanguage.setOnClickListener(v -> {
+            String[] opts = new String[]{"English", "ភាសាខ្មែរ"};
+            showSingleChoiceList(lblLanguage.getText().toString(), opts, "km".equals(language) ? 1 : 0, idx -> {
+                language = (idx == 1) ? "km" : "en";
+                applyLanguageAndValues();
+            });
+        });
 
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
+        btnFormat.setOnClickListener(v -> {
+            boolean isKm = "km".equals(language);
+            String[] opts = new String[]{
+                    isKm ? "12 ម៉ោង (AM / PM)" : "12 Hours (AM / PM)",
+                    isKm ? "24 ម៉ោង" : "24 Hours"
+            };
+            showSingleChoiceList(lblFormat.getText().toString(), opts, "24h".equals(timeFormat) ? 1 : 0, idx -> {
+                timeFormat = (idx == 1) ? "24h" : "12h";
+                applyLanguageAndValues();
+                updateClockUI();
+            });
+        });
+
+        btnVolume.setOnClickListener(v -> {
+            String[] opts = new String[20];
+            int cur = 9;
+            for (int i = 0; i < 20; i++) {
+                int val = (i + 1) * 5;
+                opts[i] = val + "%";
+                if (val == appVolumePercent) cur = i;
+            }
+            showSingleChoiceList(lblVolume.getText().toString(), opts, cur, idx -> {
+                appVolumePercent = (idx + 1) * 5;
+                applyLanguageAndValues();
+            });
+        });
+
+        btnInterval.setOnClickListener(v -> {
+            boolean isKm = "km".equals(language);
+            String minWord = isKm ? " នាទី" : " min";
+            String[] opts = new String[]{
+                    "15" + minWord,
+                    "30" + minWord,
+                    "45" + minWord,
+                    "60" + minWord,
+                    isKm ? "បិទ" : "OFF"
+            };
+            int cur = 3;
+            if (intervalMinutes == 15) cur = 0;
+            else if (intervalMinutes == 30) cur = 1;
+            else if (intervalMinutes == 45) cur = 2;
+            else if (intervalMinutes == 60) cur = 3;
+            else if (intervalMinutes == 0) cur = 4;
+
+            showSingleChoiceList(lblInterval.getText().toString(), opts, cur, idx -> {
+                if (idx == 0) intervalMinutes = 15;
+                else if (idx == 1) intervalMinutes = 30;
+                else if (idx == 2) intervalMinutes = 45;
+                else if (idx == 3) intervalMinutes = 60;
+                else intervalMinutes = 0;
+                applyLanguageAndValues();
+            });
+        });
+
+        btnVoice.setOnClickListener(v -> showSingleChoiceList(
+                lblVoice.getText().toString(),
+                new String[]{"Rose"},
+                0,
+                idx -> applyLanguageAndValues()
+        ));
+
+        btnWindowMode.setOnClickListener(v -> {
+            boolean isKm = "km".equals(language);
+            String[] opts = new String[]{
+                    isKm ? "ពេញ 24 ម៉ោង" : "24 Hours",
+                    isKm ? "កំណត់ម៉ោងផ្ទាល់ខ្លួន" : "Custom Range"
+            };
+            showSingleChoiceList(lblWindowMode.getText().toString(), opts, activeWindowEnabled ? 1 : 0, idx -> {
+                activeWindowEnabled = (idx == 1);
+                applyLanguageAndValues();
+            });
+        });
+
+        btnStartHour.setOnClickListener(v -> {
+            String[] opts = new String[24];
+            for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h);
+            showSingleChoiceList(lblStartHour.getText().toString(), opts, startHour, idx -> {
+                startHour = idx;
+                applyLanguageAndValues();
+            });
+        });
+
+        btnEndHour.setOnClickListener(v -> {
+            String[] opts = new String[24];
+            for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h);
+            showSingleChoiceList(lblEndHour.getText().toString(), opts, endHour, idx -> {
+                endHour = idx;
+                applyLanguageAndValues();
+            });
+        });
+
+        btnPreChime.setOnClickListener(v -> {
+            boolean isKm = "km".equals(language);
+            String[] opts = new String[]{isKm ? "បើក" : "ON", isKm ? "បិទ" : "OFF"};
+            showSingleChoiceList(lblPreChime.getText().toString(), opts, chimeEnabled ? 0 : 1, idx -> {
+                chimeEnabled = (idx == 0);
+                applyLanguageAndValues();
+            });
+        });
+
+        btnChimeSound.setOnClickListener(v -> {
+            boolean isKm = "km".equals(language);
+            String[] opts = new String[]{
+                    isKm ? "ជួងទី ១" : "Chime 1",
+                    isKm ? "ជួងទី ២" : "Chime 2",
+                    isKm ? "ជួងទី ៣" : "Chime 3"
+            };
+            int cur = 0;
+            if ("chime2.mp3".equals(chimeSound)) cur = 1;
+            else if ("chime3.mp3".equals(chimeSound)) cur = 2;
+
+            showSingleChoiceList(lblChimeSound.getText().toString(), opts, cur, idx -> {
+                chimeSound = (idx == 1) ? "chime2.mp3" : (idx == 2 ? "chime3.mp3" : "chime1.mp3");
+                applyLanguageAndValues();
+            });
+        });
+
+        btnAlarmTime.setOnClickListener(v -> {
+            String[] opts = new String[288];
+            int cur = 84;
+            int k = 0;
+            for (int h = 0; h < 24; h++) {
+                for (int m = 0; m < 60; m += 5) {
+                    String val = String.format(Locale.US, "%02d:%02d", h, m);
+                    int h12 = (h % 12 == 0) ? 12 : (h % 12);
+                    String suf = (h >= 12) ? "PM" : "AM";
+                    opts[k] = String.format(Locale.US, "%d:%02d %s (%s)", h12, m, suf, val);
+                    if (val.equals(alarmTime)) cur = k;
+                    k++;
+                }
+            }
+            showSingleChoiceList(lblAlarmTime.getText().toString(), opts, cur, idx -> {
+                int ah = idx / 12;
+                int am = (idx % 12) * 5;
+                alarmTime = String.format(Locale.US, "%02d:%02d", ah, am);
+                applyLanguageAndValues();
+            });
+        });
+
+        btnAlarmStatus.setOnClickListener(v -> {
+            boolean isKm = "km".equals(language);
+            String[] opts = new String[]{isKm ? "បិទ" : "OFF", isKm ? "បើក" : "ON"};
+            showSingleChoiceList(lblAlarmStatus.getText().toString(), opts, alarmEnabled ? 1 : 0, idx -> {
+                alarmEnabled = (idx == 1);
+                applyLanguageAndValues();
+            });
         });
 
         speakNowBtn.setOnClickListener(v -> announceCurrentTime(false));
 
         testChimeBtn.setOnClickListener(v -> {
-            int pos = spChimeSound.getSelectedItemPosition();
-            String file = (pos == 1) ? "chime2.mp3" : (pos == 2 ? "chime3.mp3" : "chime1.mp3");
-            int vol = (spVolume.getSelectedItemPosition() + 1) * 5;
             List<String> list = new ArrayList<>();
-            list.add("public/audio/" + file);
-            playAssetPlaylist(list, vol);
+            list.add("public/audio/" + chimeSound);
+            playAssetPlaylist(list, appVolumePercent);
         });
 
         testBeatBtn.setOnClickListener(v -> {
-            int vol = (spVolume.getSelectedItemPosition() + 1) * 5;
             List<String> list = new ArrayList<>();
             list.add("public/audio/alarm_beat.mp3");
-            playAssetPlaylist(list, vol);
+            playAssetPlaylist(list, appVolumePercent);
         });
 
         saveSettingsBtn.setOnClickListener(v -> {
-            language = (spLanguage.getSelectedItemPosition() == 1) ? "km" : "en";
-            timeFormat = (spFormat.getSelectedItemPosition() == 1) ? "24h" : "12h";
-            appVolumePercent = (spVolume.getSelectedItemPosition() + 1) * 5;
-
-            int intPos = spInterval.getSelectedItemPosition();
-            if (intPos == 0) intervalMinutes = 15;
-            else if (intPos == 1) intervalMinutes = 30;
-            else if (intPos == 2) intervalMinutes = 45;
-            else if (intPos == 3) intervalMinutes = 60;
-            else intervalMinutes = 0;
-
-            activeWindowEnabled = (spWindowMode.getSelectedItemPosition() == 1);
-            startHour = spStartHour.getSelectedItemPosition();
-            endHour = spEndHour.getSelectedItemPosition();
-            chimeEnabled = (spPreChime.getSelectedItemPosition() == 0);
-
-            int cPos = spChimeSound.getSelectedItemPosition();
-            chimeSound = (cPos == 1) ? "chime2.mp3" : (cPos == 2 ? "chime3.mp3" : "chime1.mp3");
-
-            int aIdx = spAlarmTime.getSelectedItemPosition();
-            int ah = aIdx / 12;
-            int am = (aIdx % 12) * 5;
-            alarmTime = String.format(Locale.US, "%02d:%02d", ah, am);
-
-            alarmEnabled = (spAlarmStatus.getSelectedItemPosition() == 1);
-
             savePreferences();
             applyLanguageAndValues();
             updateClockUI();
             schedulePeriodicAlarm();
             scheduleCustomAlarm();
-
             settingsScreen.setVisibility(View.GONE);
             mainScreen.setVisibility(View.VISIBLE);
         });
@@ -852,7 +885,7 @@ public class MainActivity extends AppCompatActivity {
             });
             activePlayer.prepare();
             activePlayer.start();
-        } catch (Exception e) {
+        } catch (Throwable e) {
             audioHandler.post(() -> playNextAsset(paths, index + 1, gain, gen));
         }
     }
@@ -863,7 +896,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 if (activePlayer.isPlaying()) activePlayer.stop();
                 activePlayer.release();
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
             activePlayer = null;
         }
     }
@@ -898,7 +931,7 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
-        } catch (Exception ignored) {}
+        } catch (Throwable ignored) {}
     }
 
     private void scheduleCustomAlarm() {
@@ -937,6 +970,6 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
-        } catch (Exception ignored) {}
+        } catch (Throwable ignored) {}
     }
 }
