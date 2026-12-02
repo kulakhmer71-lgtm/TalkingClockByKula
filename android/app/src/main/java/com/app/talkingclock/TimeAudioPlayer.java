@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.widget.Toast;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -98,6 +99,7 @@ public class TimeAudioPlayer {
         }
 
         Log.w(TAG, "Missing chime asset: " + path);
+        showDebugToast(resolved, "Missing: " + path);
         notifyComplete(listener);
     }
 
@@ -118,6 +120,7 @@ public class TimeAudioPlayer {
         }
 
         Log.w(TAG, "Missing alarm asset: " + path);
+        showDebugToast(resolved, "Missing: " + path);
         notifyComplete(listener);
     }
 
@@ -170,9 +173,9 @@ public class TimeAudioPlayer {
 
         if (includeIntro) {
             if (STYLE_IT_IS.equals(speechStyle)) {
-                items.add(VOICE_FOLDER + "/it_is.mp3");
+                items.add(VOICE_FOLDER + "/itis.mp3");
             } else {
-                items.add(VOICE_FOLDER + "/the_time_is.mp3");
+                items.add(VOICE_FOLDER + "/thetimeis.mp3");
             }
         }
 
@@ -182,7 +185,7 @@ public class TimeAudioPlayer {
             items.add(VOICE_FOLDER + "/hour.mp3");
 
             if (minute == 0) {
-                items.add(VOICE_FOLDER + "/o'clock.mp3");
+                items.add(VOICE_FOLDER + "/oclock.mp3");
             } else {
                 items.add(VOICE_FOLDER + "/on.mp3");
                 items.add(VOICE_FOLDER + "/" + minute + ".mp3");
@@ -198,7 +201,7 @@ public class TimeAudioPlayer {
             items.add(VOICE_FOLDER + "/" + hour12 + ".mp3");
 
             if (minute == 0) {
-                items.add(VOICE_FOLDER + "/o'clock.mp3");
+                items.add(VOICE_FOLDER + "/oclock.mp3");
             } else if (minute < 10) {
                 items.add(VOICE_FOLDER + "/o.mp3");
                 items.add(VOICE_FOLDER + "/" + minute + ".mp3");
@@ -225,6 +228,7 @@ public class TimeAudioPlayer {
         String path = queue.get(index);
         if (!assetExists(ctx, path)) {
             Log.w(TAG, "Missing audio asset, skipping: " + path);
+            showDebugToast(ctx, "Missing: " + path);
             playQueueAtIndex(ctx, queue, index + 1, token, listener);
             return;
         }
@@ -263,6 +267,7 @@ public class TimeAudioPlayer {
 
             mp.setOnErrorListener((player, what, extra) -> {
                 Log.e(TAG, "MediaPlayer error on " + assetPath + " (" + what + ", " + extra + ")");
+                showDebugToast(ctx, "MP err: " + assetPath + " (" + what + ")");
                 releasePlayerOnly();
                 if (token == null || token == playbackToken) {
                     if (onDone != null) onDone.run();
@@ -274,11 +279,22 @@ public class TimeAudioPlayer {
             mp.start();
         } catch (IOException | RuntimeException e) {
             Log.e(TAG, "Failed playing asset: " + assetPath, e);
+            showDebugToast(ctx, "Err: " + assetPath + " -> " + e.getMessage());
             releasePlayerOnly();
             if (token == null || token == playbackToken) {
                 if (onDone != null) onDone.run();
             }
         }
+    }
+
+    private void showDebugToast(Context ctx, String msg) {
+        if (ctx == null || msg == null) return;
+        mainHandler.post(() -> {
+            try {
+                Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     private boolean assetExists(Context ctx, String assetPath) {
