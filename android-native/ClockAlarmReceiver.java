@@ -6,288 +6,250 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.res.AssetFileDescriptor;
-import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.PowerManager;
+import android.util.Log;
 
-import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.List;
 import java.util.Locale;
 
 public class ClockAlarmReceiver extends BroadcastReceiver {
-    public static final String PREFS_NAME = "TalkingClockPrefs";
-    public static final String KEY_INTERVAL = "intervalMinutes";
-    public static final String KEY_CHIME = "chimeEnabled";
-    public static final String KEY_CHIME_SOUND = "chimeSound";
-    public static final String KEY_TIME_FORMAT = "timeFormat";
-    public static final String KEY_LANGUAGE = "language";
-    public static final String KEY_VOICE_PROFILE = "voiceProfile";
-    public static final String KEY_ACTIVE_WINDOW_ENABLED = "activeWindowEnabled";
-    public static final String KEY_START_HOUR = "startHour";
-    public static final String KEY_END_HOUR = "endHour";
-    public static final String KEY_APP_VOLUME = "appVolumePercent";
-    public static final String KEY_ALARM_ENABLED = "alarmEnabled";
-    public static final String KEY_ALARM_HOUR = "alarmHour";
-    public static final String KEY_ALARM_MINUTE = "alarmMinute";
+    private static final String TAG = "ClockAlarmReceiver";
+    private static final String PREFS_NAME = "TalkingClockPrefs";
 
-    private static final int INTERVAL_ALARM_REQUEST_CODE = 1001;
-    private static final int CUSTOM_ALARM_REQUEST_CODE = 1002;
-    public static final String ACTION_CUSTOM_ALARM = "com.app.talkingclock.ACTION_CUSTOM_ALARM";
+    public static final String ACTION_PERIODIC_SPEAK = "com.app.talkingclock.PERIODIC_SPEAK";
+    public static final String ACTION_CUSTOM_ALARM = "com.app.talkingclock.CUSTOM_ALARM";
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-        PowerManager.WakeLock wakeLock = null;
-        if (pm != null) {
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClock:AlarmWakeLock");
-            wakeLock.acquire(90 * 1000L);
-        }
-
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String action = intent != null ? intent.getAction() : null;
-
-        if (ACTION_CUSTOM_ALARM.equals(action)) {
-            boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
-            if (alarmEnabled) {
-                int alarmHour = prefs.getInt(KEY_ALARM_HOUR, 7);
-                int alarmMinute = prefs.getInt(KEY_ALARM_MINUTE, 0);
-                scheduleCustomAlarm(context, alarmHour, alarmMinute);
-                playCustomAlarmBeat(context, wakeLock);
-            } else if (wakeLock != null && wakeLock.isHeld()) {
-                wakeLock.release();
-            }
+        if (context == null || intent == null) {
             return;
         }
 
-        int intervalMinutes = prefs.getInt(KEY_INTERVAL, 60);
-        boolean chimeEnabled = prefs.getBoolean(KEY_CHIME, true);
+        String action = intent.getAction();
+        if (action == null) {
+            return;
+        }
 
-        if (intervalMinutes > 0) {
-            scheduleNextAlarm(context, intervalMinutes);
-            if (isWithinActiveHourWindow(prefs)) {
-                playTimeSequence(context, chimeEnabled, wakeLock);
-            } else if (wakeLock != null && wakeLock.isHeld()) {
-                wakeLock.release();
+        Context appCtx = context.getApplicationContext();
+        SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+
+        int volumePercent = prefs.getInt("appVolumePercent", 50);
+        if (volumePercent < 5 || volumePercent > 100) {
+            volumePercent = 50;
+        }
+
+        String timeFormat = prefs.getString("timeFormat", "12h");
+        boolean is24Hour = "24h".equals(timeFormat);
+
+        String speechStyle = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
+        boolean chimeEnabled = prefs.getBoolean("chimeEnabled", true);
+        String chimeSound = prefs.getString("chimeSound", "chime1.mp3");
+
+        if (ACTION_PERIODIC_SPEAK.equals(action)) {
+            int intervalMinutes = prefs.getInt("intervalMinutes", 60);
+            if (intervalMinutes > 0) {
+                reschedulePeriodic(appCtx, intervalMinutes);
             }
-        } else if (wakeLock != null && wakeLock.isHeld()) {
-            wakeLock.release();
+
+            boolean activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
+            int startHour = prefs.getInt("startHour", 5);
+            int endHour = prefs.getInt("endHour", 23);
+
+            if (intervalMinutes <= 0 || !isWithinActiveWindow(activeWindowEnabled, startHour, endHour)) {
+                return;
+            }
+
+            int chimeNum = chimeEnabled ? extractChimeNumber(chimeSound) : 0;
+            playAnnouncement(appCtx, volumePercent, chimeNum, is24Hour, speechStyle);
+
+        } else if (ACTION_CUSTOM_ALARM.equals(action)) {
+            boolean alarmEnabled = prefs.getBoolean("alarmEnabled", false);
+            String alarmSound = prefs.getString("alarmSound", TimeAudioPlayer.ALARM_ROOSTER);
+            String alarmTime = prefs.getString("alarmTime", "07:00");
+
+            if (!alarmEnabled) {
+                return;
+            }
+
+            rescheduleNextDayAlarm(appCtx, alarmTime);
+            playAlarmSound(appCtx, volumePercent, alarmSound);
         }
     }
 
-    private static boolean isWithinActiveHourWindow(SharedPreferences prefs) {
-        boolean windowEnabled = prefs.getBoolean(KEY_ACTIVE_WINDOW_ENABLED, false);
-        if (!windowEnabled) {
+    private void playAnnouncement(Context ctx, int volumePercent, int chimeNum, boolean is24Hour, String speechStyle) {
+        PowerManager.WakeLock wakeLock = acquireWakeLock(ctx, "TalkingClock:SpeakLock");
+        TimeAudioPlayer player = new TimeAudioPlayer(ctx);
+        player.setVolumePercent(volumePercent);
+
+        TimeAudioPlayer.OnCompleteListener doneListener = () -> {
+            try {
+                player.release();
+            } catch (Throwable ignored) {
+            }
+            releaseWakeLock(wakeLock);
+        };
+
+        try {
+            if (chimeNum > 0) {
+                player.playChimeAndSpeakTime(ctx, chimeNum, is24Hour, true, speechStyle, doneListener);
+            } else {
+                player.speakCurrentTime(ctx, is24Hour, true, speechStyle, doneListener);
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed speaking time in receiver", t);
+            doneListener.onComplete();
+        }
+    }
+
+    private void playAlarmSound(Context ctx, int volumePercent, String alarmSound) {
+        PowerManager.WakeLock wakeLock = acquireWakeLock(ctx, "TalkingClock:AlarmLock");
+        TimeAudioPlayer player = new TimeAudioPlayer(ctx);
+        player.setVolumePercent(volumePercent);
+
+        TimeAudioPlayer.OnCompleteListener doneListener = () -> {
+            try {
+                player.release();
+            } catch (Throwable ignored) {
+            }
+            releaseWakeLock(wakeLock);
+        };
+
+        try {
+            String sound = (alarmSound == null || alarmSound.trim().isEmpty())
+                    ? TimeAudioPlayer.ALARM_ROOSTER
+                    : alarmSound.trim();
+            player.testAlarmSound(ctx, sound, doneListener);
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed playing alarm in receiver", t);
+            doneListener.onComplete();
+        }
+    }
+
+    private boolean isWithinActiveWindow(boolean enabled, int startHour, int endHour) {
+        if (!enabled) {
             return true;
         }
-
-        int startHour = prefs.getInt(KEY_START_HOUR, 0);
-        int endHour = prefs.getInt(KEY_END_HOUR, 23);
-        int currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-
+        int curHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         if (startHour <= endHour) {
-            return currentHour >= startHour && currentHour <= endHour;
+            return curHour >= startHour && curHour <= endHour;
         } else {
-            return currentHour >= startHour || currentHour <= endHour;
+            return curHour >= startHour || curHour <= endHour;
         }
     }
 
-    private static float getNormalizedVolume(Context context) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        int volPercent = prefs.getInt(KEY_APP_VOLUME, 100);
-        if (volPercent < 5) volPercent = 5;
-        if (volPercent > 100) volPercent = 100;
-        return volPercent / 100.0f;
-    }
-
-    public static void scheduleNextAlarm(Context context, int intervalMinutes) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        Intent intent = new Intent(context, ClockAlarmReceiver.class);
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-            context,
-            INTERVAL_ALARM_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        if (alarmManager == null) return;
-
-        if (intervalMinutes <= 0) {
-            alarmManager.cancel(pendingIntent);
-            return;
+    private int extractChimeNumber(String soundFile) {
+        if (soundFile == null) {
+            return 1;
         }
-
-        long now = System.currentTimeMillis();
-        long intervalMs = intervalMinutes * 60L * 1000L;
-        long nextTrigger = ((now / intervalMs) + 1L) * intervalMs;
-
-        setExactWakeAlarm(alarmManager, nextTrigger, pendingIntent);
-    }
-
-    public static void cancelAlarm(Context context) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        Intent intent = new Intent(context, ClockAlarmReceiver.class);
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-            context,
-            INTERVAL_ALARM_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        if (alarmManager != null) {
-            alarmManager.cancel(pendingIntent);
+        String digits = soundFile.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) {
+            return 1;
+        }
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return 1;
         }
     }
 
-    public static void scheduleCustomAlarm(Context context, int hourOfDay, int minute) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        Intent intent = new Intent(context, ClockAlarmReceiver.class);
-        intent.setAction(ACTION_CUSTOM_ALARM);
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-            context,
-            CUSTOM_ALARM_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
+    private void reschedulePeriodic(Context ctx, int intervalMinutes) {
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) {
+                return;
+            }
+            Intent intent = new Intent(ctx, ClockAlarmReceiver.class);
+            intent.setAction(ACTION_PERIODIC_SPEAK);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, 1001, intent, flags);
 
-        if (alarmManager == null) return;
+            Calendar next = Calendar.getInstance();
+            next.set(Calendar.SECOND, 0);
+            next.set(Calendar.MILLISECOND, 0);
+            next.add(Calendar.MINUTE, intervalMinutes);
 
-        Calendar target = Calendar.getInstance();
-        target.set(Calendar.HOUR_OF_DAY, hourOfDay);
-        target.set(Calendar.MINUTE, minute);
-        target.set(Calendar.SECOND, 0);
-        target.set(Calendar.MILLISECOND, 0);
-
-        if (target.getTimeInMillis() <= System.currentTimeMillis()) {
-            target.add(Calendar.DAY_OF_YEAR, 1);
-        }
-
-        setExactWakeAlarm(alarmManager, target.getTimeInMillis(), pendingIntent);
-    }
-
-    public static void cancelCustomAlarm(Context context) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        Intent intent = new Intent(context, ClockAlarmReceiver.class);
-        intent.setAction(ACTION_CUSTOM_ALARM);
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-            context,
-            CUSTOM_ALARM_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        if (alarmManager != null) {
-            alarmManager.cancel(pendingIntent);
+            setExactAlarm(am, next.getTimeInMillis(), pi);
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed rescheduling periodic alarm", t);
         }
     }
 
-    private static void setExactWakeAlarm(AlarmManager alarmManager, long triggerAtMillis, PendingIntent pendingIntent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+    private void rescheduleNextDayAlarm(Context ctx, String alarmTime) {
+        try {
+            if (alarmTime == null || !alarmTime.contains(":")) {
+                return;
+            }
+            String[] parts = alarmTime.split(":");
+            int hour = Integer.parseInt(parts[0]);
+            int minute = Integer.parseInt(parts[1]);
+
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) {
+                return;
+            }
+            Intent intent = new Intent(ctx, ClockAlarmReceiver.class);
+            intent.setAction(ACTION_CUSTOM_ALARM);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, 1002, intent, flags);
+
+            Calendar target = Calendar.getInstance();
+            target.set(Calendar.HOUR_OF_DAY, hour);
+            target.set(Calendar.MINUTE, minute);
+            target.set(Calendar.SECOND, 0);
+            target.set(Calendar.MILLISECOND, 0);
+            if (target.getTimeInMillis() <= System.currentTimeMillis()) {
+                target.add(Calendar.DAY_OF_YEAR, 1);
+            }
+
+            setExactAlarm(am, target.getTimeInMillis(), pi);
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed rescheduling custom alarm", t);
+        }
+    }
+
+    private void setExactAlarm(AlarmManager am, long triggerAtMillis, PendingIntent pi) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi);
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi);
             }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
-        } else {
-            alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+        } catch (SecurityException se) {
+            Log.w(TAG, "Exact alarm permission not granted, using fallback", se);
+            am.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi);
         }
     }
 
-    public static void playSingleChime(Context context, String chimeFileName) {
-        String safeFile = (chimeFileName != null && !chimeFileName.trim().isEmpty())
-            ? chimeFileName.trim()
-            : "chime1.mp3";
-        List<String> files = new ArrayList<>();
-        files.add("public/audio/" + safeFile);
-        playNext(context, files, 0, null);
-    }
-
-    public static void playCustomAlarmBeat(Context context, PowerManager.WakeLock wakeLock) {
-        List<String> files = new ArrayList<>();
-        files.add("public/audio/alarm_beat.mp3");
-        playNext(context, files, 0, wakeLock);
-    }
-
-    private static String resolveRoseAudioPath(Context context) {
-        String roseDir = "public/audio/en/rose";
+    private PowerManager.WakeLock acquireWakeLock(Context ctx, String tag) {
         try {
-            String[] files = context.getAssets().list(roseDir);
-            if (files != null && files.length > 0) {
-                return roseDir;
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag);
+                wl.setReferenceCounted(false);
+                wl.acquire(60 * 1000L);
+                return wl;
             }
-        } catch (Exception ignored) {
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed acquiring WakeLock", t);
         }
-        return "public/audio/en";
+        return null;
     }
 
-    public static void playTimeSequence(Context context, boolean chimeEnabled, PowerManager.WakeLock wakeLock) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
-        String timeFormat = prefs.getString(KEY_TIME_FORMAT, "12h");
-        String baseFolder = resolveRoseAudioPath(context);
-
-        Calendar cal = Calendar.getInstance();
-        int rawHour = cal.get(Calendar.HOUR_OF_DAY);
-        int minutes = cal.get(Calendar.MINUTE);
-
-        int spokenHour = rawHour;
-        String amPmFile = null;
-        if ("12h".equals(timeFormat)) {
-            amPmFile = rawHour >= 12 ? "pm.mp3" : "am.mp3";
-            int h12 = rawHour % 12;
-            spokenHour = (h12 == 0) ? 12 : h12;
-        }
-
-        String hStr = String.format(Locale.US, "%02d", spokenHour);
-        String mStr = String.format(Locale.US, "%02d", minutes);
-
-        List<String> files = new ArrayList<>();
-        if (chimeEnabled) {
-            files.add("public/audio/" + chimeSound);
-        }
-        files.add(baseFolder + "/prefix.mp3");
-        files.add(baseFolder + "/hour_" + hStr + ".mp3");
-        files.add(baseFolder + "/connector.mp3");
-        files.add(baseFolder + "/min_" + mStr + ".mp3");
-        if (amPmFile != null) {
-            files.add(baseFolder + "/" + amPmFile);
-        }
-        files.add(baseFolder + "/suffix.mp3");
-
-        playNext(context, files, 0, wakeLock);
-    }
-
-    private static void playNext(Context context, List<String> files, int index, PowerManager.WakeLock wakeLock) {
-        if (index >= files.size()) {
-            if (wakeLock != null && wakeLock.isHeld()) {
-                wakeLock.release();
+    private void releaseWakeLock(PowerManager.WakeLock wl) {
+        if (wl != null) {
+            try {
+                if (wl.isHeld()) {
+                    wl.release();
+                }
+            } catch (Throwable ignored) {
             }
-            return;
-        }
-
-        String assetPath = files.get(index);
-        float vol = getNormalizedVolume(context);
-        MediaPlayer mp = new MediaPlayer();
-        try {
-            AssetFileDescriptor afd = context.getAssets().openFd(assetPath);
-            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-            afd.close();
-            mp.setVolume(vol, vol);
-            mp.prepare();
-            mp.setOnCompletionListener(player -> {
-                player.release();
-                playNext(context, files, index + 1, wakeLock);
-            });
-            mp.setOnErrorListener((player, what, extra) -> {
-                player.release();
-                playNext(context, files, index + 1, wakeLock);
-                return true;
-            });
-            mp.start();
-        } catch (Exception e) {
-            mp.release();
-            playNext(context, files, index + 1, wakeLock);
         }
     }
 }
