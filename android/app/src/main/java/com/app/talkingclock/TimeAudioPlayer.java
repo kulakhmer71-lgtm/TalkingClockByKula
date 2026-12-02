@@ -22,7 +22,7 @@ public class TimeAudioPlayer {
     public static final String STYLE_THE_TIME_IS = "the_time_is";
     public static final String STYLE_IT_IS = "it_is";
 
-    private static final String CHIME_FOLDER = "audio/chimes";
+    private static final String CHIME_FOLDER = "audio/Chimes";
     private static final String ALARM_FOLDER = "audio/alarm";
     private static final String VOICE_FOLDER = "audio/voices/rose";
 
@@ -79,8 +79,7 @@ public class TimeAudioPlayer {
     }
 
     private String resolveChimeFileName(int chimeNum) {
-        int safeNum = Math.max(1, chimeNum);
-        return "chime" + safeNum + ".mp3";
+        return "chime.mp3";
     }
 
     public void playChime(Context ctx, int chimeNum, OnCompleteListener listener) {
