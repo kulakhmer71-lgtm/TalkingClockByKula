@@ -75,6 +75,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private FrameLayout rootContainer;
+    private ScrollView mainScrollView;
     private LinearLayout mainScreen;
     private ScrollView settingsScreen;
 
@@ -179,6 +180,18 @@ public class MainActivity extends BridgeActivity {
         }
     };
 
+    private void attachNativeRootView() {
+        if (rootContainer == null) {
+            return;
+        }
+        ViewGroup parent = (ViewGroup) rootContainer.getParent();
+        if (parent != null) {
+            parent.removeView(rootContainer);
+        }
+        setContentView(rootContainer);
+        rootContainer.bringToFront();
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         isDestroyedState = false;
@@ -193,9 +206,28 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
 
         try {
-            if (rootContainer != null && rootContainer.getParent() == null) {
-                setContentView(rootContainer);
+            if (rootContainer == null) {
+                buildNativeUI();
             }
+            attachNativeRootView();
+            if (mainScrollView != null) {
+                mainScrollView.setVisibility(View.VISIBLE);
+            }
+            if (mainScreen != null) {
+                mainScreen.setVisibility(View.VISIBLE);
+            }
+            if (settingsScreen != null) {
+                settingsScreen.setVisibility(View.GONE);
+            }
+            if (openSettingsBtn != null) {
+                openSettingsBtn.setVisibility(View.VISIBLE);
+            }
+            if (speakNowBtn != null) {
+                speakNowBtn.setVisibility(View.VISIBLE);
+            }
+            applyLanguageAndValues();
+            updateClockUI();
+
             if (timeAudioPlayer == null) {
                 timeAudioPlayer = new TimeAudioPlayer(this);
             }
@@ -226,16 +258,22 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         isDestroyedState = false;
         try {
-            if (rootContainer != null && rootContainer.getParent() == null) {
-                setContentView(rootContainer);
+            attachNativeRootView();
+            boolean inSettings = settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE;
+            if (mainScrollView != null) {
+                mainScrollView.setVisibility(inSettings ? View.GONE : View.VISIBLE);
             }
-            if (mainScreen != null && (settingsScreen == null || settingsScreen.getVisibility() != View.VISIBLE)) {
-                mainScreen.setVisibility(View.VISIBLE);
+            if (mainScreen != null) {
+                mainScreen.setVisibility(inSettings ? View.GONE : View.VISIBLE);
+            }
+            if (openSettingsBtn != null) {
+                openSettingsBtn.setVisibility(View.VISIBLE);
             }
             if (speakNowBtn != null) {
                 speakNowBtn.setVisibility(View.VISIBLE);
             }
             savePreferences();
+            applyLanguageAndValues();
             updateClockUI();
             updateStatusText();
             clockHandler.removeCallbacks(clockRunnable);
@@ -260,21 +298,30 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void openSettingsView() {
-        if (settingsScreen == null || mainScreen == null) {
+        if (settingsScreen == null || mainScrollView == null) {
             return;
         }
         applyLanguageAndValues();
-        mainScreen.setVisibility(View.GONE);
+        mainScrollView.setVisibility(View.GONE);
+        if (mainScreen != null) {
+            mainScreen.setVisibility(View.GONE);
+        }
         settingsScreen.setVisibility(View.VISIBLE);
         settingsScreen.scrollTo(0, 0);
     }
 
     private void closeSettingsView() {
-        if (settingsScreen == null || mainScreen == null) {
+        if (settingsScreen == null || mainScrollView == null) {
             return;
         }
         settingsScreen.setVisibility(View.GONE);
-        mainScreen.setVisibility(View.VISIBLE);
+        mainScrollView.setVisibility(View.VISIBLE);
+        if (mainScreen != null) {
+            mainScreen.setVisibility(View.VISIBLE);
+        }
+        if (openSettingsBtn != null) {
+            openSettingsBtn.setVisibility(View.VISIBLE);
+        }
         if (speakNowBtn != null) {
             speakNowBtn.setVisibility(View.VISIBLE);
         }
@@ -439,10 +486,20 @@ public class MainActivity extends BridgeActivity {
     private void buildNativeUI() {
         rootContainer = new FrameLayout(this);
         rootContainer.setBackgroundColor(COLOR_BG_DARK);
+        rootContainer.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        mainScrollView = new ScrollView(this);
+        mainScrollView.setBackgroundColor(COLOR_BG_DARK);
+        mainScrollView.setFillViewport(true);
+        mainScrollView.setVerticalScrollBarEnabled(false);
+        mainScrollView.setVisibility(View.VISIBLE);
 
         mainScreen = new LinearLayout(this);
         mainScreen.setOrientation(LinearLayout.VERTICAL);
-        mainScreen.setPadding(dp(16), dp(16), dp(16), dp(20));
+        mainScreen.setPadding(dp(16), dp(16), dp(16), dp(24));
         mainScreen.setGravity(Gravity.FILL_HORIZONTAL);
         mainScreen.setVisibility(View.VISIBLE);
 
@@ -466,9 +523,14 @@ public class MainActivity extends BridgeActivity {
         openSettingsBtn.setTypeface(null, Typeface.BOLD);
         openSettingsBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
         openSettingsBtn.setBackground(makeCardBg(COLOR_BTN_BG, COLOR_TOP_BTN_BORDER, 12));
-        topBar.addView(openSettingsBtn);
+        openSettingsBtn.setVisibility(View.VISIBLE);
+        topBar.addView(openSettingsBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
-        mainScreen.addView(topBar);
+        mainScreen.addView(topBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
         LinearLayout clockCard = new LinearLayout(this);
         clockCard.setOrientation(LinearLayout.VERTICAL);
@@ -484,10 +546,12 @@ public class MainActivity extends BridgeActivity {
         timeDisplayText = new TextView(this);
         timeDisplayText.setText("--:--:--");
         timeDisplayText.setTextColor(Color.WHITE);
-        timeDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
+        timeDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 46);
         timeDisplayText.setTypeface(Typeface.DEFAULT_BOLD);
         timeDisplayText.setGravity(Gravity.CENTER);
-        clockCard.addView(timeDisplayText);
+        clockCard.addView(timeDisplayText, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
         ampmDisplayText = new TextView(this);
         ampmDisplayText.setText("AM");
@@ -526,12 +590,17 @@ public class MainActivity extends BridgeActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(136)
         ));
 
-        rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
+        mainScrollView.addView(mainScreen, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        rootContainer.addView(mainScrollView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
         settingsScreen = new ScrollView(this);
         settingsScreen.setBackgroundColor(COLOR_BG_DARK);
+        settingsScreen.setFillViewport(true);
         settingsScreen.setVisibility(View.GONE);
         settingsScreen.setVerticalScrollBarEnabled(false);
 
@@ -559,9 +628,13 @@ public class MainActivity extends BridgeActivity {
         backBtn.setTypeface(null, Typeface.BOLD);
         backBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
         backBtn.setBackground(makeCardBg(COLOR_BTN_BG, COLOR_TOP_BTN_BORDER, 12));
-        settingsHeader.addView(backBtn);
+        settingsHeader.addView(backBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
-        settingsBody.addView(settingsHeader);
+        settingsBody.addView(settingsHeader, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
         SelectorField fLang = addSettingBox(settingsBody);
         lblLanguage = fLang.label;
@@ -680,13 +753,15 @@ public class MainActivity extends BridgeActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        settingsScreen.addView(settingsBody);
+        settingsScreen.addView(settingsBody, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
 
         rootContainer.addView(settingsScreen, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        setContentView(rootContainer);
+        attachNativeRootView();
         bindListeners();
     }
 
