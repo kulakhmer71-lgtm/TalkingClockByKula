@@ -24,8 +24,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
-
 import com.getcapacitor.BridgeActivity;
 
 import java.util.Calendar;
@@ -129,7 +127,6 @@ public class MainActivity extends BridgeActivity {
             buildNativeUI();
             applyLanguageAndValues();
             updateClockUI();
-            PermissionHelper.requestAllNeededPermissions(this);
             schedulePeriodicAlarm();
             scheduleCustomAlarm();
         } catch (Throwable t) {
@@ -143,7 +140,6 @@ public class MainActivity extends BridgeActivity {
         try {
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
-            updateStatusText();
         } catch (Throwable ignored) {}
     }
 
@@ -153,24 +149,6 @@ public class MainActivity extends BridgeActivity {
         try {
             clockHandler.removeCallbacks(clockRunnable);
         } catch (Throwable ignored) {}
-    }
-
-    @Override
-    public void onRequestPermissionsResult(
-            int requestCode,
-            @NonNull String[] permissions,
-            @NonNull int[] grantResults
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PermissionHelper.REQ_RUNTIME_PERMISSIONS) {
-            updateStatusText();
-        }
-    }
-
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        updateStatusText();
     }
 
     @Override
