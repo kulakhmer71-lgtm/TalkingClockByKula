@@ -63,8 +63,17 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String action = (intent != null) ? intent.getAction() : null;
 
+        int interval = prefs.getInt(KEY_INTERVAL, 60);
+        if (interval > 0 && !Intent.ACTION_SCREEN_ON.equals(action) && !Intent.ACTION_USER_PRESENT.equals(action)) {
+            scheduleNextAlarm(appCtx, interval);
+        }
+
         if (Intent.ACTION_SCREEN_ON.equals(action) || Intent.ACTION_USER_PRESENT.equals(action)) {
-            stopActiveCustomAlarm();
+            synchronized (ALARM_LOCK) {
+                if (activeAlarmPlayer != null) {
+                    stopActiveCustomAlarm();
+                }
+            }
             return;
         }
 
@@ -78,7 +87,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         try {
             if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-                int interval = prefs.getInt(KEY_INTERVAL, 60);
                 if (interval > 0) {
                     scheduleNextAlarm(appCtx, interval);
                 }
@@ -109,14 +117,12 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 return;
             }
 
-            int interval = prefs.getInt(KEY_INTERVAL, 60);
             boolean chimeEnabled = prefs.getBoolean(KEY_CHIME, true);
             boolean activeWindow = prefs.getBoolean(KEY_ACTIVE_WINDOW_ENABLED, false);
             int startHour = prefs.getInt(KEY_START_HOUR, 5);
             int endHour = prefs.getInt(KEY_END_HOUR, 23);
 
             if (interval > 0) {
-                scheduleNextAlarm(appCtx, interval);
                 if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
                     playTimeSequence(appCtx, chimeEnabled, () -> releaseWakeLock(finalWakeLock));
                 } else {
@@ -127,10 +133,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 releaseWakeLock(finalWakeLock);
             }
         } catch (Throwable ignored) {
-            int fallbackInterval = prefs.getInt(KEY_INTERVAL, 0);
-            if (fallbackInterval > 0) {
+            if (interval > 0) {
                 try {
-                    scheduleNextAlarm(appCtx, fallbackInterval);
+                    scheduleNextAlarm(appCtx, interval);
                 } catch (Throwable ignored2) {
                 }
             }
