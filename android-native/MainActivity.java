@@ -47,19 +47,25 @@ public class MainActivity extends BridgeActivity {
 
     private static final class PermissionHelper {
         private static final int REQ_RUNTIME_PERMISSIONS = 1001;
+        private static boolean permissionPromptShownThisSession = false;
 
         private static void requestAllNeededPermissions(Activity activity) {
-            if (activity == null) {
+            if (activity == null || permissionPromptShownThisSession) {
                 return;
             }
-            requestRuntimePermissions(activity);
-            requestExactAlarmPermissionIfNeeded(activity);
-            requestIgnoreBatteryOptimizationIfNeeded(activity);
+            permissionPromptShownThisSession = true;
+
+            if (requestRuntimePermissions(activity)) {
+                return;
+            }
+            if (!requestExactAlarmPermissionIfNeeded(activity)) {
+                requestIgnoreBatteryOptimizationIfNeeded(activity);
+            }
         }
 
-        private static void requestRuntimePermissions(Activity activity) {
+        private static boolean requestRuntimePermissions(Activity activity) {
             if (activity == null) {
-                return;
+                return false;
             }
             List<String> needed = new ArrayList<>();
 
@@ -76,7 +82,9 @@ public class MainActivity extends BridgeActivity {
                         needed.toArray(new String[0]),
                         REQ_RUNTIME_PERMISSIONS
                 );
+                return true;
             }
+            return false;
         }
 
         private static boolean canScheduleExactAlarms(Context context) {
@@ -90,18 +98,23 @@ public class MainActivity extends BridgeActivity {
             return true;
         }
 
-        private static void requestExactAlarmPermissionIfNeeded(Context context) {
+        private static boolean requestExactAlarmPermissionIfNeeded(Context context) {
             if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                return;
+                return false;
             }
             if (!canScheduleExactAlarms(context)) {
-                Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
-                intent.setData(Uri.parse("package:" + context.getPackageName()));
-                if (!(context instanceof Activity)) {
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                    intent.setData(Uri.parse("package:" + context.getPackageName()));
+                    if (!(context instanceof Activity)) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    }
+                    context.startActivity(intent);
+                    return true;
+                } catch (Throwable ignored) {
                 }
-                context.startActivity(intent);
             }
+            return false;
         }
 
         private static boolean isIgnoringBatteryOptimizations(Context context) {
@@ -112,18 +125,23 @@ public class MainActivity extends BridgeActivity {
             return pm == null || pm.isIgnoringBatteryOptimizations(context.getPackageName());
         }
 
-        private static void requestIgnoreBatteryOptimizationIfNeeded(Context context) {
+        private static boolean requestIgnoreBatteryOptimizationIfNeeded(Context context) {
             if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                return;
+                return false;
             }
             if (!isIgnoringBatteryOptimizations(context)) {
-                Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                intent.setData(Uri.parse("package:" + context.getPackageName()));
-                if (!(context instanceof Activity)) {
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    intent.setData(Uri.parse("package:" + context.getPackageName()));
+                    if (!(context instanceof Activity)) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    }
+                    context.startActivity(intent);
+                    return true;
+                } catch (Throwable ignored) {
                 }
-                context.startActivity(intent);
             }
+            return false;
         }
     }
 
@@ -207,6 +225,9 @@ public class MainActivity extends BridgeActivity {
     private String alarmTime = "07:00";
     private boolean alarmEnabled = false;
 
+    private boolean isExitingApp = false;
+    private boolean isTransitioningSettings = false;
+
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
     private TimeAudioPlayer timeAudioPlayer;
 
@@ -220,19 +241,43 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
         try {
-            timeAudioPlayer = new TimeAudioPlayer(this);
             loadPreferences();
-            timeAudioPlayer.setVolumePercent(appVolumePercent);
             buildNativeUI();
             applyLanguageAndValues();
             updateClockUI();
-            PermissionHelper.requestAllNeededPermissions(this);
-            schedulePeriodicAlarm();
-            scheduleCustomAlarm();
+        } catch (Throwable ignored) {
+        }
+
+        super.onCreate(savedInstanceState);
+
+        try {
+            if (rootContainer != null && rootContainer.getParent() == null) {
+                setContentView(rootContainer);
+            }
+            if (timeAudioPlayer == null) {
+                timeAudioPlayer = new TimeAudioPlayer(this);
+            }
+            timeAudioPlayer.setDiagnosticListener((msg, isError) -> {
+                if (statusDisplayText != null) {
+                    statusDisplayText.setText(msg);
+                    statusDisplayText.setTextColor(
+                            isError ? Color.parseColor("#F87171") : Color.parseColor("#7DD3FC")
+                    );
+                }
+                if (isError) {
+                    Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+                }
+            });
+            timeAudioPlayer.setVolumePercent(appVolumePercent);
+
+            clockHandler.postDelayed(() -> {
+                schedulePeriodicAlarm();
+                scheduleCustomAlarm();
+                PermissionHelper.requestAllNeededPermissions(MainActivity.this);
+            }, 650L);
         } catch (Throwable t) {
-            Toast.makeText(this, "Init: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Init error: " + t.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -240,9 +285,20 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         try {
+            isExitingApp = false;
+            if (rootContainer != null) {
+                rootContainer.animate().cancel();
+                rootContainer.setAlpha(1f);
+                rootContainer.setScaleX(1f);
+                rootContainer.setScaleY(1f);
+                rootContainer.setTranslationY(0f);
+                rootContainer.setTranslationX(0f);
+            }
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
             updateStatusText();
+            schedulePeriodicAlarm();
+            scheduleCustomAlarm();
         } catch (Throwable ignored) {
         }
     }
@@ -252,21 +308,110 @@ public class MainActivity extends BridgeActivity {
         super.onPause();
         try {
             clockHandler.removeCallbacks(clockRunnable);
+            schedulePeriodicAlarm();
+            scheduleCustomAlarm();
         } catch (Throwable ignored) {
         }
+    }
+
+    private void openSettingsWithAnimation() {
+        if (isTransitioningSettings || settingsScreen == null || mainScreen == null) {
+            return;
+        }
+        isTransitioningSettings = true;
+        applyLanguageAndValues();
+
+        settingsScreen.setAlpha(0f);
+        settingsScreen.setTranslationX(dp(28));
+        settingsScreen.setVisibility(View.VISIBLE);
+        settingsScreen.scrollTo(0, 0);
+
+        mainScreen.animate()
+                .alpha(0f)
+                .translationX(-dp(20))
+                .setDuration(150)
+                .withEndAction(() -> {
+                    mainScreen.setVisibility(View.GONE);
+                    mainScreen.setAlpha(1f);
+                    mainScreen.setTranslationX(0f);
+                })
+                .start();
+
+        settingsScreen.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(180)
+                .withEndAction(() -> isTransitioningSettings = false)
+                .start();
+    }
+
+    private void closeSettingsWithAnimation() {
+        if (isTransitioningSettings || settingsScreen == null || mainScreen == null) {
+            return;
+        }
+        isTransitioningSettings = true;
+        autoApplyAndSave();
+
+        mainScreen.setAlpha(0f);
+        mainScreen.setTranslationX(-dp(20));
+        mainScreen.setVisibility(View.VISIBLE);
+
+        settingsScreen.animate()
+                .alpha(0f)
+                .translationX(dp(28))
+                .setDuration(150)
+                .withEndAction(() -> {
+                    settingsScreen.setVisibility(View.GONE);
+                    settingsScreen.setAlpha(1f);
+                    settingsScreen.setTranslationX(0f);
+                })
+                .start();
+
+        mainScreen.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(180)
+                .withEndAction(() -> isTransitioningSettings = false)
+                .start();
+    }
+
+    private void exitAppWithAnimation() {
+        if (isExitingApp) {
+            return;
+        }
+        isExitingApp = true;
+        stopPlayback();
+        schedulePeriodicAlarm();
+        scheduleCustomAlarm();
+
+        View target = (rootContainer != null) ? rootContainer : getWindow().getDecorView();
+        target.animate()
+                .alpha(0f)
+                .scaleX(0.94f)
+                .scaleY(0.94f)
+                .translationY(dp(16))
+                .setDuration(170)
+                .withEndAction(() -> {
+                    try {
+                        moveTaskToBack(true);
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        finish();
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    } catch (Throwable ignored) {
+                    }
+                })
+                .start();
     }
 
     @Override
     public void onBackPressed() {
         if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
-            autoApplyAndSave();
-            settingsScreen.setVisibility(View.GONE);
-            if (mainScreen != null) {
-                mainScreen.setVisibility(View.VISIBLE);
-            }
+            closeSettingsWithAnimation();
             return;
         }
-        super.onBackPressed();
+        exitAppWithAnimation();
     }
 
     @Override
@@ -278,6 +423,9 @@ public class MainActivity extends BridgeActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PermissionHelper.REQ_RUNTIME_PERMISSIONS) {
             updateStatusText();
+            if (!PermissionHelper.requestExactAlarmPermissionIfNeeded(this)) {
+                PermissionHelper.requestIgnoreBatteryOptimizationIfNeeded(this);
+            }
         }
     }
 
@@ -285,11 +433,14 @@ public class MainActivity extends BridgeActivity {
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         updateStatusText();
+        schedulePeriodicAlarm();
+        scheduleCustomAlarm();
     }
 
     @Override
     public void onDestroy() {
         stopPlayback();
+        clockHandler.removeCallbacksAndMessages(null);
         if (timeAudioPlayer != null) {
             timeAudioPlayer.release();
         }
@@ -403,7 +554,7 @@ public class MainActivity extends BridgeActivity {
         topBar.setBackground(makeCardBg(cardBg, borderCol, 16));
 
         appTitleText = new TextView(this);
-        appTitleText.setText("Talking Clock by kula");
+        appTitleText.setText("Talking Clock by Kula");
         appTitleText.setTextColor(Color.WHITE);
         appTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         appTitleText.setTypeface(null, Typeface.BOLD);
@@ -675,7 +826,7 @@ public class MainActivity extends BridgeActivity {
         aboutDescText = new TextView(this);
         aboutDescText.setTextColor(Color.parseColor("#CBD5E1"));
         aboutDescText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        aboutDescText.setLineSpacing(dp(4), 1.1f);
+        aboutDescText.setLineSpacing(dp(4), 1.15f);
         aboutDescText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -689,7 +840,6 @@ public class MainActivity extends BridgeActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        setContentView(rootContainer);
         bindListeners();
     }
 
@@ -755,7 +905,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void setDropDownAccessibility(Button btn, String valueText, boolean isKm) {
-        String suffix = isKm ? "list" : "drop down list";
+        String suffix = isKm ? "បញ្ជីជម្រើស" : "drop down list";
         btn.setText(valueText + "  v");
         btn.setContentDescription(valueText + ", " + suffix);
     }
@@ -773,7 +923,7 @@ public class MainActivity extends BridgeActivity {
             cb.onSelected(which);
             dialog.dismiss();
         });
-        builder.setNegativeButton(isKm ? "Close" : "Close", null);
+        builder.setNegativeButton(isKm ? "បិទ" : "Close", null);
         builder.show();
     }
 
@@ -784,34 +934,35 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String getIntervalLabel(int mins, boolean isKm) {
-        if (mins == 0) return "OFF";
-        return mins + " min";
+        if (mins == 0) return isKm ? "បិទ (OFF)" : "OFF";
+        return isKm ? (mins + " នាទី") : (mins + " min");
     }
 
     private String getChimeLabel(String file, boolean isKm) {
-        if ("chime2.mp3".equals(file)) return "Chime 2";
-        if ("chime3.mp3".equals(file)) return "Chime 3";
-        return "Chime 1";
+        if ("chime2.mp3".equals(file)) return isKm ? "ជួងទី ២" : "Chime 2";
+        if ("chime3.mp3".equals(file)) return isKm ? "ជួងទី ៣" : "Chime 3";
+        return isKm ? "ជួងទី ១" : "Chime 1";
     }
 
-    private String getSpeechStyleLabel(String style) {
-        if (TimeAudioPlayer.STYLE_IT_IS.equals(style)) return "It is";
-        return "The time is";
+    private String getSpeechStyleLabel(String style, boolean isKm) {
+        if (TimeAudioPlayer.STYLE_IT_IS.equals(style)) {
+            return isKm ? "វាជាម៉ោង (It is)" : "It is";
+        }
+        return isKm ? "ម៉ោងបច្ចុប្បន្នគឺ (The time is)" : "The time is";
     }
 
     private void applyAboutSection(boolean isKm) {
         if (aboutTitleText == null) return;
         if (isKm) {
-            aboutTitleText.setText("\u17A2\u17C6\u1796\u17B8\u1780\u1798\u17D2\u1798\u179C\u17B7\u1792\u17B8");
-            aboutCreatorText.setText("\u1794\u1784\u17D2\u1780\u17BE\u178F\u178A\u17C4\u1799 \u1788\u17BF\u1799\u1780\u17BC\u17A1\u17B6");
-            aboutOriginText.setText("\u1794\u1784\u17D2\u1780\u17BE\u178F\u17A1\u17BE\u1784\u1793\u17C5\u1794\u17D2\u179A\u1791\u17C1\u179F\u1780\u1798\u17D2\u1796\u17BB\u1787\u17B6");
-            aboutYearText.setText("\u1786\u17D2\u1793\u17B6\u17C6\u1787\u17C4\u1784\u1794\u17C6\u1795\u17BB\u178F\u1785\u17B6\u179A\u178C\u17B6\u179A: \u17E2\u17E0\u17E2\u17E6");
-            aboutRightsText.setText("\u179A\u1780\u17D2\u179F\u17B6\u179F\u17B7\u1791\u17D2\u1792\u17B7\u1782\u17D2\u179A\u1794\u17CB\u1799\u17C9\u17B6\u1784");
+            aboutTitleText.setText("អំពីកម្មវិធី");
+            aboutCreatorText.setText("បង្កើតដោយ ChheuyKula");
+            aboutOriginText.setText("បង្កើតឡើងនៅប្រទេសកម្ពុជា");
+            aboutYearText.setText("ឆ្នាំ៖ ២០២៦");
+            aboutRightsText.setText("រក្សាសិទ្ធិគ្រប់យ៉ាង");
             aboutDescText.setText(
-                    "\u1780\u1798\u17D2\u1798\u179C\u17B7\u1792\u17B8\u1793\u17B6\u17A1\u17B7\u1780\u17B6\u1794\u17D2\u179A\u17B6\u1794\u17CB\u1798\u17C4\u17C4\u1784\u1793\u17C1\u17C7 "
-                            + "\u178F\u17D2\u179A\u17BC\u179C\u1794\u17B6\u1793\u1794\u1784\u17D2\u1780\u17BE\u178F\u17A1\u17BE\u1784\u178A\u17BE\u1798\u17D2\u1794\u17B8\u1787\u17BD\u1799\u179F\u1798\u17D2\u179A\u17BD\u179B\u178A\u179B\u17CB\u1794\u1784\u1794\u17CA\u17BD\u1793\u1787\u1793\u1796\u17B7\u1780\u17B6\u179A\u1797\u17D2\u1793\u17C2\u1780 "
-                            + "\u17A2\u17C4\u1799\u1784\u17B6\u1799\u179F\u17D2\u179A\u17BD\u179B\u1780\u17D2\u1793\u17BB\u1784\u1780\u17B6\u179A\u1795\u17D2\u1791\u17C0\u1784\u1795\u17D2\u1791\u17B6\u178F\u17CB \u1793\u17B7\u1784\u179F\u17D2\u178A\u17B6\u1794\u17CB\u1798\u17C4\u17C4\u1784\u1794\u17B6\u1793\u1799\u17B6\u1784\u1785\u17D2\u1794\u17B6\u179F\u17CB "
-                            + "\u178F\u17B6\u1798\u179A\u1799\u17C8\u179F\u17C6\u17A1\u17C1\u1784\u1794\u17D2\u179A\u17B6\u1794\u17CB\u1798\u17C4\u17C4\u1784 \u1793\u17B7\u1784\u1798\u17C4\u17C4\u1784\u179A\u17C4\u17B6\u1791\u17D4"
+                    "កម្មវិធីនាឡិកាប្រាប់ម៉ោងនេះ ត្រូវបានបង្កើតឡើងដើម្បីជួយសម្រួលដល់បងប្អូនជនពិការភ្នែក "
+                            + "ឱ្យងាយស្រួលក្នុងការផ្ទៀងផ្ទាត់ និងស្តាប់ម៉ោងបានយ៉ាងច្បាស់ "
+                            + "តាមរយៈសំឡេងប្រាប់ម៉ោង និងម៉ោងរោទ៍។"
             );
         } else {
             aboutTitleText.setText("About App");
@@ -828,58 +979,63 @@ public class MainActivity extends BridgeActivity {
 
     private void applyLanguageAndValues() {
         boolean isKm = "km".equals(language);
-        String onWord = "ON";
-        String offWord = "OFF";
+        String onWord = isKm ? "បើក (ON)" : "ON";
+        String offWord = isKm ? "បិទ (OFF)" : "OFF";
 
-        openSettingsBtn.setText("Settings");
-        backBtn.setText("Back");
-        settingsTitleText.setText("Settings");
-        speakNowBtn.setText("ANNOUNCE TIME");
-        testChimeBtn.setText("Test Chime");
-        testBeatBtn.setText("Test Alarm");
+        appTitleText.setText(isKm ? "នាឡិកាប្រាប់ម៉ោង ដោយ Kula" : "Talking Clock by Kula");
+        openSettingsBtn.setText(isKm ? "ការកំណត់" : "Settings");
+        backBtn.setText(isKm ? "ត្រឡប់" : "Back");
+        settingsTitleText.setText(isKm ? "ការកំណត់" : "Settings");
+        speakNowBtn.setText(isKm ? "ប្រាប់ម៉ោងឥឡូវនេះ" : "ANNOUNCE TIME");
+        testChimeBtn.setText(isKm ? "តេស្តសំឡេងជួង" : "Test Chime");
+        testBeatBtn.setText(isKm ? "តេស្តសំឡេងរោទ៍" : "Test Alarm");
 
-        lblLanguage.setText("Language");
-        setDropDownAccessibility(btnLanguage, isKm ? "Khmer" : "English", isKm);
+        lblLanguage.setText(isKm ? "ភាសា" : "Language");
+        setDropDownAccessibility(btnLanguage, isKm ? "ខ្មែរ (Khmer)" : "English", isKm);
 
-        lblFormat.setText("Time Format");
-        String fmtVal = "24h".equals(timeFormat) ? "24 Hours" : "12 Hours (AM / PM)";
+        lblFormat.setText(isKm ? "ទម្រង់ម៉ោង" : "Time Format");
+        String fmtVal = "24h".equals(timeFormat)
+                ? (isKm ? "២៤ ម៉ោង (24H)" : "24 Hours")
+                : (isKm ? "១២ ម៉ោង (AM / PM)" : "12 Hours (AM / PM)");
         setDropDownAccessibility(btnFormat, fmtVal, isKm);
 
-        lblSpeechStyle.setText("Speech Style");
-        setDropDownAccessibility(btnSpeechStyle, getSpeechStyleLabel(speechStyle), isKm);
+        lblSpeechStyle.setText(isKm ? "ទម្រង់ពាក្យប្រាប់ម៉ោង" : "Speech Style");
+        setDropDownAccessibility(btnSpeechStyle, getSpeechStyleLabel(speechStyle, isKm), isKm);
 
-        lblVolume.setText("App Volume (5% - 100%)");
+        lblVolume.setText(isKm ? "កម្រិតសំឡេងកម្មវិធី (5% - 100%)" : "App Volume (5% - 100%)");
         setDropDownAccessibility(btnVolume, appVolumePercent + "%", isKm);
 
-        lblInterval.setText("Announcement Interval");
+        lblInterval.setText(isKm ? "ប្រាប់ម៉ោងរៀងរាល់" : "Announcement Interval");
         setDropDownAccessibility(btnInterval, getIntervalLabel(intervalMinutes, isKm), isKm);
 
-        lblVoice.setText("Voice");
+        lblVoice.setText(isKm ? "សំឡេងអាន" : "Voice");
         setDropDownAccessibility(btnVoice, "Rose", isKm);
 
-        lblWindowMode.setText("Active Window");
-        String winVal = activeWindowEnabled ? "Custom Range" : "24 Hours";
+        lblWindowMode.setText(isKm ? "ម៉ោងដំណើរការ" : "Active Window");
+        String winVal = activeWindowEnabled
+                ? (isKm ? "កំណត់ម៉ោងជាក់លាក់" : "Custom Range")
+                : (isKm ? "ពេញ ២៤ ម៉ោង" : "24 Hours");
         setDropDownAccessibility(btnWindowMode, winVal, isKm);
 
         customHoursBox.setVisibility(activeWindowEnabled ? View.VISIBLE : View.GONE);
-        lblStartHour.setText("Start Hour");
+        lblStartHour.setText(isKm ? "ម៉ោងចាប់ផ្តើម" : "Start Hour");
         setDropDownAccessibility(btnStartHour, formatHourOption(startHour, isKm), isKm);
-        lblEndHour.setText("End Hour");
+        lblEndHour.setText(isKm ? "ម៉ោងបញ្ចប់" : "End Hour");
         setDropDownAccessibility(btnEndHour, formatHourOption(endHour, isKm), isKm);
 
-        lblPreChime.setText("Pre-Chime");
+        lblPreChime.setText(isKm ? "សំឡេងជួងមុនប្រាប់ម៉ោង" : "Pre-Chime");
         setDropDownAccessibility(btnPreChime, chimeEnabled ? onWord : offWord, isKm);
 
-        lblChimeSound.setText("Chime Sound");
+        lblChimeSound.setText(isKm ? "ជ្រើសរើសសំឡេងជួង" : "Chime Sound");
         setDropDownAccessibility(btnChimeSound, getChimeLabel(chimeSound, isKm), isKm);
 
-        lblAlarmSound.setText("Alarm Sound");
+        lblAlarmSound.setText(isKm ? "សំឡេងម៉ោងរោទ៍" : "Alarm Sound");
         setDropDownAccessibility(btnAlarmSound, alarmSound, isKm);
 
-        lblAlarmTime.setText("Alarm Time");
+        lblAlarmTime.setText(isKm ? "ម៉ោងរោទ៍" : "Alarm Time");
         setDropDownAccessibility(btnAlarmTime, alarmTime, isKm);
 
-        lblAlarmStatus.setText("Alarm");
+        lblAlarmStatus.setText(isKm ? "ស្ថានភាពម៉ោងរោទ៍" : "Alarm");
         setDropDownAccessibility(btnAlarmStatus, alarmEnabled ? onWord : offWord, isKm);
 
         applyAboutSection(isKm);
@@ -887,22 +1043,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void bindListeners() {
-        openSettingsBtn.setOnClickListener(v -> {
-            applyLanguageAndValues();
-            mainScreen.setVisibility(View.GONE);
-            settingsScreen.setVisibility(View.VISIBLE);
-            settingsScreen.scrollTo(0, 0);
-        });
+        openSettingsBtn.setOnClickListener(v -> openSettingsWithAnimation());
 
-        backBtn.setOnClickListener(v -> {
-            autoApplyAndSave();
-            settingsScreen.setVisibility(View.GONE);
-            mainScreen.setVisibility(View.VISIBLE);
-        });
+        backBtn.setOnClickListener(v -> closeSettingsWithAnimation());
 
         btnLanguage.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
-            String[] opts = new String[]{"English", "Khmer"};
+            String[] opts = new String[]{"English", "ខ្មែរ (Khmer)"};
             showDialogList(lblLanguage.getText().toString(), opts, isKm ? 1 : 0, idx -> {
                 language = (idx == 1) ? "km" : "en";
                 autoApplyAndSave();
@@ -910,7 +1057,10 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnFormat.setOnClickListener(v -> {
-            String[] opts = new String[]{"12 Hours (AM / PM)", "24 Hours"};
+            boolean isKm = "km".equals(language);
+            String[] opts = isKm
+                    ? new String[]{"១២ ម៉ោង (AM / PM)", "២៤ ម៉ោង (24H)"}
+                    : new String[]{"12 Hours (AM / PM)", "24 Hours"};
             showDialogList(lblFormat.getText().toString(), opts, "24h".equals(timeFormat) ? 1 : 0, idx -> {
                 timeFormat = (idx == 1) ? "24h" : "12h";
                 autoApplyAndSave();
@@ -918,7 +1068,10 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnSpeechStyle.setOnClickListener(v -> {
-            String[] opts = new String[]{"The time is", "It is"};
+            boolean isKm = "km".equals(language);
+            String[] opts = isKm
+                    ? new String[]{"ម៉ោងបច្ចុប្បន្នគឺ (The time is)", "វាជាម៉ោង (It is)"}
+                    : new String[]{"The time is", "It is"};
             int cur = TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle) ? 1 : 0;
 
             showDialogList(lblSpeechStyle.getText().toString(), opts, cur, idx -> {
@@ -942,7 +1095,10 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnInterval.setOnClickListener(v -> {
-            String[] opts = new String[]{"15 min", "30 min", "45 min", "60 min", "OFF"};
+            boolean isKm = "km".equals(language);
+            String[] opts = isKm
+                    ? new String[]{"១៥ នាទី", "៣០ នាទី", "៤៥ នាទី", "៦០ នាទី", "បិទ (OFF)"}
+                    : new String[]{"15 min", "30 min", "45 min", "60 min", "OFF"};
             int cur = 3;
             if (intervalMinutes == 15) cur = 0;
             else if (intervalMinutes == 30) cur = 1;
@@ -968,7 +1124,10 @@ public class MainActivity extends BridgeActivity {
         ));
 
         btnWindowMode.setOnClickListener(v -> {
-            String[] opts = new String[]{"24 Hours", "Custom Range"};
+            boolean isKm = "km".equals(language);
+            String[] opts = isKm
+                    ? new String[]{"ពេញ ២៤ ម៉ោង", "កំណត់ម៉ោងជាក់លាក់"}
+                    : new String[]{"24 Hours", "Custom Range"};
             showDialogList(lblWindowMode.getText().toString(), opts, activeWindowEnabled ? 1 : 0, idx -> {
                 activeWindowEnabled = (idx == 1);
                 autoApplyAndSave();
@@ -996,7 +1155,8 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnPreChime.setOnClickListener(v -> {
-            String[] opts = new String[]{"ON", "OFF"};
+            boolean isKm = "km".equals(language);
+            String[] opts = isKm ? new String[]{"បើក (ON)", "បិទ (OFF)"} : new String[]{"ON", "OFF"};
             showDialogList(lblPreChime.getText().toString(), opts, chimeEnabled ? 0 : 1, idx -> {
                 chimeEnabled = (idx == 0);
                 autoApplyAndSave();
@@ -1004,7 +1164,10 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnChimeSound.setOnClickListener(v -> {
-            String[] opts = new String[]{"Chime 1", "Chime 2", "Chime 3"};
+            boolean isKm = "km".equals(language);
+            String[] opts = isKm
+                    ? new String[]{"ជួងទី ១", "ជួងទី ២", "ជួងទី ៣"}
+                    : new String[]{"Chime 1", "Chime 2", "Chime 3"};
             int cur = 0;
             if ("chime2.mp3".equals(chimeSound)) cur = 1;
             else if ("chime3.mp3".equals(chimeSound)) cur = 2;
@@ -1047,7 +1210,8 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnAlarmStatus.setOnClickListener(v -> {
-            String[] opts = new String[]{"OFF", "ON"};
+            boolean isKm = "km".equals(language);
+            String[] opts = isKm ? new String[]{"បិទ (OFF)", "បើក (ON)"} : new String[]{"OFF", "ON"};
             showDialogList(lblAlarmStatus.getText().toString(), opts, alarmEnabled ? 1 : 0, idx -> {
                 alarmEnabled = (idx == 1);
                 autoApplyAndSave();
@@ -1061,10 +1225,11 @@ public class MainActivity extends BridgeActivity {
             if (timeAudioPlayer != null) {
                 timeAudioPlayer.setVolumePercent(appVolumePercent);
                 int chimeNum = extractChimeNumber(chimeSound);
+                statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
+                statusDisplayText.setText("Playing " + chimeSound);
                 timeAudioPlayer.playChime(this, chimeNum, () ->
                         runOnUiThread(this::updateStatusText)
                 );
-                statusDisplayText.setText("Playing " + chimeSound);
             }
         });
 
@@ -1075,10 +1240,11 @@ public class MainActivity extends BridgeActivity {
                 String selectedAlarm = (alarmSound == null || alarmSound.trim().isEmpty())
                         ? TimeAudioPlayer.ALARM_ROOSTER
                         : alarmSound;
+                statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
+                statusDisplayText.setText("Testing " + selectedAlarm);
                 timeAudioPlayer.testAlarmSound(this, selectedAlarm, () ->
                         runOnUiThread(this::updateStatusText)
                 );
-                statusDisplayText.setText("Testing " + selectedAlarm);
             }
         });
     }
@@ -1095,7 +1261,6 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void updateClockUI() {
-        boolean isKm = "km".equals(language);
         Calendar now = Calendar.getInstance();
         int rawH = now.get(Calendar.HOUR_OF_DAY);
         int m = now.get(Calendar.MINUTE);
@@ -1108,17 +1273,26 @@ public class MainActivity extends BridgeActivity {
             ampmDisplayText.setText(ampm);
         } else {
             timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", rawH, m, s));
-            ampmDisplayText.setText(isKm ? "24H" : "24H");
+            ampmDisplayText.setText("24H");
         }
     }
 
     private void updateStatusText() {
+        if (statusDisplayText == null) return;
+        boolean isKm = "km".equals(language);
+        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
+
         if (alarmEnabled) {
-            statusDisplayText.setText("Alarm ON: " + alarmTime + " (" + alarmSound + ")");
+            statusDisplayText.setText(
+                    isKm ? ("ម៉ោងរោទ៍បើក៖ " + alarmTime + " (" + alarmSound + ")")
+                         : ("Alarm ON: " + alarmTime + " (" + alarmSound + ")")
+            );
             return;
         }
-        String base = (intervalMinutes == 0) ? "Every: OFF" : ("Every: " + intervalMinutes + " min");
-        String volPart = "Vol: " + appVolumePercent + "%";
+        String base = (intervalMinutes == 0)
+                ? (isKm ? "រៀងរាល់៖ បិទ" : "Every: OFF")
+                : (isKm ? ("រៀងរាល់៖ " + intervalMinutes + " នាទី") : ("Every: " + intervalMinutes + " min"));
+        String volPart = (isKm ? "សំឡេង៖ " : "Vol: ") + appVolumePercent + "%";
         if (activeWindowEnabled) {
             statusDisplayText.setText(String.format(Locale.US, "%s • %s (%02d:00-%02d:00)", base, volPart, startHour, endHour));
         } else {
@@ -1131,11 +1305,13 @@ public class MainActivity extends BridgeActivity {
         if (timeAudioPlayer == null) return;
         timeAudioPlayer.setVolumePercent(appVolumePercent);
 
+        boolean isKm = "km".equals(language);
         boolean is24Hour = "24h".equals(timeFormat);
         boolean includeIntro = true;
         int chimeNum = (withChime && chimeEnabled) ? extractChimeNumber(chimeSound) : 0;
 
-        statusDisplayText.setText("Speaking...");
+        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
+        statusDisplayText.setText(isKm ? "កំពុងប្រាប់ម៉ោង..." : "Speaking...");
         if (chimeNum > 0) {
             timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includeIntro, speechStyle, () ->
                     runOnUiThread(this::updateStatusText)
@@ -1155,33 +1331,10 @@ public class MainActivity extends BridgeActivity {
 
     private void schedulePeriodicAlarm() {
         try {
-            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-            if (am == null) return;
-
-            Intent intent = new Intent(this, ClockAlarmReceiver.class);
-            intent.setAction(ClockAlarmReceiver.ACTION_PERIODIC_SPEAK);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                flags |= PendingIntent.FLAG_IMMUTABLE;
-            }
-            PendingIntent pi = PendingIntent.getBroadcast(this, 1001, intent, flags);
-            am.cancel(pi);
-
-            if (intervalMinutes <= 0) return;
-
-            Calendar next = Calendar.getInstance();
-            next.set(Calendar.SECOND, 0);
-            next.set(Calendar.MILLISECOND, 0);
-            int curMin = next.get(Calendar.MINUTE);
-            int rem = curMin % intervalMinutes;
-            int addMins = (rem == 0) ? intervalMinutes : (intervalMinutes - rem);
-            next.add(Calendar.MINUTE, addMins);
-
-            long triggerAt = next.getTimeInMillis();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            if (intervalMinutes > 0) {
+                ClockAlarmReceiver.scheduleNextAlarm(this, intervalMinutes);
             } else {
-                am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                ClockAlarmReceiver.cancelAlarm(this);
             }
         } catch (Throwable ignored) {
         }
@@ -1189,39 +1342,13 @@ public class MainActivity extends BridgeActivity {
 
     private void scheduleCustomAlarm() {
         try {
-            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-            if (am == null) return;
-
-            Intent intent = new Intent(this, ClockAlarmReceiver.class);
-            intent.setAction(ClockAlarmReceiver.ACTION_CUSTOM_ALARM);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                flags |= PendingIntent.FLAG_IMMUTABLE;
-            }
-            PendingIntent pi = PendingIntent.getBroadcast(this, 1002, intent, flags);
-            am.cancel(pi);
-
-            if (!alarmEnabled) return;
-
-            String[] parts = alarmTime.split(":");
-            int hour = Integer.parseInt(parts[0]);
-            int minute = Integer.parseInt(parts[1]);
-
-            Calendar target = Calendar.getInstance();
-            target.set(Calendar.HOUR_OF_DAY, hour);
-            target.set(Calendar.MINUTE, minute);
-            target.set(Calendar.SECOND, 0);
-            target.set(Calendar.MILLISECOND, 0);
-
-            if (target.getTimeInMillis() <= System.currentTimeMillis()) {
-                target.add(Calendar.DAY_OF_YEAR, 1);
-            }
-
-            long triggerAt = target.getTimeInMillis();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            if (alarmEnabled && alarmTime != null && alarmTime.contains(":")) {
+                String[] parts = alarmTime.split(":");
+                int hour = Integer.parseInt(parts[0].trim());
+                int minute = Integer.parseInt(parts[1].trim());
+                ClockAlarmReceiver.scheduleCustomAlarm(this, hour, minute);
             } else {
-                am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                ClockAlarmReceiver.cancelCustomAlarm(this);
             }
         } catch (Throwable ignored) {
         }
