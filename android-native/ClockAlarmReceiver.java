@@ -28,6 +28,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String KEY_ACTIVE_WINDOW_ENABLED = "activeWindowEnabled";
     public static final String KEY_START_HOUR = "startHour";
     public static final String KEY_END_HOUR = "endHour";
+    public static final String KEY_APP_VOLUME = "appVolumePercent";
 
     public static final String KEY_ALARM_ENABLED = "alarmEnabled";
     public static final String KEY_ALARM_SOUND = "alarmSound";
@@ -523,7 +524,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
         Context appCtx = context.getApplicationContext();
-        SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         int chimeNum = parseChimeNumber(chimeSound);
 
         TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
