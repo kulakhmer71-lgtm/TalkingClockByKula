@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
@@ -44,6 +45,13 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static final long ONE_MINUTE_MS = 60_000L;
     private static final long CYCLE_INTERVAL_MS = 10_000L;
 
+    private static final Object ALARM_LOCK = new Object();
+    private static Handler activeAlarmHandler;
+    private static TimeAudioPlayer activeAlarmPlayer;
+    private static PowerManager.WakeLock activeAlarmWakeLock;
+    private static BroadcastReceiver activeScreenReceiver;
+    private static Context activeScreenReceiverContext;
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null) {
@@ -53,6 +61,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         Context appCtx = context.getApplicationContext();
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String action = (intent != null) ? intent.getAction() : null;
+
+        if (Intent.ACTION_SCREEN_ON.equals(action) || Intent.ACTION_USER_PRESENT.equals(action)) {
+            stopActiveCustomAlarm();
+            return;
+        }
 
         PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wakeLock = null;
@@ -68,6 +81,13 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 if (alarmEnabled) {
                     int[] hm = resolveAlarmHourMinute(prefs);
                     scheduleCustomAlarm(appCtx, hm[0], hm[1]);
+
+                    boolean isScreenOn = (pm != null) && pm.isInteractive();
+                    if (isScreenOn) {
+                        releaseWakeLock(finalWakeLock);
+                        return;
+                    }
+
                     runOneMinuteCustomAlarm(appCtx, finalWakeLock);
                 } else {
                     releaseWakeLock(finalWakeLock);
@@ -119,7 +139,73 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         };
     }
 
+    private static void stopActiveCustomAlarm() {
+        synchronized (ALARM_LOCK) {
+            if (activeAlarmHandler != null) {
+                activeAlarmHandler.removeCallbacksAndMessages(null);
+                activeAlarmHandler = null;
+            }
+            if (activeAlarmPlayer != null) {
+                try {
+                    activeAlarmPlayer.release();
+                } catch (Throwable ignored) {
+                }
+                activeAlarmPlayer = null;
+            }
+            if (activeScreenReceiver != null && activeScreenReceiverContext != null) {
+                try {
+                    activeScreenReceiverContext.unregisterReceiver(activeScreenReceiver);
+                } catch (Throwable ignored) {
+                }
+            }
+            activeScreenReceiver = null;
+            activeScreenReceiverContext = null;
+
+            if (activeAlarmWakeLock != null) {
+                releaseWakeLock(activeAlarmWakeLock);
+                activeAlarmWakeLock = null;
+            }
+        }
+    }
+
+    private static void registerScreenStopReceiver(Context appCtx) {
+        synchronized (ALARM_LOCK) {
+            if (activeScreenReceiver != null) {
+                return;
+            }
+            BroadcastReceiver receiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (intent == null) {
+                        return;
+                    }
+                    String act = intent.getAction();
+                    if (Intent.ACTION_SCREEN_ON.equals(act) || Intent.ACTION_USER_PRESENT.equals(act)) {
+                        stopActiveCustomAlarm();
+                    }
+                }
+            };
+
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            filter.addAction(Intent.ACTION_USER_PRESENT);
+
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    appCtx.registerReceiver(receiver, filter);
+                }
+                activeScreenReceiver = receiver;
+                activeScreenReceiverContext = appCtx;
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     private static void runOneMinuteCustomAlarm(Context appCtx, PowerManager.WakeLock wakeLock) {
+        stopActiveCustomAlarm();
+
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         int vol = prefs.getInt(KEY_APP_VOLUME, 50);
         boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
@@ -136,15 +222,25 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         final TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
         player.setVolumePercent(vol);
 
-        final Runnable finishTask = () -> {
-            handler.removeCallbacksAndMessages(null);
-            player.release();
-            releaseWakeLock(wakeLock);
-        };
+        synchronized (ALARM_LOCK) {
+            activeAlarmHandler = handler;
+            activeAlarmPlayer = player;
+            activeAlarmWakeLock = wakeLock;
+        }
+
+        registerScreenStopReceiver(appCtx);
+
+        final Runnable finishTask = ClockAlarmReceiver::stopActiveCustomAlarm;
 
         final Runnable cycleTask = new Runnable() {
             @Override
             public void run() {
+                synchronized (ALARM_LOCK) {
+                    if (activeAlarmHandler != handler) {
+                        return;
+                    }
+                }
+
                 long now = System.currentTimeMillis();
                 if (now >= endMs) {
                     finishTask.run();
@@ -152,14 +248,26 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 }
 
                 player.testAlarmSound(appCtx, selectedAlarm, () -> {
+                    synchronized (ALARM_LOCK) {
+                        if (activeAlarmHandler != handler) {
+                            return;
+                        }
+                    }
                     if (System.currentTimeMillis() < endMs) {
-                        handler.post(() -> player.speakCurrentTime(
-                                appCtx,
-                                is24h,
-                                true,
-                                speechStyle,
-                                null
-                        ));
+                        handler.post(() -> {
+                            synchronized (ALARM_LOCK) {
+                                if (activeAlarmHandler != handler) {
+                                    return;
+                                }
+                            }
+                            player.speakCurrentTime(
+                                    appCtx,
+                                    is24h,
+                                    true,
+                                    speechStyle,
+                                    null
+                            );
+                        });
                     }
                 });
 
