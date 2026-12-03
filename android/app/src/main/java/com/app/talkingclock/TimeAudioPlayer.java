@@ -8,6 +8,7 @@ import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -16,6 +17,8 @@ import java.util.List;
 import java.util.Locale;
 
 public class TimeAudioPlayer {
+    private static final String TAG = "TimeAudioPlayer";
+
     public static final String ALARM_ROOSTER = "rooster";
     public static final String ALARM_BEEP = "beep";
 
@@ -81,7 +84,8 @@ public class TimeAudioPlayer {
         if (context == null || assetPath == null || assetPath.trim().isEmpty()) {
             return;
         }
-        playSingleAsset(context, assetPath.trim(), null, null);
+        int token = ++playbackToken;
+        playSingleAsset(context, assetPath.trim(), token, null);
     }
 
     private String resolveChimeFileName(int chimeNum) {
@@ -91,29 +95,16 @@ public class TimeAudioPlayer {
         return "chime" + chimeNum + ".mp3";
     }
 
-    private String resolveChimeAssetPath(Context ctx, int chimeNum) {
+    private List<String> buildChimeCandidates(int chimeNum) {
         String fileName = resolveChimeFileName(chimeNum);
+        List<String> candidates = new ArrayList<>();
         for (String folder : CHIME_FOLDERS) {
-            String candidate = folder + "/" + fileName;
-            if (assetExists(ctx, candidate)) {
-                return candidate;
-            }
+            candidates.add(folder + "/" + fileName);
         }
         for (String folder : CHIME_FOLDERS) {
-            String fallback = folder + "/chime.mp3";
-            if (assetExists(ctx, fallback)) {
-                return fallback;
-            }
+            candidates.add(folder + "/chime.mp3");
         }
-        return CHIME_FOLDERS[0] + "/" + fileName;
-    }
-
-    private boolean assetExists(Context ctx, String path) {
-        try (AssetFileDescriptor ignored = ctx.getAssets().openFd(path)) {
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
+        return candidates;
     }
 
     public void playChime(Context ctx, int chimeNum, OnCompleteListener listener) {
@@ -125,8 +116,37 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         releasePlayerOnly();
 
-        String path = resolveChimeAssetPath(resolved, chimeNum);
-        playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
+        List<String> candidates = buildChimeCandidates(chimeNum);
+        playChimeCandidate(resolved, candidates, 0, token, listener);
+    }
+
+    private void playChimeCandidate(
+            Context ctx,
+            List<String> candidates,
+            int idx,
+            int token,
+            OnCompleteListener listener
+    ) {
+        if (token != playbackToken) {
+            return;
+        }
+        if (idx >= candidates.size()) {
+            Log.e(TAG, "No playable chime asset found in candidates: " + candidates);
+            notifyComplete(listener);
+            return;
+        }
+
+        String path = candidates.get(idx);
+        playAssetInternal(ctx, path, token, true, success -> {
+            if (token != playbackToken) {
+                return;
+            }
+            if (success) {
+                notifyComplete(listener);
+            } else {
+                playChimeCandidate(ctx, candidates, idx + 1, token, listener);
+            }
+        });
     }
 
     public void testAlarmSound(Context ctx, String alarmName, OnCompleteListener listener) {
@@ -176,11 +196,55 @@ public class TimeAudioPlayer {
             return;
         }
 
+        int token = ++playbackToken;
+        releasePlayerOnly();
+
+        List<String> fullQueue = new ArrayList<>();
         if (chimeNum > 0) {
-            playChime(resolved, chimeNum, () -> speakCurrentTime(resolved, is24Hour, includeIntro, speechStyle, listener));
-        } else {
-            speakCurrentTime(resolved, is24Hour, includeIntro, speechStyle, listener);
+            fullQueue.add("__CHIME_" + chimeNum);
         }
+        fullQueue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
+
+        if (fullQueue.isEmpty()) {
+            notifyComplete(listener);
+            return;
+        }
+        playCombinedQueue(resolved, fullQueue, 0, token, listener);
+    }
+
+    private void playCombinedQueue(
+            Context ctx,
+            List<String> queue,
+            int index,
+            int token,
+            OnCompleteListener listener
+    ) {
+        if (token != playbackToken) {
+            return;
+        }
+        if (index >= queue.size()) {
+            releasePlayerOnly();
+            notifyComplete(listener);
+            return;
+        }
+
+        String item = queue.get(index);
+        if (item.startsWith("__CHIME_")) {
+            int chimeNum = 1;
+            try {
+                chimeNum = Integer.parseInt(item.replace("__CHIME_", ""));
+            } catch (NumberFormatException ignored) {
+            }
+            List<String> candidates = buildChimeCandidates(chimeNum);
+            playChimeCandidate(ctx, candidates, 0, token, () ->
+                    playCombinedQueue(ctx, queue, index + 1, token, listener)
+            );
+            return;
+        }
+
+        playSingleAsset(ctx, item, token, () ->
+                playCombinedQueue(ctx, queue, index + 1, token, listener)
+        );
     }
 
     private List<String> buildTimeQueue(boolean is24Hour, boolean includeIntro, String speechStyle) {
@@ -249,7 +313,29 @@ public class TimeAudioPlayer {
     }
 
     private void playSingleAsset(Context ctx, String assetPath, Integer token, Runnable onDone) {
+        playAssetInternal(ctx, assetPath, token, false, ignored -> {
+            if (onDone != null) {
+                onDone.run();
+            }
+        });
+    }
+
+    private interface SinglePlayCallback {
+        void onFinished(boolean startedSuccessfully);
+    }
+
+    private void playAssetInternal(
+            Context ctx,
+            String assetPath,
+            Integer token,
+            boolean strictStartCheck,
+            SinglePlayCallback onDone
+    ) {
         releasePlayerOnly();
+        if (token != null && token != playbackToken) {
+            return;
+        }
+
         try {
             AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
             MediaPlayer mp = new MediaPlayer();
@@ -274,16 +360,17 @@ public class TimeAudioPlayer {
                 releasePlayerOnly();
                 if (token == null || token == playbackToken) {
                     if (onDone != null) {
-                        mainHandler.post(onDone);
+                        onDone.onFinished(true);
                     }
                 }
             });
 
             mp.setOnErrorListener((player, what, extra) -> {
+                Log.e(TAG, "MediaPlayer error on " + assetPath + ": what=" + what + ", extra=" + extra);
                 releasePlayerOnly();
                 if (token == null || token == playbackToken) {
                     if (onDone != null) {
-                        mainHandler.post(onDone);
+                        onDone.onFinished(!strictStartCheck);
                     }
                 }
                 return true;
@@ -292,10 +379,11 @@ public class TimeAudioPlayer {
             mp.prepare();
             mp.start();
         } catch (IOException | RuntimeException e) {
+            Log.e(TAG, "Failed to play asset: " + assetPath, e);
             releasePlayerOnly();
             if (token == null || token == playbackToken) {
                 if (onDone != null) {
-                    mainHandler.post(onDone);
+                    onDone.onFinished(!strictStartCheck);
                 }
             }
         }
