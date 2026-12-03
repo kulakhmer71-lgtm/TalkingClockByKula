@@ -35,7 +35,7 @@ public class TimeAudioPlayer {
     private static final String FILE_OCLOCK = "o'clock.mp3";
     private static final String FILE_OH = "oh.mp3";
 
-    private static final long CHIME_TO_SPEECH_GAP_MS = 20L;
+    private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
 
     public interface OnCompleteListener {
         void onComplete();
@@ -48,7 +48,6 @@ public class TimeAudioPlayer {
     private Context context;
     private MediaPlayer playerA;
     private MediaPlayer playerB;
-    private boolean usePlayerA = true;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
     private OnDiagnosticListener diagnosticListener;
@@ -140,10 +139,10 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         List<String> candidates = buildChimeCandidates(chimeNum);
         emitDiagnostic("Searching chime: " + resolveChimeFileName(chimeNum), false);
-        playChimeCandidate(resolved, candidates, 0, token, listener);
+        playChimeCandidateUntilDone(resolved, candidates, 0, token, listener);
     }
 
-    private void playChimeCandidate(
+    private void playChimeCandidateUntilDone(
             Context ctx,
             List<String> candidates,
             int idx,
@@ -161,12 +160,12 @@ public class TimeAudioPlayer {
         }
 
         String path = candidates.get(idx);
-        playAssetInternal(ctx, path, token, true, (startedOk, errDetail) -> {
+        playSingleAssetBlockingUntilFinish(ctx, path, token, true, (finishedOk, errDetail) -> {
             if (token != playbackToken) {
                 return;
             }
-            if (startedOk) {
-                emitDiagnostic("Playing chime: " + path, false);
+            if (finishedOk) {
+                emitDiagnostic("Played chime: " + path, false);
                 if (listener != null) {
                     listener.onComplete();
                 }
@@ -174,7 +173,7 @@ public class TimeAudioPlayer {
                 if (idx == candidates.size() - 1) {
                     emitDiagnostic("MISSING/FAIL CHIME (" + path + "): " + errDetail, true);
                 }
-                playChimeCandidate(ctx, candidates, idx + 1, token, listener);
+                playChimeCandidateUntilDone(ctx, candidates, idx + 1, token, listener);
             }
         });
     }
@@ -228,7 +227,7 @@ public class TimeAudioPlayer {
 
         if (chimeNum > 0) {
             List<String> candidates = buildChimeCandidates(chimeNum);
-            playChimeCandidate(resolved, candidates, 0, token, () -> {
+            playChimeCandidateUntilDone(resolved, candidates, 0, token, () -> {
                 if (token != playbackToken) {
                     return;
                 }
@@ -237,12 +236,16 @@ public class TimeAudioPlayer {
                     notifyComplete(listener);
                     return;
                 }
-                mainHandler.postDelayed(() -> {
-                    if (token != playbackToken) {
-                        return;
-                    }
+                if (CHIME_TO_SPEECH_GAP_MS > 0L) {
+                    mainHandler.postDelayed(() -> {
+                        if (token != playbackToken) {
+                            return;
+                        }
+                        playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
+                    }, CHIME_TO_SPEECH_GAP_MS);
+                } else {
                     playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
-                }, CHIME_TO_SPEECH_GAP_MS);
+                }
             });
         } else {
             if (speechQueue.isEmpty()) {
@@ -319,7 +322,7 @@ public class TimeAudioPlayer {
         return mp;
     }
 
-    private void preparePlayerAsset(Context ctx, MediaPlayer mp, String assetPath) throws IOException {
+    private void configureAndLoadPlayer(Context ctx, MediaPlayer mp, String assetPath) throws IOException {
         try {
             if (mp.isPlaying()) {
                 mp.stop();
@@ -364,6 +367,7 @@ public class TimeAudioPlayer {
 
         final int[] indexHolder = {0};
         final boolean[] slotA = {true};
+        final boolean[] standbyReady = {false};
 
         final Runnable stepRunner = new Runnable() {
             @Override
@@ -395,7 +399,7 @@ public class TimeAudioPlayer {
                         releasePlayersOnly();
                         return;
                     }
-                    mainHandler.post(this);
+                    run();
                 });
 
                 active.setOnErrorListener((player, what, extra) -> {
@@ -403,36 +407,46 @@ public class TimeAudioPlayer {
                     completedOnce[0] = true;
                     Log.e(TAG, "MP error (" + what + "/" + extra + ") on " + currentPath);
                     if (token == playbackToken) {
-                        mainHandler.post(this);
+                        run();
                     }
                     return true;
                 });
 
                 try {
-                    preparePlayerAsset(ctx, active, currentPath);
+                    if (!standbyReady[0]) {
+                        configureAndLoadPlayer(ctx, active, currentPath);
+                    }
+                    standbyReady[0] = false;
                     active.start();
 
                     int nextIdx = indexHolder[0];
                     if (nextIdx < queue.size() && token == playbackToken) {
                         try {
-                            preparePlayerAsset(ctx, standby, queue.get(nextIdx));
+                            configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
+                            standbyReady[0] = true;
                         } catch (IOException ignored) {
+                            standbyReady[0] = false;
                         }
                     }
                 } catch (IOException | RuntimeException e) {
+                    standbyReady[0] = false;
                     Log.e(TAG, "Failed to play asset: " + currentPath, e);
                     if (token == playbackToken) {
-                        mainHandler.post(this);
+                        run();
                     }
                 }
             }
         };
 
-        mainHandler.post(stepRunner);
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            stepRunner.run();
+        } else {
+            mainHandler.post(stepRunner);
+        }
     }
 
     private void playSingleAsset(Context ctx, String assetPath, Integer token, Runnable onDone) {
-        playAssetInternal(ctx, assetPath, token, false, (ok, err) -> {
+        playSingleAssetBlockingUntilFinish(ctx, assetPath, token, false, (ok, err) -> {
             if (onDone != null) {
                 mainHandler.post(onDone);
             }
@@ -440,10 +454,10 @@ public class TimeAudioPlayer {
     }
 
     private interface SinglePlayCallback {
-        void onFinished(boolean startedSuccessfully, String errorDetail);
+        void onFinished(boolean finishedSuccessfully, String errorDetail);
     }
 
-    private void playAssetInternal(
+    private void playSingleAssetBlockingUntilFinish(
             Context ctx,
             String assetPath,
             Integer token,
@@ -454,48 +468,59 @@ public class TimeAudioPlayer {
             return;
         }
 
-        try {
-            if (playerA == null) playerA = createConfiguredPlayer();
-            MediaPlayer mp = playerA;
-            preparePlayerAsset(ctx, mp, assetPath);
+        Runnable startTask = () -> {
+            if (token != null && token != playbackToken) {
+                return;
+            }
+            try {
+                if (playerA == null) playerA = createConfiguredPlayer();
+                MediaPlayer mp = playerA;
+                configureAndLoadPlayer(ctx, mp, assetPath);
 
-            final boolean[] completedOnce = {false};
-            mp.setOnCompletionListener(player -> {
-                if (completedOnce[0]) return;
-                completedOnce[0] = true;
-                if (token != null && token != playbackToken) {
+                final boolean[] completedOnce = {false};
+                mp.setOnCompletionListener(player -> {
+                    if (completedOnce[0]) return;
+                    completedOnce[0] = true;
+                    if (token != null && token != playbackToken) {
+                        releasePlayersOnly();
+                        return;
+                    }
+                    if (onDone != null) {
+                        onDone.onFinished(true, null);
+                    }
+                });
+
+                mp.setOnErrorListener((player, what, extra) -> {
+                    String err = "MP error (" + what + "/" + extra + ")";
+                    Log.e(TAG, err + " on " + assetPath);
+                    if (completedOnce[0]) return true;
+                    completedOnce[0] = true;
                     releasePlayersOnly();
-                    return;
-                }
-                if (onDone != null) {
-                    onDone.onFinished(true, null);
-                }
-            });
+                    if (token == null || token == playbackToken) {
+                        if (onDone != null) {
+                            onDone.onFinished(!strictStartCheck, err);
+                        }
+                    }
+                    return true;
+                });
 
-            mp.setOnErrorListener((player, what, extra) -> {
-                String err = "MP error (" + what + "/" + extra + ")";
-                Log.e(TAG, err + " on " + assetPath);
-                if (completedOnce[0]) return true;
-                completedOnce[0] = true;
+                mp.start();
+            } catch (IOException | RuntimeException e) {
+                String err = e.getClass().getSimpleName() + ": " + e.getMessage();
+                Log.e(TAG, "Failed to play asset: " + assetPath + " -> " + err, e);
                 releasePlayersOnly();
                 if (token == null || token == playbackToken) {
                     if (onDone != null) {
                         onDone.onFinished(!strictStartCheck, err);
                     }
                 }
-                return true;
-            });
-
-            mp.start();
-        } catch (IOException | RuntimeException e) {
-            String err = e.getClass().getSimpleName() + ": " + e.getMessage();
-            Log.e(TAG, "Failed to play asset: " + assetPath + " -> " + err, e);
-            releasePlayersOnly();
-            if (token == null || token == playbackToken) {
-                if (onDone != null) {
-                    onDone.onFinished(!strictStartCheck, err);
-                }
             }
+        };
+
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            startTask.run();
+        } else {
+            mainHandler.post(startTask);
         }
     }
 
@@ -532,7 +557,6 @@ public class TimeAudioPlayer {
         playerA = null;
         releaseSingle(playerB);
         playerB = null;
-        usePlayerA = true;
     }
 
     public void stop() {
