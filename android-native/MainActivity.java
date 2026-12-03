@@ -2,23 +2,17 @@ package com.app.talkingclock;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlarmManager;
 import android.app.AlertDialog;
-import android.app.PendingIntent;
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
-import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -36,9 +30,7 @@ import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.BridgeActivity;
 
-import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
@@ -47,101 +39,21 @@ public class MainActivity extends BridgeActivity {
 
     private static final class PermissionHelper {
         private static final int REQ_RUNTIME_PERMISSIONS = 1001;
-        private static boolean permissionPromptShownThisSession = false;
 
-        private static void requestAllNeededPermissions(Activity activity) {
-            if (activity == null || permissionPromptShownThisSession) {
-                return;
-            }
-            permissionPromptShownThisSession = true;
-
-            if (requestRuntimePermissions(activity)) {
-                return;
-            }
-            if (!requestExactAlarmPermissionIfNeeded(activity)) {
-                requestIgnoreBatteryOptimizationIfNeeded(activity);
-            }
-        }
-
-        private static boolean requestRuntimePermissions(Activity activity) {
+        private static void requestRuntimePermissionsIfNeeded(Activity activity) {
             if (activity == null) {
-                return false;
+                return;
             }
-            List<String> needed = new ArrayList<>();
-
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
-                    needed.add(Manifest.permission.POST_NOTIFICATIONS);
+                    ActivityCompat.requestPermissions(
+                            activity,
+                            new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                            REQ_RUNTIME_PERMISSIONS
+                    );
                 }
             }
-
-            if (!needed.isEmpty()) {
-                ActivityCompat.requestPermissions(
-                        activity,
-                        needed.toArray(new String[0]),
-                        REQ_RUNTIME_PERMISSIONS
-                );
-                return true;
-            }
-            return false;
-        }
-
-        private static boolean canScheduleExactAlarms(Context context) {
-            if (context == null) {
-                return false;
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-                return alarmManager != null && alarmManager.canScheduleExactAlarms();
-            }
-            return true;
-        }
-
-        private static boolean requestExactAlarmPermissionIfNeeded(Context context) {
-            if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                return false;
-            }
-            if (!canScheduleExactAlarms(context)) {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
-                    intent.setData(Uri.parse("package:" + context.getPackageName()));
-                    if (!(context instanceof Activity)) {
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    }
-                    context.startActivity(intent);
-                    return true;
-                } catch (Throwable ignored) {
-                }
-            }
-            return false;
-        }
-
-        private static boolean isIgnoringBatteryOptimizations(Context context) {
-            if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                return true;
-            }
-            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-            return pm == null || pm.isIgnoringBatteryOptimizations(context.getPackageName());
-        }
-
-        private static boolean requestIgnoreBatteryOptimizationIfNeeded(Context context) {
-            if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                return false;
-            }
-            if (!isIgnoringBatteryOptimizations(context)) {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                    intent.setData(Uri.parse("package:" + context.getPackageName()));
-                    if (!(context instanceof Activity)) {
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    }
-                    context.startActivity(intent);
-                    return true;
-                } catch (Throwable ignored) {
-                }
-            }
-            return false;
         }
     }
 
@@ -225,9 +137,6 @@ public class MainActivity extends BridgeActivity {
     private String alarmTime = "07:00";
     private boolean alarmEnabled = false;
 
-    private boolean isExitingApp = false;
-    private boolean isTransitioningSettings = false;
-
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
     private TimeAudioPlayer timeAudioPlayer;
 
@@ -241,23 +150,15 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
         try {
             loadPreferences();
             buildNativeUI();
             applyLanguageAndValues();
             updateClockUI();
-        } catch (Throwable ignored) {
-        }
 
-        super.onCreate(savedInstanceState);
-
-        try {
-            if (rootContainer != null && rootContainer.getParent() == null) {
-                setContentView(rootContainer);
-            }
-            if (timeAudioPlayer == null) {
-                timeAudioPlayer = new TimeAudioPlayer(this);
-            }
+            timeAudioPlayer = new TimeAudioPlayer(this);
+            timeAudioPlayer.setVolumePercent(appVolumePercent);
             timeAudioPlayer.setDiagnosticListener((msg, isError) -> {
                 if (statusDisplayText != null) {
                     statusDisplayText.setText(msg);
@@ -266,16 +167,13 @@ public class MainActivity extends BridgeActivity {
                     );
                 }
                 if (isError) {
-                    Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
                 }
             });
-            timeAudioPlayer.setVolumePercent(appVolumePercent);
 
-            clockHandler.postDelayed(() -> {
-                schedulePeriodicAlarm();
-                scheduleCustomAlarm();
-                PermissionHelper.requestAllNeededPermissions(MainActivity.this);
-            }, 650L);
+            PermissionHelper.requestRuntimePermissionsIfNeeded(this);
+            schedulePeriodicAlarm();
+            scheduleCustomAlarm();
         } catch (Throwable t) {
             Toast.makeText(this, "Init error: " + t.getMessage(), Toast.LENGTH_LONG).show();
         }
@@ -285,14 +183,14 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         try {
-            isExitingApp = false;
-            if (rootContainer != null) {
-                rootContainer.animate().cancel();
-                rootContainer.setAlpha(1f);
-                rootContainer.setScaleX(1f);
-                rootContainer.setScaleY(1f);
-                rootContainer.setTranslationY(0f);
-                rootContainer.setTranslationX(0f);
+            if (rootContainer != null && rootContainer.getParent() == null) {
+                setContentView(rootContainer);
+            }
+            if (mainScreen != null && (settingsScreen == null || settingsScreen.getVisibility() != View.VISIBLE)) {
+                mainScreen.setVisibility(View.VISIBLE);
+            }
+            if (speakNowBtn != null) {
+                speakNowBtn.setVisibility(View.VISIBLE);
             }
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
@@ -314,104 +212,38 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void openSettingsWithAnimation() {
-        if (isTransitioningSettings || settingsScreen == null || mainScreen == null) {
+    private void openSettingsView() {
+        if (settingsScreen == null || mainScreen == null) {
             return;
         }
-        isTransitioningSettings = true;
         applyLanguageAndValues();
-
-        settingsScreen.setAlpha(0f);
-        settingsScreen.setTranslationX(dp(28));
+        mainScreen.setVisibility(View.GONE);
         settingsScreen.setVisibility(View.VISIBLE);
         settingsScreen.scrollTo(0, 0);
-
-        mainScreen.animate()
-                .alpha(0f)
-                .translationX(-dp(20))
-                .setDuration(150)
-                .withEndAction(() -> {
-                    mainScreen.setVisibility(View.GONE);
-                    mainScreen.setAlpha(1f);
-                    mainScreen.setTranslationX(0f);
-                })
-                .start();
-
-        settingsScreen.animate()
-                .alpha(1f)
-                .translationX(0f)
-                .setDuration(180)
-                .withEndAction(() -> isTransitioningSettings = false)
-                .start();
     }
 
-    private void closeSettingsWithAnimation() {
-        if (isTransitioningSettings || settingsScreen == null || mainScreen == null) {
+    private void closeSettingsView() {
+        if (settingsScreen == null || mainScreen == null) {
             return;
         }
-        isTransitioningSettings = true;
         autoApplyAndSave();
-
-        mainScreen.setAlpha(0f);
-        mainScreen.setTranslationX(-dp(20));
+        settingsScreen.setVisibility(View.GONE);
         mainScreen.setVisibility(View.VISIBLE);
-
-        settingsScreen.animate()
-                .alpha(0f)
-                .translationX(dp(28))
-                .setDuration(150)
-                .withEndAction(() -> {
-                    settingsScreen.setVisibility(View.GONE);
-                    settingsScreen.setAlpha(1f);
-                    settingsScreen.setTranslationX(0f);
-                })
-                .start();
-
-        mainScreen.animate()
-                .alpha(1f)
-                .translationX(0f)
-                .setDuration(180)
-                .withEndAction(() -> isTransitioningSettings = false)
-                .start();
-    }
-
-    private void exitAppWithAnimation() {
-        if (isExitingApp) {
-            return;
+        if (speakNowBtn != null) {
+            speakNowBtn.setVisibility(View.VISIBLE);
         }
-        isExitingApp = true;
-        stopPlayback();
-        schedulePeriodicAlarm();
-        scheduleCustomAlarm();
-
-        View target = (rootContainer != null) ? rootContainer : getWindow().getDecorView();
-        target.animate()
-                .alpha(0f)
-                .scaleX(0.94f)
-                .scaleY(0.94f)
-                .translationY(dp(16))
-                .setDuration(170)
-                .withEndAction(() -> {
-                    try {
-                        moveTaskToBack(true);
-                    } catch (Throwable ignored) {
-                    }
-                    try {
-                        finish();
-                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-                    } catch (Throwable ignored) {
-                    }
-                })
-                .start();
     }
 
     @Override
     public void onBackPressed() {
         if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
-            closeSettingsWithAnimation();
+            closeSettingsView();
             return;
         }
-        exitAppWithAnimation();
+        stopPlayback();
+        schedulePeriodicAlarm();
+        scheduleCustomAlarm();
+        super.onBackPressed();
     }
 
     @Override
@@ -423,9 +255,6 @@ public class MainActivity extends BridgeActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PermissionHelper.REQ_RUNTIME_PERMISSIONS) {
             updateStatusText();
-            if (!PermissionHelper.requestExactAlarmPermissionIfNeeded(this)) {
-                PermissionHelper.requestIgnoreBatteryOptimizationIfNeeded(this);
-            }
         }
     }
 
@@ -465,6 +294,16 @@ public class MainActivity extends BridgeActivity {
         return d;
     }
 
+    private String normalizeChimeSoundFile(String raw) {
+        if ("chime2.mp3".equals(raw) || "2".equals(raw)) {
+            return "chime2.mp3";
+        }
+        if ("chime3.mp3".equals(raw) || "3".equals(raw)) {
+            return "chime3.mp3";
+        }
+        return "chime1.mp3";
+    }
+
     private void loadPreferences() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String sysLang = Locale.getDefault().getLanguage();
@@ -492,7 +331,7 @@ public class MainActivity extends BridgeActivity {
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
         chimeEnabled = prefs.getBoolean("chimeEnabled", true);
-        chimeSound = prefs.getString("chimeSound", "chime1.mp3");
+        chimeSound = normalizeChimeSoundFile(prefs.getString("chimeSound", "chime1.mp3"));
         alarmSound = prefs.getString("alarmSound", TimeAudioPlayer.ALARM_ROOSTER);
         if (!TimeAudioPlayer.ALARM_ROOSTER.equals(alarmSound) && !TimeAudioPlayer.ALARM_BEEP.equals(alarmSound)) {
             alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
@@ -502,6 +341,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void savePreferences() {
+        chimeSound = normalizeChimeSoundFile(chimeSound);
         SharedPreferences.Editor ed = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit();
         ed.putString("language", language);
         ed.putString("timeFormat", timeFormat);
@@ -544,13 +384,14 @@ public class MainActivity extends BridgeActivity {
 
         mainScreen = new LinearLayout(this);
         mainScreen.setOrientation(LinearLayout.VERTICAL);
-        mainScreen.setPadding(dp(18), dp(20), dp(18), dp(24));
+        mainScreen.setPadding(dp(16), dp(16), dp(16), dp(20));
         mainScreen.setGravity(Gravity.FILL_HORIZONTAL);
+        mainScreen.setVisibility(View.VISIBLE);
 
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(dp(16), dp(12), dp(16), dp(12));
+        topBar.setPadding(dp(14), dp(10), dp(14), dp(10));
         topBar.setBackground(makeCardBg(cardBg, borderCol, 16));
 
         appTitleText = new TextView(this);
@@ -571,25 +412,21 @@ public class MainActivity extends BridgeActivity {
 
         mainScreen.addView(topBar);
 
-        LinearLayout centerWrap = new LinearLayout(this);
-        centerWrap.setOrientation(LinearLayout.VERTICAL);
-        centerWrap.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams centerWrapParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        );
-        centerWrapParams.topMargin = dp(18);
-        centerWrapParams.bottomMargin = dp(18);
-
         LinearLayout clockCard = new LinearLayout(this);
         clockCard.setOrientation(LinearLayout.VERTICAL);
         clockCard.setGravity(Gravity.CENTER);
-        clockCard.setPadding(dp(18), dp(36), dp(18), dp(36));
-        clockCard.setBackground(makeCardBg(cardBg, borderCol, 24));
+        clockCard.setPadding(dp(16), dp(24), dp(16), dp(24));
+        clockCard.setBackground(makeCardBg(cardBg, borderCol, 22));
+        LinearLayout.LayoutParams clockCardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        clockCardLp.topMargin = dp(14);
+        clockCardLp.bottomMargin = dp(14);
 
         timeDisplayText = new TextView(this);
         timeDisplayText.setText("--:--:--");
         timeDisplayText.setTextColor(Color.WHITE);
-        timeDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 52);
+        timeDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
         timeDisplayText.setTypeface(Typeface.DEFAULT_BOLD);
         timeDisplayText.setGravity(Gravity.CENTER);
         clockCard.addView(timeDisplayText);
@@ -604,7 +441,7 @@ public class MainActivity extends BridgeActivity {
         LinearLayout.LayoutParams ampmParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        ampmParams.topMargin = dp(12);
+        ampmParams.topMargin = dp(10);
         clockCard.addView(ampmDisplayText, ampmParams);
 
         statusDisplayText = new TextView(this);
@@ -615,22 +452,20 @@ public class MainActivity extends BridgeActivity {
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        statusParams.topMargin = dp(14);
+        statusParams.topMargin = dp(12);
         clockCard.addView(statusDisplayText, statusParams);
 
-        centerWrap.addView(clockCard, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
-        mainScreen.addView(centerWrap, centerWrapParams);
+        mainScreen.addView(clockCard, clockCardLp);
 
         speakNowBtn = new Button(this);
         speakNowBtn.setAllCaps(false);
         speakNowBtn.setTextColor(bgDark);
-        speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         speakNowBtn.setTypeface(null, Typeface.BOLD);
-        speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 24));
+        speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 22));
+        speakNowBtn.setVisibility(View.VISIBLE);
         mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(156)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(136)
         ));
 
         rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
@@ -741,7 +576,7 @@ public class MainActivity extends BridgeActivity {
         testChimeBtn.setTypeface(null, Typeface.BOLD);
         testChimeBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
         LinearLayout.LayoutParams testChimeParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
         );
         testChimeParams.topMargin = dp(10);
         chimeGroupCard.addView(testChimeBtn, testChimeParams);
@@ -766,7 +601,7 @@ public class MainActivity extends BridgeActivity {
         testBeatBtn.setTypeface(null, Typeface.BOLD);
         testBeatBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
         LinearLayout.LayoutParams testBeatParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
         );
         testBeatParams.topMargin = dp(10);
         alarmGroupCard.addView(testBeatBtn, testBeatParams);
@@ -778,14 +613,12 @@ public class MainActivity extends BridgeActivity {
         aboutTitleText.setTextColor(goldCol);
         aboutTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         aboutTitleText.setTypeface(null, Typeface.BOLD);
-        aboutTitleText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         aboutCard.addView(aboutTitleText);
 
         aboutCreatorText = new TextView(this);
         aboutCreatorText.setTextColor(Color.WHITE);
         aboutCreatorText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         aboutCreatorText.setTypeface(null, Typeface.BOLD);
-        aboutCreatorText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams creatorLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -795,7 +628,6 @@ public class MainActivity extends BridgeActivity {
         aboutOriginText = new TextView(this);
         aboutOriginText.setTextColor(cyanCol);
         aboutOriginText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        aboutOriginText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams originLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -805,7 +637,6 @@ public class MainActivity extends BridgeActivity {
         aboutYearText = new TextView(this);
         aboutYearText.setTextColor(Color.parseColor("#E2E8F0"));
         aboutYearText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        aboutYearText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams yearLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -816,7 +647,6 @@ public class MainActivity extends BridgeActivity {
         aboutRightsText.setTextColor(goldCol);
         aboutRightsText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         aboutRightsText.setTypeface(null, Typeface.BOLD);
-        aboutRightsText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams rightsLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -827,7 +657,6 @@ public class MainActivity extends BridgeActivity {
         aboutDescText.setTextColor(Color.parseColor("#CBD5E1"));
         aboutDescText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         aboutDescText.setLineSpacing(dp(4), 1.15f);
-        aboutDescText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -840,6 +669,7 @@ public class MainActivity extends BridgeActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
+        setContentView(rootContainer);
         bindListeners();
     }
 
@@ -894,7 +724,6 @@ public class MainActivity extends BridgeActivity {
         b.setTypeface(null, Typeface.BOLD);
         b.setPadding(dp(14), dp(10), dp(14), dp(10));
         b.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 12));
-        b.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
         );
@@ -927,7 +756,7 @@ public class MainActivity extends BridgeActivity {
         builder.show();
     }
 
-    private String formatHourOption(int h, boolean isKm) {
+    private String formatHourOption(int h) {
         int h12 = (h % 12 == 0) ? 12 : (h % 12);
         String suf = (h >= 12) ? "PM" : "AM";
         return String.format(Locale.US, "%02d:00 (%02d:00 %s)", h, h12, suf);
@@ -939,8 +768,9 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String getChimeLabel(String file, boolean isKm) {
-        if ("chime2.mp3".equals(file)) return isKm ? "ជួងទី ២" : "Chime 2";
-        if ("chime3.mp3".equals(file)) return isKm ? "ជួងទី ៣" : "Chime 3";
+        String norm = normalizeChimeSoundFile(file);
+        if ("chime2.mp3".equals(norm)) return isKm ? "ជួងទី ២" : "Chime 2";
+        if ("chime3.mp3".equals(norm)) return isKm ? "ជួងទី ៣" : "Chime 3";
         return isKm ? "ជួងទី ១" : "Chime 1";
     }
 
@@ -1019,9 +849,9 @@ public class MainActivity extends BridgeActivity {
 
         customHoursBox.setVisibility(activeWindowEnabled ? View.VISIBLE : View.GONE);
         lblStartHour.setText(isKm ? "ម៉ោងចាប់ផ្តើម" : "Start Hour");
-        setDropDownAccessibility(btnStartHour, formatHourOption(startHour, isKm), isKm);
+        setDropDownAccessibility(btnStartHour, formatHourOption(startHour), isKm);
         lblEndHour.setText(isKm ? "ម៉ោងបញ្ចប់" : "End Hour");
-        setDropDownAccessibility(btnEndHour, formatHourOption(endHour, isKm), isKm);
+        setDropDownAccessibility(btnEndHour, formatHourOption(endHour), isKm);
 
         lblPreChime.setText(isKm ? "សំឡេងជួងមុនប្រាប់ម៉ោង" : "Pre-Chime");
         setDropDownAccessibility(btnPreChime, chimeEnabled ? onWord : offWord, isKm);
@@ -1043,9 +873,9 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void bindListeners() {
-        openSettingsBtn.setOnClickListener(v -> openSettingsWithAnimation());
+        openSettingsBtn.setOnClickListener(v -> openSettingsView());
 
-        backBtn.setOnClickListener(v -> closeSettingsWithAnimation());
+        backBtn.setOnClickListener(v -> closeSettingsView());
 
         btnLanguage.setOnClickListener(v -> {
             boolean isKm = "km".equals(language);
@@ -1135,9 +965,8 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnStartHour.setOnClickListener(v -> {
-            boolean isKm = "km".equals(language);
             String[] opts = new String[24];
-            for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h, isKm);
+            for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h);
             showDialogList(lblStartHour.getText().toString(), opts, startHour, idx -> {
                 startHour = idx;
                 autoApplyAndSave();
@@ -1145,9 +974,8 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnEndHour.setOnClickListener(v -> {
-            boolean isKm = "km".equals(language);
             String[] opts = new String[24];
-            for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h, isKm);
+            for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h);
             showDialogList(lblEndHour.getText().toString(), opts, endHour, idx -> {
                 endHour = idx;
                 autoApplyAndSave();
@@ -1168,9 +996,10 @@ public class MainActivity extends BridgeActivity {
             String[] opts = isKm
                     ? new String[]{"ជួងទី ១", "ជួងទី ២", "ជួងទី ៣"}
                     : new String[]{"Chime 1", "Chime 2", "Chime 3"};
+            String norm = normalizeChimeSoundFile(chimeSound);
             int cur = 0;
-            if ("chime2.mp3".equals(chimeSound)) cur = 1;
-            else if ("chime3.mp3".equals(chimeSound)) cur = 2;
+            if ("chime2.mp3".equals(norm)) cur = 1;
+            else if ("chime3.mp3".equals(norm)) cur = 2;
 
             showDialogList(lblChimeSound.getText().toString(), opts, cur, idx -> {
                 chimeSound = (idx == 1) ? "chime2.mp3" : (idx == 2 ? "chime3.mp3" : "chime1.mp3");
@@ -1223,6 +1052,7 @@ public class MainActivity extends BridgeActivity {
         testChimeBtn.setOnClickListener(v -> {
             stopPlayback();
             if (timeAudioPlayer != null) {
+                chimeSound = normalizeChimeSoundFile(chimeSound);
                 timeAudioPlayer.setVolumePercent(appVolumePercent);
                 int chimeNum = extractChimeNumber(chimeSound);
                 statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
@@ -1250,14 +1080,10 @@ public class MainActivity extends BridgeActivity {
     }
 
     private int extractChimeNumber(String soundFile) {
-        if (soundFile == null) return 1;
-        String digits = soundFile.replaceAll("[^0-9]", "");
-        if (digits.isEmpty()) return 1;
-        try {
-            return Integer.parseInt(digits);
-        } catch (NumberFormatException e) {
-            return 1;
-        }
+        String norm = normalizeChimeSoundFile(soundFile);
+        if ("chime2.mp3".equals(norm)) return 2;
+        if ("chime3.mp3".equals(norm)) return 3;
+        return 1;
     }
 
     private void updateClockUI() {
@@ -1303,6 +1129,7 @@ public class MainActivity extends BridgeActivity {
     private void announceCurrentTime(boolean withChime) {
         stopPlayback();
         if (timeAudioPlayer == null) return;
+        chimeSound = normalizeChimeSoundFile(chimeSound);
         timeAudioPlayer.setVolumePercent(appVolumePercent);
 
         boolean isKm = "km".equals(language);
