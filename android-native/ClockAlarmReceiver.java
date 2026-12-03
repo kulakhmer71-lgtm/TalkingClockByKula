@@ -41,6 +41,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     private static final int REQ_PERIODIC = 1001;
     private static final int REQ_CUSTOM_ALARM = 1002;
+    private static final int REQ_SHOW_APP = 1099;
 
     private static final long ONE_MINUTE_MS = 60_000L;
     private static final long CYCLE_INTERVAL_MS = 10_000L;
@@ -76,6 +77,19 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         final PowerManager.WakeLock finalWakeLock = wakeLock;
 
         try {
+            if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+                int interval = prefs.getInt(KEY_INTERVAL, 60);
+                if (interval > 0) {
+                    scheduleNextAlarm(appCtx, interval);
+                }
+                if (prefs.getBoolean(KEY_ALARM_ENABLED, false)) {
+                    int[] hm = resolveAlarmHourMinute(prefs);
+                    scheduleCustomAlarm(appCtx, hm[0], hm[1]);
+                }
+                releaseWakeLock(finalWakeLock);
+                return;
+            }
+
             if (ACTION_CUSTOM_ALARM.equals(action)) {
                 boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
                 if (alarmEnabled) {
@@ -103,15 +117,62 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
             if (interval > 0) {
                 scheduleNextAlarm(appCtx, interval);
-            }
-
-            if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
-                playTimeSequence(appCtx, chimeEnabled, () -> releaseWakeLock(finalWakeLock));
+                if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
+                    playTimeSequence(appCtx, chimeEnabled, () -> releaseWakeLock(finalWakeLock));
+                } else {
+                    releaseWakeLock(finalWakeLock);
+                }
             } else {
+                cancelAlarm(appCtx);
                 releaseWakeLock(finalWakeLock);
             }
         } catch (Throwable ignored) {
+            int fallbackInterval = prefs.getInt(KEY_INTERVAL, 0);
+            if (fallbackInterval > 0) {
+                try {
+                    scheduleNextAlarm(appCtx, fallbackInterval);
+                } catch (Throwable ignored2) {
+                }
+            }
             releaseWakeLock(finalWakeLock);
+        }
+    }
+
+    private static PendingIntent buildShowAppPendingIntent(Context appCtx) {
+        Intent showIntent = appCtx.getPackageManager().getLaunchIntentForPackage(appCtx.getPackageName());
+        if (showIntent == null) {
+            return null;
+        }
+        int pFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(appCtx, REQ_SHOW_APP, showIntent, pFlags);
+    }
+
+    private static void scheduleTrigger(Context appCtx, AlarmManager am, long triggerAt, PendingIntent pi) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (am.canScheduleExactAlarms()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    PendingIntent showPi = buildShowAppPendingIntent(appCtx);
+                    am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
+                } else {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                PendingIntent showPi = buildShowAppPendingIntent(appCtx);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
+            } else {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+        } else {
+            am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
         }
     }
 
@@ -335,20 +396,22 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
+        long nowMs = System.currentTimeMillis();
         Calendar next = Calendar.getInstance();
+        next.setTimeInMillis(nowMs);
         next.set(Calendar.SECOND, 0);
         next.set(Calendar.MILLISECOND, 0);
+
         int curMin = next.get(Calendar.MINUTE);
         int rem = curMin % intervalMinutes;
         int addMins = (rem == 0) ? intervalMinutes : (intervalMinutes - rem);
         next.add(Calendar.MINUTE, addMins);
 
-        long triggerAt = next.getTimeInMillis();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        } else {
-            am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+        while (next.getTimeInMillis() <= nowMs + 500L) {
+            next.add(Calendar.MINUTE, intervalMinutes);
         }
+
+        scheduleTrigger(appCtx, am, next.getTimeInMillis(), pi);
     }
 
     public static void cancelAlarm(Context context) {
@@ -389,22 +452,19 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getBroadcast(appCtx, REQ_CUSTOM_ALARM, intent, flags);
         am.cancel(pi);
 
+        long nowMs = System.currentTimeMillis();
         Calendar target = Calendar.getInstance();
+        target.setTimeInMillis(nowMs);
         target.set(Calendar.HOUR_OF_DAY, Math.max(0, Math.min(23, hour)));
         target.set(Calendar.MINUTE, Math.max(0, Math.min(59, minute)));
         target.set(Calendar.SECOND, 0);
         target.set(Calendar.MILLISECOND, 0);
 
-        if (target.getTimeInMillis() <= System.currentTimeMillis()) {
+        if (target.getTimeInMillis() <= nowMs + 500L) {
             target.add(Calendar.DAY_OF_YEAR, 1);
         }
 
-        long triggerAt = target.getTimeInMillis();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        } else {
-            am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        }
+        scheduleTrigger(appCtx, am, target.getTimeInMillis(), pi);
     }
 
     public static void cancelCustomAlarm(Context context) {
