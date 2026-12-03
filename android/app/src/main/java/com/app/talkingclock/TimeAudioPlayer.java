@@ -25,7 +25,7 @@ public class TimeAudioPlayer {
     public static final String STYLE_THE_TIME_IS = "the_time_is";
     public static final String STYLE_IT_IS = "it_is";
 
-    private static final String[] CHIME_FOLDERS = {"audio/chimes", "audio/Chimes"};
+    private static final String CHIME_FOLDER = "audio/chimes";
     private static final String ALARM_FOLDER = "audio/alarm";
     private static final String VOICE_FOLDER = "audio/voices/rose";
 
@@ -123,12 +123,8 @@ public class TimeAudioPlayer {
     private List<String> buildChimeCandidates(int chimeNum) {
         String fileName = resolveChimeFileName(chimeNum);
         List<String> candidates = new ArrayList<>();
-        for (String folder : CHIME_FOLDERS) {
-            candidates.add(folder + "/" + fileName);
-        }
-        for (String folder : CHIME_FOLDERS) {
-            candidates.add(folder + "/chime.mp3");
-        }
+        candidates.add(CHIME_FOLDER + "/" + fileName);
+        candidates.add(CHIME_FOLDER + "/chime.mp3");
         return candidates;
     }
 
