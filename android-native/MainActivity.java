@@ -185,6 +185,13 @@ public class MainActivity extends BridgeActivity {
     private Button btnAlarmStatus;
     private Button testBeatBtn;
 
+    private TextView aboutTitleText;
+    private TextView aboutCreatorText;
+    private TextView aboutOriginText;
+    private TextView aboutYearText;
+    private TextView aboutRightsText;
+    private TextView aboutDescText;
+
     private String language = "en";
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
@@ -247,6 +254,19 @@ public class MainActivity extends BridgeActivity {
             clockHandler.removeCallbacks(clockRunnable);
         } catch (Throwable ignored) {
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
+            autoApplyAndSave();
+            settingsScreen.setVisibility(View.GONE);
+            if (mainScreen != null) {
+                mainScreen.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override
@@ -600,6 +620,69 @@ public class MainActivity extends BridgeActivity {
         testBeatParams.topMargin = dp(10);
         alarmGroupCard.addView(testBeatBtn, testBeatParams);
 
+        LinearLayout aboutCard = createGroupBox(settingsBody);
+        aboutCard.setPadding(dp(16), dp(14), dp(16), dp(16));
+
+        aboutTitleText = new TextView(this);
+        aboutTitleText.setTextColor(goldCol);
+        aboutTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        aboutTitleText.setTypeface(null, Typeface.BOLD);
+        aboutTitleText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        aboutCard.addView(aboutTitleText);
+
+        aboutCreatorText = new TextView(this);
+        aboutCreatorText.setTextColor(Color.WHITE);
+        aboutCreatorText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        aboutCreatorText.setTypeface(null, Typeface.BOLD);
+        aboutCreatorText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LinearLayout.LayoutParams creatorLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        creatorLp.topMargin = dp(8);
+        aboutCard.addView(aboutCreatorText, creatorLp);
+
+        aboutOriginText = new TextView(this);
+        aboutOriginText.setTextColor(cyanCol);
+        aboutOriginText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        aboutOriginText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LinearLayout.LayoutParams originLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        originLp.topMargin = dp(4);
+        aboutCard.addView(aboutOriginText, originLp);
+
+        aboutYearText = new TextView(this);
+        aboutYearText.setTextColor(Color.parseColor("#E2E8F0"));
+        aboutYearText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        aboutYearText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LinearLayout.LayoutParams yearLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        yearLp.topMargin = dp(4);
+        aboutCard.addView(aboutYearText, yearLp);
+
+        aboutRightsText = new TextView(this);
+        aboutRightsText.setTextColor(goldCol);
+        aboutRightsText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        aboutRightsText.setTypeface(null, Typeface.BOLD);
+        aboutRightsText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LinearLayout.LayoutParams rightsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        rightsLp.topMargin = dp(4);
+        aboutCard.addView(aboutRightsText, rightsLp);
+
+        aboutDescText = new TextView(this);
+        aboutDescText.setTextColor(Color.parseColor("#CBD5E1"));
+        aboutDescText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        aboutDescText.setLineSpacing(dp(4), 1.1f);
+        aboutDescText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        descLp.topMargin = dp(8);
+        aboutCard.addView(aboutDescText, descLp);
+
         settingsScreen.addView(settingsBody);
 
         rootContainer.addView(settingsScreen, new FrameLayout.LayoutParams(
@@ -716,6 +799,33 @@ public class MainActivity extends BridgeActivity {
         return "The time is";
     }
 
+    private void applyAboutSection(boolean isKm) {
+        if (aboutTitleText == null) return;
+        if (isKm) {
+            aboutTitleText.setText("\u17A2\u17C6\u1796\u17B8\u1780\u1798\u17D2\u1798\u179C\u17B7\u1792\u17B8");
+            aboutCreatorText.setText("\u1794\u1784\u17D2\u1780\u17BE\u178F\u178A\u17C4\u1799 \u1788\u17BF\u1799\u1780\u17BC\u17A1\u17B6");
+            aboutOriginText.setText("\u1794\u1784\u17D2\u1780\u17BE\u178F\u17A1\u17BE\u1784\u1793\u17C5\u1794\u17D2\u179A\u1791\u17C1\u179F\u1780\u1798\u17D2\u1796\u17BB\u1787\u17B6");
+            aboutYearText.setText("\u1786\u17D2\u1793\u17B6\u17C6\u1787\u17C4\u1784\u1794\u17C6\u1795\u17BB\u178F\u1785\u17B6\u179A\u178C\u17B6\u179A: \u17E2\u17E0\u17E2\u17E6");
+            aboutRightsText.setText("\u179A\u1780\u17D2\u179F\u17B6\u179F\u17B7\u1791\u17D2\u1792\u17B7\u1782\u17D2\u179A\u1794\u17CB\u1799\u17C9\u17B6\u1784");
+            aboutDescText.setText(
+                    "\u1780\u1798\u17D2\u1798\u179C\u17B7\u1792\u17B8\u1793\u17B6\u17A1\u17B7\u1780\u17B6\u1794\u17D2\u179A\u17B6\u1794\u17CB\u1798\u17C4\u17C4\u1784\u1793\u17C1\u17C7 "
+                            + "\u178F\u17D2\u179A\u17BC\u179C\u1794\u17B6\u1793\u1794\u1784\u17D2\u1780\u17BE\u178F\u17A1\u17BE\u1784\u178A\u17BE\u1798\u17D2\u1794\u17B8\u1787\u17BD\u1799\u179F\u1798\u17D2\u179A\u17BD\u179B\u178A\u179B\u17CB\u1794\u1784\u1794\u17CA\u17BD\u1793\u1787\u1793\u1796\u17B7\u1780\u17B6\u179A\u1797\u17D2\u1793\u17C2\u1780 "
+                            + "\u17A2\u17C4\u1799\u1784\u17B6\u1799\u179F\u17D2\u179A\u17BD\u179B\u1780\u17D2\u1793\u17BB\u1784\u1780\u17B6\u179A\u1795\u17D2\u1791\u17C0\u1784\u1795\u17D2\u1791\u17B6\u178F\u17CB \u1793\u17B7\u1784\u179F\u17D2\u178A\u17B6\u1794\u17CB\u1798\u17C4\u17C4\u1784\u1794\u17B6\u1793\u1799\u17B6\u1784\u1785\u17D2\u1794\u17B6\u179F\u17CB "
+                            + "\u178F\u17B6\u1798\u179A\u1799\u17C8\u179F\u17C6\u17A1\u17C1\u1784\u1794\u17D2\u179A\u17B6\u1794\u17CB\u1798\u17C4\u17C4\u1784 \u1793\u17B7\u1784\u1798\u17C4\u17C4\u1784\u179A\u17C4\u17B6\u1791\u17D4"
+            );
+        } else {
+            aboutTitleText.setText("About App");
+            aboutCreatorText.setText("Created by ChheuyKula");
+            aboutOriginText.setText("Made in Cambodia");
+            aboutYearText.setText("2026");
+            aboutRightsText.setText("All rights reserved");
+            aboutDescText.setText(
+                    "This talking clock app is designed to help blind and visually impaired users "
+                            + "easily check and listen to the time with clear voice announcements and alarms."
+            );
+        }
+    }
+
     private void applyLanguageAndValues() {
         boolean isKm = "km".equals(language);
         String onWord = "ON";
@@ -772,6 +882,7 @@ public class MainActivity extends BridgeActivity {
         lblAlarmStatus.setText("Alarm");
         setDropDownAccessibility(btnAlarmStatus, alarmEnabled ? onWord : offWord, isKm);
 
+        applyAboutSection(isKm);
         updateStatusText();
     }
 
