@@ -22,11 +22,13 @@ public class TimeAudioPlayer {
     public static final String STYLE_THE_TIME_IS = "the_time_is";
     public static final String STYLE_IT_IS = "it_is";
 
-    private static final String CHIME_FOLDER = "audio/Chimes";
+    private static final String[] CHIME_FOLDERS = {"audio/chimes", "audio/Chimes"};
     private static final String ALARM_FOLDER = "audio/alarm";
     private static final String VOICE_FOLDER = "audio/voices/rose";
 
     private static final String FILE_HOURS = "hours.mp3";
+    private static final String FILE_ON = "on.mp3";
+    private static final String FILE_MINUTES = "minutes.mp3";
     private static final String FILE_OCLOCK = "o'clock.mp3";
     private static final String FILE_OH = "oh.mp3";
 
@@ -89,6 +91,31 @@ public class TimeAudioPlayer {
         return "chime" + chimeNum + ".mp3";
     }
 
+    private String resolveChimeAssetPath(Context ctx, int chimeNum) {
+        String fileName = resolveChimeFileName(chimeNum);
+        for (String folder : CHIME_FOLDERS) {
+            String candidate = folder + "/" + fileName;
+            if (assetExists(ctx, candidate)) {
+                return candidate;
+            }
+        }
+        for (String folder : CHIME_FOLDERS) {
+            String fallback = folder + "/chime.mp3";
+            if (assetExists(ctx, fallback)) {
+                return fallback;
+            }
+        }
+        return CHIME_FOLDERS[0] + "/" + fileName;
+    }
+
+    private boolean assetExists(Context ctx, String path) {
+        try (AssetFileDescriptor ignored = ctx.getAssets().openFd(path)) {
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     public void playChime(Context ctx, int chimeNum, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
@@ -98,7 +125,7 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         releasePlayerOnly();
 
-        String path = CHIME_FOLDER + "/" + resolveChimeFileName(chimeNum);
+        String path = resolveChimeAssetPath(resolved, chimeNum);
         playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
     }
 
@@ -178,11 +205,10 @@ public class TimeAudioPlayer {
 
             if (minute == 0) {
                 items.add(VOICE_FOLDER + "/" + FILE_OCLOCK);
-            } else if (minute < 10) {
-                items.add(VOICE_FOLDER + "/" + FILE_OH);
-                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
             } else {
+                items.add(VOICE_FOLDER + "/" + FILE_ON);
                 items.add(VOICE_FOLDER + "/" + minute + ".mp3");
+                items.add(VOICE_FOLDER + "/" + FILE_MINUTES);
             }
         } else {
             int hour12 = rawHour % 12;
