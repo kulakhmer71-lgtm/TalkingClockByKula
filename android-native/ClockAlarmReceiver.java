@@ -64,8 +64,17 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         String action = (intent != null) ? intent.getAction() : null;
 
         int interval = prefs.getInt(KEY_INTERVAL, 60);
+        boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
+
         if (interval > 0 && !Intent.ACTION_SCREEN_ON.equals(action) && !Intent.ACTION_USER_PRESENT.equals(action)) {
             scheduleNextAlarm(appCtx, interval);
+        }
+
+        if (interval > 0 || alarmEnabled) {
+            try {
+                TalkingClockForegroundService.startOrUpdate(appCtx);
+            } catch (Throwable ignored) {
+            }
         }
 
         if (Intent.ACTION_SCREEN_ON.equals(action) || Intent.ACTION_USER_PRESENT.equals(action)) {
@@ -90,7 +99,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 if (interval > 0) {
                     scheduleNextAlarm(appCtx, interval);
                 }
-                if (prefs.getBoolean(KEY_ALARM_ENABLED, false)) {
+                if (alarmEnabled) {
                     int[] hm = resolveAlarmHourMinute(prefs);
                     scheduleCustomAlarm(appCtx, hm[0], hm[1]);
                 }
@@ -99,7 +108,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
 
             if (ACTION_CUSTOM_ALARM.equals(action)) {
-                boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
                 if (alarmEnabled) {
                     int[] hm = resolveAlarmHourMinute(prefs);
                     scheduleCustomAlarm(appCtx, hm[0], hm[1]);
@@ -156,24 +164,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     private static void scheduleTrigger(Context appCtx, AlarmManager am, long triggerAt, PendingIntent pi) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (am.canScheduleExactAlarms()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    PendingIntent showPi = buildShowAppPendingIntent(appCtx);
-                    am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
-                } else {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-                }
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            PendingIntent showPi = buildShowAppPendingIntent(appCtx);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                PendingIntent showPi = buildShowAppPendingIntent(appCtx);
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
-            } else {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-            }
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
         } else {
