@@ -144,8 +144,7 @@ public class MainActivity extends BridgeActivity {
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
             updateStatusText();
-        } catch (Throwable ignored) {
-        }
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -153,8 +152,7 @@ public class MainActivity extends BridgeActivity {
         super.onPause();
         try {
             clockHandler.removeCallbacks(clockRunnable);
-        } catch (Throwable ignored) {
-        }
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -220,9 +218,7 @@ public class MainActivity extends BridgeActivity {
             speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
         }
         appVolumePercent = prefs.getInt("appVolumePercent", 50);
-        if (appVolumePercent < 5 || appVolumePercent > 100) {
-            appVolumePercent = 50;
-        }
+        if (appVolumePercent < 5 || appVolumePercent > 100) appVolumePercent = 50;
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
@@ -1017,8 +1013,7 @@ public class MainActivity extends BridgeActivity {
             } else {
                 am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
-        } catch (Throwable ignored) {
-        }
+        } catch (Throwable ignored) {}
     }
 
     private void scheduleCustomAlarm() {
@@ -1057,7 +1052,6 @@ public class MainActivity extends BridgeActivity {
             } else {
                 am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
-        } catch (Throwable ignored) {
-        }
+        } catch (Throwable ignored) {}
     }
 }
