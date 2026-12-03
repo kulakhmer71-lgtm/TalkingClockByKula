@@ -28,7 +28,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String KEY_ACTIVE_WINDOW_ENABLED = "activeWindowEnabled";
     public static final String KEY_START_HOUR = "startHour";
     public static final String KEY_END_HOUR = "endHour";
-    public static final String KEY_APP_VOLUME = "appVolumePercent";
 
     public static final String KEY_ALARM_ENABLED = "alarmEnabled";
     public static final String KEY_ALARM_SOUND = "alarmSound";
@@ -273,7 +272,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         stopActiveCustomAlarm();
 
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        int vol = prefs.getInt(KEY_APP_VOLUME, 50);
         boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
         String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
         String alarmSound = prefs.getString(KEY_ALARM_SOUND, TimeAudioPlayer.ALARM_ROOSTER);
@@ -286,7 +284,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         final long endMs = startMs + ONE_MINUTE_MS;
         final Handler handler = new Handler(Looper.getMainLooper());
         final TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
-        player.setVolumePercent(vol);
 
         synchronized (ALARM_LOCK) {
             activeAlarmHandler = handler;
@@ -498,7 +495,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
         Context appCtx = context.getApplicationContext();
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        int vol = prefs.getInt(KEY_APP_VOLUME, 50);
         boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
         String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
         String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
@@ -513,7 +509,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         final PowerManager.WakeLock finalWakeLock = wakeLock;
 
         TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
-        player.setVolumePercent(vol);
         player.playChimeAndSpeakTime(appCtx, chimeNum, is24h, true, speechStyle, () -> {
             player.release();
             releaseWakeLock(finalWakeLock);
@@ -529,11 +524,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
         Context appCtx = context.getApplicationContext();
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        int vol = prefs.getInt(KEY_APP_VOLUME, 50);
         int chimeNum = parseChimeNumber(chimeSound);
 
         TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
-        player.setVolumePercent(vol);
         player.playChime(appCtx, chimeNum, player::release);
     }
 
@@ -544,11 +537,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
         Context appCtx = context.getApplicationContext();
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        int vol = prefs.getInt(KEY_APP_VOLUME, 50);
         String alarmSound = prefs.getString(KEY_ALARM_SOUND, TimeAudioPlayer.ALARM_ROOSTER);
 
         TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
-        player.setVolumePercent(vol);
         player.testAlarmSound(appCtx, alarmSound, () -> {
             player.release();
             if (listener != null) {
