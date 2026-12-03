@@ -26,6 +26,10 @@ public class TimeAudioPlayer {
     private static final String ALARM_FOLDER = "audio/alarm";
     private static final String VOICE_FOLDER = "audio/voices/rose";
 
+    private static final String FILE_HOURS = "hours.mp3";
+    private static final String FILE_OCLOCK = "o'clock.mp3";
+    private static final String FILE_OH = "oh.mp3";
+
     public interface OnCompleteListener {
         void onComplete();
     }
@@ -79,7 +83,10 @@ public class TimeAudioPlayer {
     }
 
     private String resolveChimeFileName(int chimeNum) {
-        return "chime.mp3";
+        if (chimeNum <= 1) {
+            return "chime1.mp3";
+        }
+        return "chime" + chimeNum + ".mp3";
     }
 
     public void playChime(Context ctx, int chimeNum, OnCompleteListener listener) {
@@ -167,14 +174,15 @@ public class TimeAudioPlayer {
         if (is24Hour) {
             int hour24 = (rawHour == 0) ? 24 : rawHour;
             items.add(VOICE_FOLDER + "/" + hour24 + ".mp3");
-            items.add(VOICE_FOLDER + "/hour.mp3");
+            items.add(VOICE_FOLDER + "/" + FILE_HOURS);
 
             if (minute == 0) {
-                items.add(VOICE_FOLDER + "/oclock.mp3");
-            } else {
-                items.add(VOICE_FOLDER + "/on.mp3");
+                items.add(VOICE_FOLDER + "/" + FILE_OCLOCK);
+            } else if (minute < 10) {
+                items.add(VOICE_FOLDER + "/" + FILE_OH);
                 items.add(VOICE_FOLDER + "/" + minute + ".mp3");
-                items.add(VOICE_FOLDER + "/minutes.mp3");
+            } else {
+                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
             }
         } else {
             int hour12 = rawHour % 12;
@@ -186,9 +194,9 @@ public class TimeAudioPlayer {
             items.add(VOICE_FOLDER + "/" + hour12 + ".mp3");
 
             if (minute == 0) {
-                items.add(VOICE_FOLDER + "/oclock.mp3");
+                items.add(VOICE_FOLDER + "/" + FILE_OCLOCK);
             } else if (minute < 10) {
-                items.add(VOICE_FOLDER + "/o.mp3");
+                items.add(VOICE_FOLDER + "/" + FILE_OH);
                 items.add(VOICE_FOLDER + "/" + minute + ".mp3");
             } else {
                 items.add(VOICE_FOLDER + "/" + minute + ".mp3");
@@ -239,14 +247,18 @@ public class TimeAudioPlayer {
             mp.setOnCompletionListener(player -> {
                 releasePlayerOnly();
                 if (token == null || token == playbackToken) {
-                    if (onDone != null) onDone.run();
+                    if (onDone != null) {
+                        mainHandler.post(onDone);
+                    }
                 }
             });
 
             mp.setOnErrorListener((player, what, extra) -> {
                 releasePlayerOnly();
                 if (token == null || token == playbackToken) {
-                    if (onDone != null) onDone.run();
+                    if (onDone != null) {
+                        mainHandler.post(onDone);
+                    }
                 }
                 return true;
             });
@@ -256,7 +268,9 @@ public class TimeAudioPlayer {
         } catch (IOException | RuntimeException e) {
             releasePlayerOnly();
             if (token == null || token == playbackToken) {
-                if (onDone != null) onDone.run();
+                if (onDone != null) {
+                    mainHandler.post(onDone);
+                }
             }
         }
     }
