@@ -1,11 +1,7 @@
 package com.app.talkingclock;
 
 import android.app.AlarmManager;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.Service;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -13,12 +9,8 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
-
-import androidx.annotation.Nullable;
-import androidx.core.app.NotificationCompat;
 
 import java.util.Calendar;
 
@@ -60,112 +52,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static PowerManager.WakeLock activeAlarmWakeLock;
     private static BroadcastReceiver activeScreenReceiver;
     private static Context activeScreenReceiverContext;
-
-    public static class TalkingClockForegroundService extends Service {
-
-        private static final String CHANNEL_ID = "talking_clock_bg_channel";
-        private static final int NOTIFICATION_ID = 2026;
-
-        public static void startOrUpdate(Context context) {
-            if (context == null) {
-                return;
-            }
-            Context appCtx = context.getApplicationContext();
-            Intent svcIntent = new Intent(appCtx, TalkingClockForegroundService.class);
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    appCtx.startForegroundService(svcIntent);
-                } else {
-                    appCtx.startService(svcIntent);
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-
-        public static void stopService(Context context) {
-            if (context == null) {
-                return;
-            }
-            Context appCtx = context.getApplicationContext();
-            try {
-                appCtx.stopService(new Intent(appCtx, TalkingClockForegroundService.class));
-            } catch (Throwable ignored) {
-            }
-        }
-
-        @Override
-        public void onCreate() {
-            super.onCreate();
-            createNotificationChannel();
-            startForeground(NOTIFICATION_ID, buildNotification());
-        }
-
-        @Override
-        public int onStartCommand(Intent intent, int flags, int startId) {
-            createNotificationChannel();
-            startForeground(NOTIFICATION_ID, buildNotification());
-            return START_STICKY;
-        }
-
-        @Nullable
-        @Override
-        public IBinder onBind(Intent intent) {
-            return null;
-        }
-
-        private void createNotificationChannel() {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                if (nm != null) {
-                    NotificationChannel channel = new NotificationChannel(
-                            CHANNEL_ID,
-                            "Talking Clock Background",
-                            NotificationManager.IMPORTANCE_MIN
-                    );
-                    channel.setDescription("Keeps talking clock active");
-                    channel.setShowBadge(false);
-                    nm.createNotificationChannel(channel);
-                }
-            }
-        }
-
-        private Notification buildNotification() {
-            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-            int interval = prefs.getInt(KEY_INTERVAL, 60);
-            boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
-
-            String contentText;
-            if (alarmEnabled) {
-                contentText = "Alarm active";
-            } else if (interval > 0) {
-                contentText = "Announcing every " + interval + " min";
-            } else {
-                contentText = "Running";
-            }
-
-            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                flags |= PendingIntent.FLAG_IMMUTABLE;
-            }
-            PendingIntent contentPi = (launchIntent != null)
-                    ? PendingIntent.getActivity(this, 0, launchIntent, flags)
-                    : null;
-
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                    .setContentTitle("Talking Clock")
-                    .setContentText(contentText)
-                    .setPriority(NotificationCompat.PRIORITY_MIN)
-                    .setOngoing(true)
-                    .setSilent(true);
-
-            if (contentPi != null) {
-                builder.setContentIntent(contentPi);
-            }
-            return builder.build();
-        }
-    }
 
     @Override
     public void onReceive(Context context, Intent intent) {
