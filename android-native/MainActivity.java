@@ -167,19 +167,8 @@ public class MainActivity extends BridgeActivity {
         updateClockUI();
 
         timeAudioPlayer = new TimeAudioPlayer(this);
-        timeAudioPlayer.setDiagnosticListener((msg, isError) -> {
-            if (statusDisplayText != null) {
-                statusDisplayText.setText(msg);
-                statusDisplayText.setTextColor(
-                        isError ? Color.parseColor("#F87171") : Color.parseColor("#7DD3FC")
-                );
-            }
-            if (isError) {
-                Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
-            }
-        });
+        PermissionHelper.requestRuntimePermissionsIfNeeded(this);
 
-        clockHandler.post(() -> PermissionHelper.requestRuntimePermissionsIfNeeded(MainActivity.this));
         bgExecutor.execute(() -> {
             try {
                 syncBackgroundServicesAndAlarms();
@@ -217,7 +206,6 @@ public class MainActivity extends BridgeActivity {
         overridePendingTransition(0, 0);
         try {
             clockHandler.removeCallbacks(clockRunnable);
-            bgExecutor.execute(this::syncBackgroundServicesAndAlarms);
         } catch (Throwable ignored) {
         }
     }
@@ -283,7 +271,6 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         stopPlayback();
-        bgExecutor.execute(this::syncBackgroundServicesAndAlarms);
         super.onBackPressed();
         overridePendingTransition(0, 0);
     }
@@ -310,7 +297,6 @@ public class MainActivity extends BridgeActivity {
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         updateStatusText();
-        bgExecutor.execute(this::syncBackgroundServicesAndAlarms);
     }
 
     @Override
@@ -753,7 +739,7 @@ public class MainActivity extends BridgeActivity {
 
     private String getIntervalLabel(int mins) {
         if (mins == 0) return s("OFF", "\u1794\u17b7\u1791");
-        return isKm() ? (mins + " \u1793\u17b6\u1791\u17b8") : (mins + " min");
+        return isKm() ? ("\u179a\u17c0\u1784\u179a\u17b6\u179b\u17cb " + mins + " \u1793\u17b6\u1791\u17b8") : ("Every " + mins + " min");
     }
 
     private String getChimeLabel(String file) {
@@ -773,8 +759,8 @@ public class MainActivity extends BridgeActivity {
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                "Talking Clock by ChheuyKula. Designed to help blind and visually impaired users hear the time clearly and easily every day. Made in Cambodia, 2026. All rights reserved.",
-                "\u1793\u17b6\u17a1\u17b7\u1780\u17b6\u1794\u17d2\u179a\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784 Talking Clock \u1794\u1784\u17d2\u1780\u17be\u178f\u178a\u17c4\u1799 ChheuyKula\u17d4 \u179a\u17c0\u1794\u1785\u17c6\u17a1\u17be\u1784\u178a\u17be\u1798\u17d2\u1794\u17b8\u1787\u17bd\u1799\u17a2\u17d2\u1793\u1780\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u1793\u17b7\u1784\u17a2\u17d2\u1793\u1780\u1781\u17d2\u179f\u17c4\u1799\u1782\u17c6\u17a0\u17be\u1789 \u17a2\u17c4\u1799\u17a2\u17b6\u1785\u179f\u17d2\u178f\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784\u1794\u17b6\u1793\u1785\u17d2\u1794\u17b6\u179f\u17cb\u1793\u17b7\u1784\u1784\u17b6\u1799\u179f\u17d2\u179a\u17bd\u179b\u1787\u17b6\u179a\u17c0\u1784\u179a\u17b6\u179b\u17cb\u1790\u17d2\u1784\u17c3\u17d4 \u1795\u179b\u17b7\u178f\u1793\u17c5\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6\u17d4 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784\u17d4"
+                "Talking Clock by ChheuyKula. Crafted with care to help blind and visually impaired users hear the time clearly, easily, and independently every day. Made in Cambodia, 2026. All rights reserved.",
+                "\u1793\u17b6\u17a1\u17b7\u1780\u17b6\u1794\u17d2\u179a\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784 Talking Clock \u1794\u1784\u17d2\u1780\u17be\u178f\u178a\u17c4\u1799 ChheuyKula\u17d4 \u179a\u17c0\u1794\u1785\u17c6\u17a1\u17be\u1784\u178a\u17c4\u1799\u1780\u17d2\u178f\u17b8\u1799\u1780\u1785\u17b7\u178f\u17d2\u178f\u1791\u17bb\u1780\u178a\u17b6\u1780\u17cb \u178a\u17be\u1798\u17d2\u1794\u17b8\u1787\u17bd\u1799\u17a2\u17d2\u1793\u1780\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u1793\u17b7\u1784\u17a2\u17d2\u1793\u1780\u1781\u17d2\u179f\u17c4\u1799\u1782\u17c6\u17a0\u17be\u1789 \u17a2\u17c4\u1799\u17a2\u17b6\u1785\u179f\u17d2\u178f\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784\u1794\u17b6\u1793\u1785\u17d2\u1794\u17b6\u179f\u17cb \u1784\u17b6\u1799\u179f\u17d2\u179a\u17bd\u179b \u1793\u17b7\u1784\u1798\u17d2\u1785\u17b6\u179f\u17cb\u1780\u17b6\u179a\u179b\u17be\u1796\u17c1\u179b\u179c\u17c1\u179b\u17b6\u1794\u17d2\u179a\u1785\u17b6\u17c6\u1790\u17d2\u1784\u17c3\u178a\u17c4\u1799\u1781\u17d2\u179b\u17bd\u1793\u17af\u1784\u17d4 \u1795\u179b\u17b7\u178f\u1793\u17c5\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6\u17d4 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784\u17d4"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
@@ -788,9 +774,9 @@ public class MainActivity extends BridgeActivity {
         openSettingsBtn.setText(s("Settings", "\u1780\u17b6\u179a\u1780\u17c6\u1793\u178f\u17cb"));
         backBtn.setText(s("Back", "\u178f\u17d2\u179a\u17a1\u1794\u17cb\u1780\u17d2\u179a\u17c4\u1799"));
         settingsTitleText.setText(s("Settings", "\u1780\u17b6\u179a\u1780\u17c6\u1793\u178f\u17cb"));
-        speakNowBtn.setText(s("ANNOUNCE TIME", "\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u17a5\u1784\u17cb\u1785\u17bc\u179b"));
-        testChimeBtn.setText(s("Test Chime", "\u179f\u17d2\u178f\u17b6\u1794\u17cb\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784"));
-        testBeatBtn.setText(s("Test Alarm", "\u179f\u17d2\u178f\u17b6\u1794\u17cb\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
+        speakNowBtn.setText(s("ANNOUNCE TIME", "\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u17a5\u17a1\u17bc\u179c\u1793\u17c1\u17c7"));
+        testChimeBtn.setText(s("Test Chime", "\u179f\u17b6\u1780\u179b\u17d2\u1794\u1784\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784"));
+        testBeatBtn.setText(s("Test Alarm", "\u179f\u17b6\u1780\u179b\u17d2\u1794\u1784\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
 
         lblLanguage.setText(s("Language", "\u1797\u17b6\u179f\u17b6"));
         setOptionButtonText(btnLanguage, isKm() ? "\u1781\u17d2\u1798\u17c2\u179a" : "English");
@@ -1014,8 +1000,7 @@ public class MainActivity extends BridgeActivity {
             if (timeAudioPlayer != null) {
                 chimeSound = normalizeChimeSoundFile(chimeSound);
                 int chimeNum = extractChimeNumber(chimeSound);
-                statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
-                statusDisplayText.setText(s("Playing ", "\u1780\u17c6\u1796\u17bb\u1784\u179b\u17c1\u1784 ") + chimeSound);
+                updateStatusText();
                 timeAudioPlayer.playChime(this, chimeNum, () ->
                         runOnUiThread(this::updateStatusText)
                 );
@@ -1028,8 +1013,7 @@ public class MainActivity extends BridgeActivity {
                 String selectedAlarm = (alarmSound == null || alarmSound.trim().isEmpty())
                         ? TimeAudioPlayer.ALARM_ROOSTER
                         : alarmSound;
-                statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
-                statusDisplayText.setText(s("Testing ", "\u1780\u17c6\u1796\u17bb\u1784\u179f\u17d2\u178f\u17b6\u1794\u17cb ") + selectedAlarm);
+                updateStatusText();
                 timeAudioPlayer.testAlarmSound(this, selectedAlarm, () ->
                         runOnUiThread(this::updateStatusText)
                 );
