@@ -156,6 +156,40 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
+      - name: Ensure LAUNCHER activity and service declarations in AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            node -e '
+              const fs = require("fs");
+              const p = "android/app/src/main/AndroidManifest.xml";
+              let xml = fs.readFileSync(p, "utf8");
+
+              const hasLauncher = xml.includes("android.intent.category.LAUNCHER");
+              if (!hasLauncher && xml.includes("android.intent.action.MAIN")) {
+                xml = xml.replace(
+                  /<action\s+android:name="android\.intent\.action\.MAIN"\s*\/>/,
+                  `<action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />`
+                );
+              } else if (!hasLauncher && xml.includes("<activity")) {
+                xml = xml.replace(
+                  /(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>)/,
+                  `$1\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>`
+                );
+              }
+
+              if (!xml.includes("TalkingClockForegroundService")) {
+                xml = xml.replace(
+                  /<\/application>/,
+                  `        <service\n            android:name=".TalkingClockForegroundService"\n            android:enabled="true"\n            android:exported="false"\n            android:foregroundServiceType="mediaPlayback" />\n    </application>`
+                );
+              }
+
+              fs.writeFileSync(p, xml, "utf8");
+              console.log("Updated AndroidManifest.xml successfully.");
+            '
+          fi
+
       - name: Build Debug APK
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
