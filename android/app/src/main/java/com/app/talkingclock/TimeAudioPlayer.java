@@ -81,12 +81,6 @@ public class TimeAudioPlayer {
         }
     }
 
-    public void attachContext(Context context) {
-        if (context != null) {
-            this.context = context.getApplicationContext();
-        }
-    }
-
     private Context resolveContext(Context ctx) {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
@@ -94,37 +88,23 @@ public class TimeAudioPlayer {
         return this.context;
     }
 
-    public void setVolumePercent(int volumePercent) {
-        applyDeviceVolumeToAllPlayers();
-    }
-
-    public int getVolumePercent() {
-        return 100;
-    }
-
-    public void playAlarm(String alarmName) {
-        testAlarmSound(this.context, alarmName, null);
-    }
-
-    public void playAsset(String assetPath) {
-        if (context == null || assetPath == null || assetPath.trim().isEmpty()) {
-            return;
-        }
-        int token = ++playbackToken;
-        playSingleAsset(context, assetPath.trim(), token, null);
-    }
-
     private String resolveChimeFileName(int chimeNum) {
-        if (chimeNum <= 1) {
-            return "chime1.mp3";
+        if (chimeNum == 2) {
+            return "chime2.mp3";
         }
-        return "chime" + chimeNum + ".mp3";
+        if (chimeNum == 3) {
+            return "chime3.mp3";
+        }
+        return "chime1.mp3";
     }
 
     private List<String> buildChimeCandidates(int chimeNum) {
         String fileName = resolveChimeFileName(chimeNum);
         List<String> candidates = new ArrayList<>();
         candidates.add(CHIME_FOLDER + "/" + fileName);
+        if (!"chime1.mp3".equals(fileName)) {
+            candidates.add(CHIME_FOLDER + "/chime1.mp3");
+        }
         candidates.add(CHIME_FOLDER + "/chime.mp3");
         return candidates;
     }
@@ -521,18 +501,6 @@ public class TimeAudioPlayer {
             startTask.run();
         } else {
             mainHandler.post(startTask);
-        }
-    }
-
-    private void applyDeviceVolumeToAllPlayers() {
-        MediaPlayer[] arr = new MediaPlayer[]{playerA, playerB};
-        for (MediaPlayer mp : arr) {
-            if (mp != null) {
-                try {
-                    mp.setVolume(1.0f, 1.0f);
-                } catch (IllegalStateException ignored) {
-                }
-            }
         }
     }
 
