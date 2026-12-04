@@ -268,7 +268,11 @@ public class MainActivity extends BridgeActivity {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Throwable t) {
-            Toast.makeText(this, s("Unable to open Telegram", "\u1798\u17b7\u1793\u17a2\u17b6\u1785\u1794\u17be\u1780 Telegram \u1794\u17b6\u1793\u1791\u17c1"), Toast.LENGTH_SHORT).show();
+            Toast.makeText(
+                    this,
+                    s("Unable to open Telegram", "\u1798\u17b7\u1793\u17a2\u17b6\u1785\u1794\u17be\u1780 Telegram \u1794\u17b6\u1793\u1791\u17c1"),
+                    Toast.LENGTH_SHORT
+            ).show();
         }
     }
 
@@ -770,7 +774,7 @@ public class MainActivity extends BridgeActivity {
         if (aboutSingleLineText == null) return;
         String text = s(
                 "Talking Clock by ChheuyKula. Designed to help blind and visually impaired users hear the time clearly and easily every day. Made in Cambodia, 2026. All rights reserved.",
-                "\u1793\u17b6\u17a1\u17b7\u1780\u17b6\u1794\u17d2\u179a\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784 Talking Clock \u1794\u1784\u17d2\u1780\u17be\u178f\u178a\u17c4\u1799 ChheuyKula\u17d4 \u179a\u17c0\u1794\u1785\u17c6\u17a1\u17be\u1784\u178a\u17be\u1798\u17d2\u1794\u17b8\u1787\u17bd\u1799\u17a2\u17d2\u1793\u1780\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u1793\u17b7\u1784\u17a2\u17d2\u1793\u1780\u1798\u17b6\u1793\u1794\u1789\u17d2\u17a0\u17b6\u1782\u17c6\u17a0\u17be\u1789 \u17a2\u17c4\u1799\u17a2\u17b6\u1785\u179f\u17d2\u178f\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784\u1794\u17b6\u1793\u1785\u17d2\u1794\u17b6\u179f\u17cb\u1793\u17b7\u1784\u1784\u17b6\u1799\u179f\u17d2\u179a\u17bd\u179b\u1787\u17b6\u179a\u17c0\u1784\u179a\u17b6\u179b\u17cb\u1790\u17d2\u1784\u17c3\u17d4 \u1795\u179b\u17b7\u178f\u1793\u17c5\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6\u17d4 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784\u17d4"
+                "\u1793\u17b6\u17a1\u17b7\u1780\u17b6\u1794\u17d2\u179a\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784 Talking Clock \u1794\u1784\u17d2\u1780\u17be\u178f\u178a\u17c4\u1799 ChheuyKula\u17d4 \u179a\u17c0\u1794\u1785\u17c6\u17a1\u17be\u1784\u178a\u17be\u1798\u17d2\u1794\u17b8\u1787\u17bd\u1799\u17a2\u17d2\u1793\u1780\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u1793\u17b7\u1784\u17a2\u17d2\u1793\u1780\u1781\u17d2\u179f\u17c4\u1799\u1782\u17c6\u17a0\u17be\u1789 \u17a2\u17c4\u1799\u17a2\u17b6\u1785\u179f\u17d2\u178f\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784\u1794\u17b6\u1793\u1785\u17d2\u1794\u17b6\u179f\u17cb\u1793\u17b7\u1784\u1784\u17b6\u1799\u179f\u17d2\u179a\u17bd\u179b\u1787\u17b6\u179a\u17c0\u1784\u179a\u17b6\u179b\u17cb\u1790\u17d2\u1784\u17c3\u17d4 \u1795\u179b\u17b7\u178f\u1793\u17c5\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6\u17d4 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784\u17d4"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
@@ -786,7 +790,7 @@ public class MainActivity extends BridgeActivity {
         settingsTitleText.setText(s("Settings", "\u1780\u17b6\u179a\u1780\u17c6\u1793\u178f\u17cb"));
         speakNowBtn.setText(s("ANNOUNCE TIME", "\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u17a5\u1784\u17cb\u1785\u17bc\u179b"));
         testChimeBtn.setText(s("Test Chime", "\u179f\u17d2\u178f\u17b6\u1794\u17cb\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784"));
-        testBeatBtn.setText(s("Test Alarm", "\u179f\u17d2\u178f\u17b6\u1794\u17cb\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17b7\u17c7"));
+        testBeatBtn.setText(s("Test Alarm", "\u179f\u17d2\u178f\u17b6\u1794\u17cb\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
 
         lblLanguage.setText(s("Language", "\u1797\u17b6\u179f\u17b6"));
         setOptionButtonText(btnLanguage, isKm() ? "\u1781\u17d2\u1798\u17c2\u179a" : "English");
@@ -824,13 +828,13 @@ public class MainActivity extends BridgeActivity {
         lblChimeSound.setText(s("Chime Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784"));
         setOptionButtonText(btnChimeSound, getChimeLabel(chimeSound));
 
-        lblAlarmSound.setText(s("Alarm Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17b7\u17c7"));
+        lblAlarmSound.setText(s("Alarm Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
         setOptionButtonText(btnAlarmSound, alarmSound);
 
-        lblAlarmTime.setText(s("Alarm Time", "\u1798\u17c4\u17c7\u1784\u179a\u17b7\u17c7"));
+        lblAlarmTime.setText(s("Alarm Time", "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
         setOptionButtonText(btnAlarmTime, alarmTime);
 
-        lblAlarmStatus.setText(s("Alarm", "\u1798\u17c4\u17c7\u1784\u179a\u17b7\u17c7"));
+        lblAlarmStatus.setText(s("Alarm", "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
         setOptionButtonText(btnAlarmStatus, alarmEnabled ? onWord : offWord);
 
         lblTelegram.setText(s("Contact (Telegram)", "\u1791\u17c6\u1793\u17b6\u1780\u17cb\u1791\u17c6\u1793\u1784 Telegram"));
@@ -1064,7 +1068,7 @@ public class MainActivity extends BridgeActivity {
         if (alarmEnabled) {
             statusDisplayText.setText(s(
                     "Alarm ON: " + alarmTime + " (" + alarmSound + ")",
-                    "\u1798\u17c4\u17c7\u1784\u179a\u17b7\u1787\u1794\u17be\u1780: " + alarmTime + " (" + alarmSound + ")"
+                    "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd\u1794\u17be\u1780: " + alarmTime + " (" + alarmSound + ")"
             ));
             return;
         }
