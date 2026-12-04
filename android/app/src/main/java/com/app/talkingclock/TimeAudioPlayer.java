@@ -50,7 +50,6 @@ public class TimeAudioPlayer {
     private MediaPlayer playerB;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
-    private OnDiagnosticListener diagnosticListener;
 
     public TimeAudioPlayer() {
     }
@@ -62,23 +61,6 @@ public class TimeAudioPlayer {
     }
 
     public void setDiagnosticListener(OnDiagnosticListener listener) {
-        this.diagnosticListener = listener;
-    }
-
-    private void emitDiagnostic(String msg, boolean isError) {
-        if (isError) {
-            Log.e(TAG, msg);
-        } else {
-            Log.d(TAG, msg);
-        }
-        if (diagnosticListener != null) {
-            mainHandler.post(() -> {
-                try {
-                    diagnosticListener.onDiagnostic(msg, isError);
-                } catch (Throwable ignored) {
-                }
-            });
-        }
     }
 
     private Context resolveContext(Context ctx) {
@@ -112,13 +94,11 @@ public class TimeAudioPlayer {
     public void playChime(Context ctx, int chimeNum, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
-            emitDiagnostic("Chime error: Context is null", true);
             notifyComplete(listener);
             return;
         }
         int token = ++playbackToken;
         List<String> candidates = buildChimeCandidates(chimeNum);
-        emitDiagnostic("Searching chime: " + resolveChimeFileName(chimeNum), false);
         playChimeCandidateUntilDone(resolved, candidates, 0, token, listener);
     }
 
@@ -133,8 +113,6 @@ public class TimeAudioPlayer {
             return;
         }
         if (idx >= candidates.size()) {
-            String missingMsg = "MISSING CHIME: " + candidates.get(0);
-            emitDiagnostic(missingMsg, true);
             notifyComplete(listener);
             return;
         }
@@ -145,14 +123,10 @@ public class TimeAudioPlayer {
                 return;
             }
             if (finishedOk) {
-                emitDiagnostic("Played chime: " + path, false);
                 if (listener != null) {
                     listener.onComplete();
                 }
             } else {
-                if (idx == candidates.size() - 1) {
-                    emitDiagnostic("MISSING/FAIL CHIME (" + path + "): " + errDetail, true);
-                }
                 playChimeCandidateUntilDone(ctx, candidates, idx + 1, token, listener);
             }
         });
@@ -288,8 +262,7 @@ public class TimeAudioPlayer {
         return items;
     }
 
-    private MediaPlayer createConfiguredPlayer() {
-        MediaPlayer mp = new MediaPlayer();
+    private void applyAudioAttributes(MediaPlayer mp) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -299,6 +272,11 @@ public class TimeAudioPlayer {
         } else {
             mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
         }
+    }
+
+    private MediaPlayer createConfiguredPlayer() {
+        MediaPlayer mp = new MediaPlayer();
+        applyAudioAttributes(mp);
         return mp;
     }
 
@@ -310,15 +288,7 @@ public class TimeAudioPlayer {
         } catch (IllegalStateException ignored) {
         }
         mp.reset();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build();
-            mp.setAudioAttributes(attrs);
-        } else {
-            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
-        }
+        applyAudioAttributes(mp);
 
         AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
         try {
