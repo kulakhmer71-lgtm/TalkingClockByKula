@@ -135,6 +135,9 @@ public class MainActivity extends BridgeActivity {
     private String alarmTime = "07:00";
     private boolean alarmEnabled = false;
 
+    private Typeface kmRegularTypeface;
+    private Typeface kmBoldTypeface;
+
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor();
     private TimeAudioPlayer timeAudioPlayer;
@@ -153,6 +156,99 @@ public class MainActivity extends BridgeActivity {
 
     private String s(String en, String km) {
         return isKm() ? km : en;
+    }
+
+    private Typeface loadAssetFontIfPresent(String[] assetPaths, int fallbackStyle) {
+        if (assetPaths != null) {
+            for (String path : assetPaths) {
+                try {
+                    Typeface tf = Typeface.createFromAsset(getAssets(), path);
+                    if (tf != null) {
+                        return tf;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return Typeface.defaultFromStyle(fallbackStyle);
+    }
+
+    private void initKhmerTypefaces() {
+        if (kmRegularTypeface == null) {
+            kmRegularTypeface = loadAssetFontIfPresent(
+                    new String[]{
+                            "fonts/NotoSansKhmer-Regular.ttf",
+                            "fonts/KhmerOS.ttf",
+                            "fonts/KhmerOSsiemreap.ttf"
+                    },
+                    Typeface.NORMAL
+            );
+        }
+        if (kmBoldTypeface == null) {
+            kmBoldTypeface = loadAssetFontIfPresent(
+                    new String[]{
+                            "fonts/NotoSansKhmer-Bold.ttf",
+                            "fonts/NotoSansKhmer-Regular.ttf",
+                            "fonts/KhmerOS.ttf"
+                    },
+                    Typeface.BOLD
+            );
+        }
+    }
+
+    private void applyTextViewTypeface(TextView tv, boolean bold) {
+        if (tv == null) {
+            return;
+        }
+        if (isKm()) {
+            initKhmerTypefaces();
+            tv.setTypeface(bold ? kmBoldTypeface : kmRegularTypeface, bold ? Typeface.BOLD : Typeface.NORMAL);
+        } else {
+            tv.setTypeface(null, bold ? Typeface.BOLD : Typeface.NORMAL);
+        }
+    }
+
+    private void refreshTypographyForCurrentLanguage() {
+        applyTextViewTypeface(appTitleText, true);
+        applyTextViewTypeface(openSettingsBtn, true);
+        applyTextViewTypeface(ampmDisplayText, true);
+        applyTextViewTypeface(statusDisplayText, false);
+        applyTextViewTypeface(speakNowBtn, true);
+
+        applyTextViewTypeface(settingsTitleText, true);
+        applyTextViewTypeface(backBtn, true);
+
+        applyTextViewTypeface(lblLanguage, true);
+        applyTextViewTypeface(btnLanguage, true);
+        applyTextViewTypeface(lblFormat, true);
+        applyTextViewTypeface(btnFormat, true);
+        applyTextViewTypeface(lblSpeechStyle, true);
+        applyTextViewTypeface(btnSpeechStyle, true);
+        applyTextViewTypeface(lblInterval, true);
+        applyTextViewTypeface(btnInterval, true);
+        applyTextViewTypeface(lblVoice, true);
+        applyTextViewTypeface(btnVoice, true);
+        applyTextViewTypeface(lblWindowMode, true);
+        applyTextViewTypeface(btnWindowMode, true);
+        applyTextViewTypeface(lblStartHour, true);
+        applyTextViewTypeface(btnStartHour, true);
+        applyTextViewTypeface(lblEndHour, true);
+        applyTextViewTypeface(btnEndHour, true);
+        applyTextViewTypeface(lblPreChime, true);
+        applyTextViewTypeface(btnPreChime, true);
+        applyTextViewTypeface(lblChimeSound, true);
+        applyTextViewTypeface(btnChimeSound, true);
+        applyTextViewTypeface(testChimeBtn, true);
+        applyTextViewTypeface(lblAlarmSound, true);
+        applyTextViewTypeface(btnAlarmSound, true);
+        applyTextViewTypeface(lblAlarmTime, true);
+        applyTextViewTypeface(btnAlarmTime, true);
+        applyTextViewTypeface(lblAlarmStatus, true);
+        applyTextViewTypeface(btnAlarmStatus, true);
+        applyTextViewTypeface(testBeatBtn, true);
+        applyTextViewTypeface(lblTelegram, true);
+        applyTextViewTypeface(btnTelegram, true);
+        applyTextViewTypeface(aboutSingleLineText, false);
     }
 
     @Override
@@ -258,7 +354,7 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable t) {
             Toast.makeText(
                     this,
-                    s("Unable to open Telegram", "\u1798\u17b7\u1793\u17a2\u17b6\u1785\u1794\u17be\u1780 Telegram \u1794\u17b6\u1793\u1791\u17c1"),
+                    s("Unable to open Telegram", "មិនអាចបើក Telegram បានទេ"),
                     Toast.LENGTH_SHORT
             ).show();
         }
@@ -423,7 +519,7 @@ public class MainActivity extends BridgeActivity {
         appTitleText.setTextColor(Color.WHITE);
         appTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         appTitleText.setTypeface(null, Typeface.BOLD);
-        appTitleText.setLineSpacing(dp(4), 1.15f);
+        appTitleText.setLineSpacing(dp(5), 1.2f);
         topBar.addView(appTitleText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         openSettingsBtn = new Button(this);
@@ -477,7 +573,7 @@ public class MainActivity extends BridgeActivity {
         statusDisplayText.setTextColor(cyanCol);
         statusDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         statusDisplayText.setGravity(Gravity.CENTER);
-        statusDisplayText.setLineSpacing(dp(4), 1.15f);
+        statusDisplayText.setLineSpacing(dp(5), 1.2f);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -489,7 +585,7 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn = new Button(this);
         speakNowBtn.setAllCaps(false);
         speakNowBtn.setTextColor(bgDark);
-        speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         speakNowBtn.setTypeface(null, Typeface.BOLD);
         speakNowBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
         speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 22));
@@ -645,7 +741,7 @@ public class MainActivity extends BridgeActivity {
         aboutSingleLineText.setTextColor(Color.parseColor("#E2E8F0"));
         aboutSingleLineText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         aboutSingleLineText.setSingleLine(false);
-        aboutSingleLineText.setLineSpacing(dp(5), 1.2f);
+        aboutSingleLineText.setLineSpacing(dp(6), 1.25f);
         aboutCard.addView(aboutSingleLineText, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
@@ -697,7 +793,7 @@ public class MainActivity extends BridgeActivity {
         tv.setTextColor(Color.parseColor("#CBD5E1"));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setTypeface(null, Typeface.BOLD);
-        tv.setLineSpacing(dp(3), 1.15f);
+        tv.setLineSpacing(dp(4), 1.2f);
         LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -710,7 +806,7 @@ public class MainActivity extends BridgeActivity {
         b.setTextColor(Color.WHITE);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         b.setTypeface(null, Typeface.BOLD);
-        b.setLineSpacing(dp(3), 1.15f);
+        b.setLineSpacing(dp(4), 1.2f);
         b.setPadding(dp(14), dp(12), dp(14), dp(12));
         b.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 12));
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
@@ -739,7 +835,7 @@ public class MainActivity extends BridgeActivity {
             cb.onSelected(which);
             dialog.dismiss();
         });
-        builder.setNegativeButton(s("Close", "\u1794\u17b7\u1791"), null);
+        builder.setNegativeButton(s("Close", "បិទ"), null);
         builder.show();
     }
 
@@ -750,24 +846,24 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String getIntervalLabel(int mins) {
-        if (mins == 0) return s("OFF", "\u1794\u17b7\u1791");
+        if (mins == 0) return s("OFF", "បិទ");
         return isKm()
-                ? ("\u179a\u17c0\u1784\u179a\u17b6\u179b\u17cb " + mins + " \u1793\u17b6\u1791\u17b8")
+                ? ("រៀងរាល់ " + mins + " នាទី")
                 : ("Every " + mins + " min");
     }
 
     private String getChimeLabel(String file) {
         String norm = normalizeChimeSoundFile(file);
-        if ("chime2.mp3".equals(norm)) return s("Chime 2", "\u1787\u17bd\u1784 \u17e2");
-        if ("chime3.mp3".equals(norm)) return s("Chime 3", "\u1787\u17bd\u1784 \u17e3");
-        return s("Chime 1", "\u1787\u17bd\u1784 \u17e1");
+        if ("chime2.mp3".equals(norm)) return s("Chime 2", "ជួង ២");
+        if ("chime3.mp3".equals(norm)) return s("Chime 3", "ជួង ៣");
+        return s("Chime 1", "ជួង ១");
     }
 
     private String getAlarmSoundLabel(String sound) {
         if (TimeAudioPlayer.ALARM_BEEP.equals(sound)) {
-            return s("Beep", "\u179f\u17c6\u17a1\u17c1\u1784\u1794\u17ca\u17ba\u1794 (Beep)");
+            return s("Beep", "សំឡេងប៊ីប");
         }
-        return s("Rooster", "\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17b6\u1793\u17b8\u179a\u1784\u17c1\u17b6\u1793\u17cb (Rooster)");
+        return s("Rooster", "សំឡេងមាន់រងាវ");
     }
 
     private String getSpeechStyleLabel(String style) {
@@ -781,71 +877,73 @@ public class MainActivity extends BridgeActivity {
         if (aboutSingleLineText == null) return;
         String text = s(
                 "Talking Clock by ChheuyKula. Crafted with care to help blind and visually impaired users hear the time clearly, easily, and independently every day. Made in Cambodia, 2026. All rights reserved.",
-                "\u1793\u17b6\u17a1\u17b7\u1780\u17b6\u1794\u17d2\u179a\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784 Talking Clock \u1794\u1784\u17d2\u1780\u17be\u178f\u178a\u17c4\u1799 ChheuyKula\u17d4 \u179a\u17c0\u1794\u1785\u17c6\u17a1\u17be\u1784\u178a\u17c4\u1799\u1780\u17d2\u178f\u17b8\u1799\u1780\u1785\u17b7\u178f\u17d2\u178f\u1791\u17bb\u1780\u178a\u17b6\u1780\u17cb \u178a\u17be\u1798\u17d2\u1794\u17b8\u1787\u17bd\u1799\u17a2\u17d2\u1793\u1780\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u1793\u17b7\u1784\u17a2\u17d2\u1793\u1780\u1781\u17d2\u179f\u17c4\u1799\u1782\u17c6\u17a0\u17be\u1789 \u17a2\u17c4\u1799\u17a2\u17b6\u1785\u179f\u17d2\u178f\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784\u1794\u17b6\u1793\u1785\u17d2\u1794\u17b6\u179f\u17cb \u1784\u17b6\u1799\u179f\u17d2\u179a\u17bd\u179b \u1793\u17b7\u1784\u1798\u17d2\u1785\u17b6\u179f\u17cb\u1780\u17b6\u179a\u179b\u17be\u1796\u17c1\u179b\u179c\u17c1\u179b\u17b6\u1794\u17d2\u179a\u1785\u17b6\u17c6\u1790\u17d2\u1784\u17c3\u178a\u17c4\u1799\u1781\u17d2\u179b\u17bd\u1793\u17af\u1784\u17d4 \u1795\u179b\u17b7\u178f\u1793\u17c5\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6\u17d4 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784\u17d4"
+                "នាឡិកាប្រាប់ម៉ោង Talking Clock បង្កើតដោយ ChheuyKula។ រៀបចំឡើងដោយយកចិត្តទុកដាក់ ដើម្បីជួយអ្នកពិការភ្នែក និងអ្នកខ្សោយគំហើញ អាចស្តាប់ម៉ោងបានច្បាស់ ងាយស្រួល និងម្ចាស់ការលើពេលវេលាប្រចាំថ្ងៃដោយខ្លួនឯង។ ផលិតនៅកម្ពុជា ឆ្នាំ 2026។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
     }
 
     private void applyLanguageAndValues() {
-        String onWord = s("ON", "\u1794\u17be\u1780");
-        String offWord = s("OFF", "\u1794\u17b7\u1791");
+        refreshTypographyForCurrentLanguage();
 
-        appTitleText.setText(s("Talking Clock by Kula", "\u1793\u17b6\u17a1\u17b7\u1780\u17b6\u1794\u17d2\u179a\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784 Kula"));
-        openSettingsBtn.setText(s("Settings", "\u1780\u17b6\u179a\u1780\u17c6\u1793\u178f\u17cb"));
-        backBtn.setText(s("Back", "\u178f\u17d2\u179a\u17a1\u1794\u17cb\u1780\u17d2\u179a\u17c4\u1799"));
-        settingsTitleText.setText(s("Settings", "\u1780\u17b6\u179a\u1780\u17c6\u1793\u178f\u17cb"));
-        speakNowBtn.setText(s("ANNOUNCE TIME", "\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u17a5\u17a1\u17bc\u179c\u1793\u17c1\u17c7"));
-        testChimeBtn.setText(s("Test Chime", "\u179f\u17b6\u1780\u179b\u17d2\u1794\u1784\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784"));
-        testBeatBtn.setText(s("Test Alarm", "\u179f\u17b6\u1780\u179b\u17d2\u1794\u1784\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
+        String onWord = s("ON", "បើក");
+        String offWord = s("OFF", "បិទ");
 
-        lblLanguage.setText(s("Language", "\u1797\u17b6\u179f\u17b6"));
-        setOptionButtonText(btnLanguage, isKm() ? "\u1781\u17d2\u1798\u17c2\u179a" : "English");
+        appTitleText.setText(s("Talking Clock by Kula", "នាឡិកាប្រាប់ម៉ោង Kula"));
+        openSettingsBtn.setText(s("Settings", "ការកំណត់"));
+        backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
+        settingsTitleText.setText(s("Settings", "ការកំណត់"));
+        speakNowBtn.setText(s("ANNOUNCE TIME", "ប្រាប់ម៉ោងឥឡូវនេះ"));
+        testChimeBtn.setText(s("Test Chime", "សាកល្បងសំឡេងជួង"));
+        testBeatBtn.setText(s("Test Alarm", "សាកល្បងសំឡេងម៉ោងរោទ៍"));
 
-        lblFormat.setText(s("Time Format", "\u1791\u1798\u17d2\u179a\u1784\u17cb\u1798\u17c4\u17c7\u1784"));
+        lblLanguage.setText(s("Language", "ភាសា"));
+        setOptionButtonText(btnLanguage, isKm() ? "ខ្មែរ" : "English");
+
+        lblFormat.setText(s("Time Format", "ទម្រង់ម៉ោង"));
         String fmtVal = "24h".equals(timeFormat)
-                ? s("24 Hours", "\u17e2\u17e4 \u1798\u17c4\u17c7\u1784")
-                : s("12 Hours (AM / PM)", "\u17e1\u17e2 \u1798\u17c4\u17c7\u1784 (AM / PM)");
+                ? s("24 Hours", "២៤ ម៉ោង")
+                : s("12 Hours (AM / PM)", "១២ ម៉ោង (AM / PM)");
         setOptionButtonText(btnFormat, fmtVal);
 
-        lblSpeechStyle.setText(s("Speech Style", "\u1791\u1798\u17d2\u179a\u1784\u17cb\u1794\u17d2\u179a\u1799\u17c4\u1782\u17a2\u17b6\u1793"));
+        lblSpeechStyle.setText(s("Speech Style", "ទម្រង់ប្រយោគអាន"));
         setOptionButtonText(btnSpeechStyle, getSpeechStyleLabel(speechStyle));
 
-        lblInterval.setText(s("Announcement Interval", "\u179a\u1799\u17c8\u1796\u17c1\u179b\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784"));
+        lblInterval.setText(s("Announcement Interval", "រយៈពេលប្រាប់ម៉ោង"));
         setOptionButtonText(btnInterval, getIntervalLabel(intervalMinutes));
 
-        lblVoice.setText(s("Voice", "\u179f\u17c6\u17a1\u17c1\u1784"));
+        lblVoice.setText(s("Voice", "សំឡេង"));
         setOptionButtonText(btnVoice, "Rose");
 
-        lblWindowMode.setText(s("Active Window", "\u1798\u17c4\u17c7\u1784\u178a\u17c6\u178e\u17be\u179a\u1780\u17b6\u179a"));
+        lblWindowMode.setText(s("Active Window", "ម៉ោងដំណើរការ"));
         String winVal = activeWindowEnabled
-                ? s("Custom Range", "\u1780\u17c6\u1793\u178f\u17cb\u1798\u17c4\u17c7\u1784\u1795\u17d2\u1791\u17b6\u179b\u17cb")
-                : s("24 Hours", "\u17e2\u17e4 \u1798\u17c4\u17c7\u1784");
+                ? s("Custom Range", "កំណត់ម៉ោងផ្ទាល់")
+                : s("24 Hours", "២៤ ម៉ោង");
         setOptionButtonText(btnWindowMode, winVal);
 
         customHoursBox.setVisibility(activeWindowEnabled ? View.VISIBLE : View.GONE);
-        lblStartHour.setText(s("Start Hour", "\u1798\u17c4\u17c7\u1784\u1785\u17b6\u1794\u17cb\u1795\u17d2\u178f\u17be\u1798"));
+        lblStartHour.setText(s("Start Hour", "ម៉ោងចាប់ផ្តើម"));
         setOptionButtonText(btnStartHour, formatHourOption(startHour));
-        lblEndHour.setText(s("End Hour", "\u1798\u17c4\u17c7\u1784\u1794\u1789\u17d2\u1785\u1794\u17cb"));
+        lblEndHour.setText(s("End Hour", "ម៉ោងបញ្ចប់"));
         setOptionButtonText(btnEndHour, formatHourOption(endHour));
 
-        lblPreChime.setText(s("Pre-Chime", "\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784\u1798\u17bb\u1793\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784"));
+        lblPreChime.setText(s("Pre-Chime", "សំឡេងជួងមុនប្រាប់ម៉ោង"));
         setOptionButtonText(btnPreChime, chimeEnabled ? onWord : offWord);
 
-        lblChimeSound.setText(s("Chime Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784"));
+        lblChimeSound.setText(s("Chime Sound", "សំឡេងជួង"));
         setOptionButtonText(btnChimeSound, getChimeLabel(chimeSound));
 
-        lblAlarmSound.setText(s("Alarm Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
+        lblAlarmSound.setText(s("Alarm Sound", "សំឡេងម៉ោងរោទ៍"));
         setOptionButtonText(btnAlarmSound, getAlarmSoundLabel(alarmSound));
 
-        lblAlarmTime.setText(s("Alarm Time", "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
+        lblAlarmTime.setText(s("Alarm Time", "ម៉ោងរោទ៍"));
         setOptionButtonText(btnAlarmTime, alarmTime);
 
-        lblAlarmStatus.setText(s("Alarm", "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
+        lblAlarmStatus.setText(s("Alarm", "ម៉ោងរោទ៍"));
         setOptionButtonText(btnAlarmStatus, alarmEnabled ? onWord : offWord);
 
-        lblTelegram.setText(s("Contact (Telegram)", "\u1791\u17c6\u1793\u17b6\u1780\u17cb\u1791\u17c6\u1793\u1784 Telegram"));
-        String tgVal = s("Open Telegram (@Kulaorgan)", "\u1794\u17be\u1780 Telegram (@Kulaorgan)");
+        lblTelegram.setText(s("Contact (Telegram)", "ទំនាក់ទំនង Telegram"));
+        String tgVal = s("Open Telegram (@Kulaorgan)", "បើក Telegram (@Kulaorgan)");
         btnTelegram.setText(tgVal);
         btnTelegram.setContentDescription(tgVal);
 
@@ -861,7 +959,7 @@ public class MainActivity extends BridgeActivity {
         btnTelegram.setOnClickListener(v -> openTelegramLink());
 
         btnLanguage.setOnClickListener(v -> {
-            String[] opts = new String[]{"English", "\u1781\u17d2\u1798\u17c2\u179a"};
+            String[] opts = new String[]{"English", "ខ្មែរ"};
             showDialogList(lblLanguage.getText().toString(), opts, isKm() ? 1 : 0, idx -> {
                 language = (idx == 1) ? "km" : "en";
                 autoApplyAndSave();
@@ -870,8 +968,8 @@ public class MainActivity extends BridgeActivity {
 
         btnFormat.setOnClickListener(v -> {
             String[] opts = new String[]{
-                    s("12 Hours (AM / PM)", "\u17e1\u17e2 \u1798\u17c4\u17c7\u1784 (AM / PM)"),
-                    s("24 Hours", "\u17e2\u17e4 \u1798\u17c4\u17c7\u1784")
+                    s("12 Hours (AM / PM)", "១២ ម៉ោង (AM / PM)"),
+                    s("24 Hours", "២៤ ម៉ោង")
             };
             showDialogList(lblFormat.getText().toString(), opts, "24h".equals(timeFormat) ? 1 : 0, idx -> {
                 timeFormat = (idx == 1) ? "24h" : "12h";
@@ -923,8 +1021,8 @@ public class MainActivity extends BridgeActivity {
 
         btnWindowMode.setOnClickListener(v -> {
             String[] opts = new String[]{
-                    s("24 Hours", "\u17e2\u17e4 \u1798\u17c4\u17c7\u1784"),
-                    s("Custom Range", "\u1780\u17c6\u1793\u178f\u17cb\u1798\u17c4\u17c7\u1784\u1795\u17d2\u1791\u17b6\u179b\u17cb")
+                    s("24 Hours", "២៤ ម៉ោង"),
+                    s("Custom Range", "កំណត់ម៉ោងផ្ទាល់")
             };
             showDialogList(lblWindowMode.getText().toString(), opts, activeWindowEnabled ? 1 : 0, idx -> {
                 activeWindowEnabled = (idx == 1);
@@ -951,7 +1049,7 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnPreChime.setOnClickListener(v -> {
-            String[] opts = new String[]{s("ON", "\u1794\u17be\u1780"), s("OFF", "\u1794\u17b7\u1791")};
+            String[] opts = new String[]{s("ON", "បើក"), s("OFF", "បិទ")};
             showDialogList(lblPreChime.getText().toString(), opts, chimeEnabled ? 0 : 1, idx -> {
                 chimeEnabled = (idx == 0);
                 autoApplyAndSave();
@@ -960,9 +1058,9 @@ public class MainActivity extends BridgeActivity {
 
         btnChimeSound.setOnClickListener(v -> {
             String[] opts = new String[]{
-                    s("Chime 1", "\u1787\u17bd\u1784 \u17e1"),
-                    s("Chime 2", "\u1787\u17bd\u1784 \u17e2"),
-                    s("Chime 3", "\u1787\u17bd\u1784 \u17e3")
+                    s("Chime 1", "ជួង ១"),
+                    s("Chime 2", "ជួង ២"),
+                    s("Chime 3", "ជួង ៣")
             };
             String norm = normalizeChimeSoundFile(chimeSound);
             int cur = 0;
@@ -1010,7 +1108,7 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnAlarmStatus.setOnClickListener(v -> {
-            String[] opts = new String[]{s("OFF", "\u1794\u17b7\u1791"), s("ON", "\u1794\u17be\u1780")};
+            String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
             showDialogList(lblAlarmStatus.getText().toString(), opts, alarmEnabled ? 1 : 0, idx -> {
                 alarmEnabled = (idx == 1);
                 autoApplyAndSave();
@@ -1074,9 +1172,9 @@ public class MainActivity extends BridgeActivity {
         statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
 
         String base = (intervalMinutes == 0)
-                ? s("Every: OFF", "\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784: \u1794\u17b7\u1791")
+                ? s("Every: OFF", "ប្រាប់ម៉ោង: បិទ")
                 : (isKm()
-                ? ("\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u179a\u17b6\u179b\u17cb " + intervalMinutes + " \u1793\u17b6\u1791\u17b8")
+                ? ("ប្រាប់ម៉ោងរាល់ " + intervalMinutes + " នាទី")
                 : ("Every: " + intervalMinutes + " min"));
 
         if (activeWindowEnabled) {
@@ -1086,7 +1184,7 @@ public class MainActivity extends BridgeActivity {
         if (alarmEnabled) {
             String alarmPart = s(
                     "Alarm ON: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")",
-                    "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd\u1794\u17be\u1780: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")"
+                    "ម៉ោងរោទ៍បើក: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")"
             );
             statusDisplayText.setText(alarmPart + " | " + base);
         } else {
@@ -1104,7 +1202,7 @@ public class MainActivity extends BridgeActivity {
         int chimeNum = (withChime && chimeEnabled) ? extractChimeNumber(chimeSound) : 0;
 
         statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
-        statusDisplayText.setText(s("Speaking...", "\u1780\u17c6\u1796\u17bb\u1784\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784..."));
+        statusDisplayText.setText(s("Speaking...", "កំពុងប្រាប់ម៉ោង..."));
         if (chimeNum > 0) {
             timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includeIntro, speechStyle, () ->
                     runOnUiThread(this::updateStatusText)
