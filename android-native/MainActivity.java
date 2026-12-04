@@ -416,13 +416,14 @@ public class MainActivity extends BridgeActivity {
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(dp(14), dp(10), dp(14), dp(10));
+        topBar.setPadding(dp(14), dp(12), dp(14), dp(12));
         topBar.setBackground(makeCardBg(cardBg, borderCol, 16));
 
         appTitleText = new TextView(this);
         appTitleText.setTextColor(Color.WHITE);
         appTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         appTitleText.setTypeface(null, Typeface.BOLD);
+        appTitleText.setLineSpacing(dp(4), 1.15f);
         topBar.addView(appTitleText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         openSettingsBtn = new Button(this);
@@ -430,9 +431,13 @@ public class MainActivity extends BridgeActivity {
         openSettingsBtn.setTextColor(goldCol);
         openSettingsBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         openSettingsBtn.setTypeface(null, Typeface.BOLD);
-        openSettingsBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
+        openSettingsBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
         openSettingsBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 12));
-        topBar.addView(openSettingsBtn);
+        LinearLayout.LayoutParams openSetLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        openSetLp.leftMargin = dp(8);
+        topBar.addView(openSettingsBtn, openSetLp);
 
         mainScreen.addView(topBar);
 
@@ -460,7 +465,7 @@ public class MainActivity extends BridgeActivity {
         ampmDisplayText.setTextColor(goldCol);
         ampmDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         ampmDisplayText.setTypeface(null, Typeface.BOLD);
-        ampmDisplayText.setPadding(dp(16), dp(5), dp(16), dp(5));
+        ampmDisplayText.setPadding(dp(16), dp(6), dp(16), dp(6));
         ampmDisplayText.setBackground(makeCardBg(Color.parseColor("#262212"), Color.parseColor("#665618"), 20));
         LinearLayout.LayoutParams ampmParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -472,6 +477,7 @@ public class MainActivity extends BridgeActivity {
         statusDisplayText.setTextColor(cyanCol);
         statusDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         statusDisplayText.setGravity(Gravity.CENTER);
+        statusDisplayText.setLineSpacing(dp(4), 1.15f);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -483,8 +489,9 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn = new Button(this);
         speakNowBtn.setAllCaps(false);
         speakNowBtn.setTextColor(bgDark);
-        speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
         speakNowBtn.setTypeface(null, Typeface.BOLD);
+        speakNowBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
         speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 22));
         speakNowBtn.setVisibility(View.VISIBLE);
         mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
@@ -521,7 +528,7 @@ public class MainActivity extends BridgeActivity {
         backBtn.setTextColor(goldCol);
         backBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         backBtn.setTypeface(null, Typeface.BOLD);
-        backBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
+        backBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
         backBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 12));
         settingsHeader.addView(backBtn);
 
@@ -593,9 +600,10 @@ public class MainActivity extends BridgeActivity {
         testChimeBtn.setTextColor(Color.WHITE);
         testChimeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         testChimeBtn.setTypeface(null, Typeface.BOLD);
+        testChimeBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
         testChimeBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
         LinearLayout.LayoutParams testChimeParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
         testChimeParams.topMargin = dp(10);
         chimeGroupCard.addView(testChimeBtn, testChimeParams);
@@ -618,9 +626,10 @@ public class MainActivity extends BridgeActivity {
         testBeatBtn.setTextColor(Color.WHITE);
         testBeatBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         testBeatBtn.setTypeface(null, Typeface.BOLD);
+        testBeatBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
         testBeatBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
         LinearLayout.LayoutParams testBeatParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
         testBeatParams.topMargin = dp(10);
         alarmGroupCard.addView(testBeatBtn, testBeatParams);
@@ -636,6 +645,7 @@ public class MainActivity extends BridgeActivity {
         aboutSingleLineText.setTextColor(Color.parseColor("#E2E8F0"));
         aboutSingleLineText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         aboutSingleLineText.setSingleLine(false);
+        aboutSingleLineText.setLineSpacing(dp(5), 1.2f);
         aboutCard.addView(aboutSingleLineText, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
@@ -687,6 +697,7 @@ public class MainActivity extends BridgeActivity {
         tv.setTextColor(Color.parseColor("#CBD5E1"));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setTypeface(null, Typeface.BOLD);
+        tv.setLineSpacing(dp(3), 1.15f);
         LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -697,12 +708,13 @@ public class MainActivity extends BridgeActivity {
         b.setAllCaps(false);
         b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         b.setTextColor(Color.WHITE);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         b.setTypeface(null, Typeface.BOLD);
-        b.setPadding(dp(14), dp(10), dp(14), dp(10));
+        b.setLineSpacing(dp(3), 1.15f);
+        b.setPadding(dp(14), dp(12), dp(14), dp(12));
         b.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 12));
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
         box.addView(b, bLp);
 
@@ -739,7 +751,9 @@ public class MainActivity extends BridgeActivity {
 
     private String getIntervalLabel(int mins) {
         if (mins == 0) return s("OFF", "\u1794\u17b7\u1791");
-        return isKm() ? ("\u179a\u17c0\u1784\u179a\u17b6\u179b\u17cb " + mins + " \u1793\u17b6\u1791\u17b8") : ("Every " + mins + " min");
+        return isKm()
+                ? ("\u179a\u17c0\u1784\u179a\u17b6\u179b\u17cb " + mins + " \u1793\u17b6\u1791\u17b8")
+                : ("Every " + mins + " min");
     }
 
     private String getChimeLabel(String file) {
@@ -747,6 +761,13 @@ public class MainActivity extends BridgeActivity {
         if ("chime2.mp3".equals(norm)) return s("Chime 2", "\u1787\u17bd\u1784 \u17e2");
         if ("chime3.mp3".equals(norm)) return s("Chime 3", "\u1787\u17bd\u1784 \u17e3");
         return s("Chime 1", "\u1787\u17bd\u1784 \u17e1");
+    }
+
+    private String getAlarmSoundLabel(String sound) {
+        if (TimeAudioPlayer.ALARM_BEEP.equals(sound)) {
+            return s("Beep", "\u179f\u17c6\u17a1\u17c1\u1784\u1794\u17ca\u17ba\u1794 (Beep)");
+        }
+        return s("Rooster", "\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17b6\u1793\u17b8\u179a\u1784\u17c1\u17b6\u1793\u17cb (Rooster)");
     }
 
     private String getSpeechStyleLabel(String style) {
@@ -790,7 +811,7 @@ public class MainActivity extends BridgeActivity {
         lblSpeechStyle.setText(s("Speech Style", "\u1791\u1798\u17d2\u179a\u1784\u17cb\u1794\u17d2\u179a\u1799\u17c4\u1782\u17a2\u17b6\u1793"));
         setOptionButtonText(btnSpeechStyle, getSpeechStyleLabel(speechStyle));
 
-        lblInterval.setText(s("Announcement Interval", "\u179a\u1799\u17c8\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784"));
+        lblInterval.setText(s("Announcement Interval", "\u179a\u1799\u17c8\u1796\u17c1\u179b\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784"));
         setOptionButtonText(btnInterval, getIntervalLabel(intervalMinutes));
 
         lblVoice.setText(s("Voice", "\u179f\u17c6\u17a1\u17c1\u1784"));
@@ -815,7 +836,7 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnChimeSound, getChimeLabel(chimeSound));
 
         lblAlarmSound.setText(s("Alarm Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
-        setOptionButtonText(btnAlarmSound, alarmSound);
+        setOptionButtonText(btnAlarmSound, getAlarmSoundLabel(alarmSound));
 
         lblAlarmTime.setText(s("Alarm Time", "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd"));
         setOptionButtonText(btnAlarmTime, alarmTime);
@@ -824,7 +845,7 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnAlarmStatus, alarmEnabled ? onWord : offWord);
 
         lblTelegram.setText(s("Contact (Telegram)", "\u1791\u17c6\u1793\u17b6\u1780\u17cb\u1791\u17c6\u1793\u1784 Telegram"));
-        String tgVal = s("Open Telegram (@Kulaorgan)", "Telegram @Kulaorgan");
+        String tgVal = s("Open Telegram (@Kulaorgan)", "\u1794\u17be\u1780 Telegram (@Kulaorgan)");
         btnTelegram.setText(tgVal);
         btnTelegram.setContentDescription(tgVal);
 
@@ -955,7 +976,10 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnAlarmSound.setOnClickListener(v -> {
-            String[] opts = new String[]{TimeAudioPlayer.ALARM_ROOSTER, TimeAudioPlayer.ALARM_BEEP};
+            String[] opts = new String[]{
+                    getAlarmSoundLabel(TimeAudioPlayer.ALARM_ROOSTER),
+                    getAlarmSoundLabel(TimeAudioPlayer.ALARM_BEEP)
+            };
             int cur = TimeAudioPlayer.ALARM_BEEP.equals(alarmSound) ? 1 : 0;
             showDialogList(lblAlarmSound.getText().toString(), opts, cur, idx -> {
                 alarmSound = (idx == 1) ? TimeAudioPlayer.ALARM_BEEP : TimeAudioPlayer.ALARM_ROOSTER;
@@ -1049,19 +1073,22 @@ public class MainActivity extends BridgeActivity {
         if (statusDisplayText == null) return;
         statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
 
-        if (alarmEnabled) {
-            statusDisplayText.setText(s(
-                    "Alarm ON: " + alarmTime + " (" + alarmSound + ")",
-                    "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd\u1794\u17be\u1780: " + alarmTime + " (" + alarmSound + ")"
-            ));
-            return;
-        }
         String base = (intervalMinutes == 0)
                 ? s("Every: OFF", "\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784: \u1794\u17b7\u1791")
-                : (isKm() ? ("\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u179a\u17b6\u179b\u17cb " + intervalMinutes + " \u1793\u17b6\u1791\u17b8")
-                        : ("Every: " + intervalMinutes + " min"));
+                : (isKm()
+                ? ("\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u179a\u17b6\u179b\u17cb " + intervalMinutes + " \u1793\u17b6\u1791\u17b8")
+                : ("Every: " + intervalMinutes + " min"));
+
         if (activeWindowEnabled) {
-            statusDisplayText.setText(String.format(Locale.US, "%s (%02d:00-%02d:00)", base, startHour, endHour));
+            base = String.format(Locale.US, "%s (%02d:00-%02d:00)", base, startHour, endHour);
+        }
+
+        if (alarmEnabled) {
+            String alarmPart = s(
+                    "Alarm ON: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")",
+                    "\u1798\u17c4\u17c7\u1784\u179a\u17c4\u17b7\u178a\u17cd\u1794\u17be\u1780: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")"
+            );
+            statusDisplayText.setText(alarmPart + " | " + base);
         } else {
             statusDisplayText.setText(base);
         }
