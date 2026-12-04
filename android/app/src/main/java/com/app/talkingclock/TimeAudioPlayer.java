@@ -91,6 +91,14 @@ public class TimeAudioPlayer {
         return candidates;
     }
 
+    private String resolveAlarmAssetPath(String alarmName) {
+        if (alarmName == null || alarmName.trim().isEmpty()) {
+            return null;
+        }
+        String fileName = alarmName.trim().toLowerCase(Locale.US);
+        return ALARM_FOLDER + "/" + fileName + ".mp3";
+    }
+
     public void playChime(Context ctx, int chimeNum, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
@@ -134,14 +142,43 @@ public class TimeAudioPlayer {
 
     public void testAlarmSound(Context ctx, String alarmName, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
-        if (resolved == null || alarmName == null || alarmName.trim().isEmpty()) {
+        String path = resolveAlarmAssetPath(alarmName);
+        if (resolved == null || path == null) {
             notifyComplete(listener);
             return;
         }
         int token = ++playbackToken;
-        String fileName = alarmName.trim().toLowerCase(Locale.US);
-        String path = ALARM_FOLDER + "/" + fileName + ".mp3";
         playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
+    }
+
+    public void playAlarmTwiceThenSpeakTime(
+            Context ctx,
+            String alarmName,
+            boolean is24Hour,
+            boolean includeIntro,
+            String speechStyle,
+            OnCompleteListener listener
+    ) {
+        Context resolved = resolveContext(ctx);
+        if (resolved == null) {
+            notifyComplete(listener);
+            return;
+        }
+        int token = ++playbackToken;
+        String alarmPath = resolveAlarmAssetPath(alarmName);
+        List<String> fullQueue = new ArrayList<>();
+        if (alarmPath != null) {
+            fullQueue.add(alarmPath);
+            fullQueue.add(alarmPath);
+        }
+        fullQueue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
+
+        if (fullQueue.isEmpty()) {
+            releasePlayersOnly();
+            notifyComplete(listener);
+            return;
+        }
+        playQueueSeamless(resolved, fullQueue, token, () -> notifyComplete(listener));
     }
 
     public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
