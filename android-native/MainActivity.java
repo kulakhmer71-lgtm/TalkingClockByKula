@@ -179,14 +179,13 @@ public class MainActivity extends BridgeActivity {
             }
         });
 
+        clockHandler.postDelayed(() -> PermissionHelper.requestRuntimePermissionsIfNeeded(MainActivity.this), 200);
         bgExecutor.execute(() -> {
             try {
                 syncBackgroundServicesAndAlarms();
             } catch (Throwable ignored) {
             }
         });
-
-        clockHandler.postDelayed(() -> PermissionHelper.requestRuntimePermissionsIfNeeded(MainActivity.this), 300);
     }
 
     @Override
@@ -647,7 +646,7 @@ public class MainActivity extends BridgeActivity {
         aboutSingleLineText = new TextView(this);
         aboutSingleLineText.setTextColor(Color.parseColor("#E2E8F0"));
         aboutSingleLineText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        aboutSingleLineText.setSingleLine(true);
+        aboutSingleLineText.setSingleLine(false);
         aboutCard.addView(aboutSingleLineText, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
@@ -756,9 +755,9 @@ public class MainActivity extends BridgeActivity {
 
     private String getChimeLabel(String file) {
         String norm = normalizeChimeSoundFile(file);
-        if ("chime2.mp3".equals(norm)) return s("Chime 2", "\u1787\u17bd\u1784 2");
-        if ("chime3.mp3".equals(norm)) return s("Chime 3", "\u1787\u17bd\u1784 3");
-        return s("Chime 1", "\u1787\u17bd\u1784 1");
+        if ("chime2.mp3".equals(norm)) return s("Chime 2", "\u1787\u17bd\u1784 \u17e2");
+        if ("chime3.mp3".equals(norm)) return s("Chime 3", "\u1787\u17bd\u1784 \u17e3");
+        return s("Chime 1", "\u1787\u17bd\u1784 \u17e1");
     }
 
     private String getSpeechStyleLabel(String style) {
@@ -768,19 +767,11 @@ public class MainActivity extends BridgeActivity {
         return "The time is";
     }
 
-    private void applyAboutSection() {
+    private void setCleanAboutText() {
         if (aboutSingleLineText == null) return;
         aboutSingleLineText.setText(s(
-                "About App: Talking Clock created by ChheuyKula, designed to help blind and visually impaired users check the time easily, made in Cambodia, 2026, all rights reserved.",
-                "\u1797\u17b6\u179f\u17b6\u1781\u17d2\u1798\u17c2\u179a\u1797\u17b6\u179f\u17b6\u1781\u17d2\u1798\u17c2\u179a\u1797\u17b6\u179f\u17b6\u1781\u17d2\u1798\u17c2\u179a\u1797\u17b6\u179f\u17b6\u1781\u17d2\u1798\u17c2\u179a"
-        ));
-    }
-
-    private void setCleanKhmerAbout() {
-        if (aboutSingleLineText == null) return;
-        aboutSingleLineText.setText(s(
-                "About App: Talking Clock by ChheuyKula, helping blind and visually impaired users check the time, made in Cambodia, 2026, all rights reserved.",
-                "\u1780\u1798\u17d2\u1798\u179c\u17b7\u1792\u17b8\u1787\u17bd\u1799\u179f\u1798\u17d2\u179a\u17bd\u179b\u178a\u179b\u17cb\u1794\u1784\u1794\u17d2\u17a2\u17bc\u1793\u1787\u1793\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u179f\u17d2\u178a\u17b6\u1794\u1798\u17c4\u17c7\u1784 \u1794\u1784\u17d2\u1780\u17be\u178f\u1793\u17c5\u1794\u17d2\u179a\u1791\u17c1\u179f\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784"
+                "About App: Talking Clock by ChheuyKula, designed to help blind and visually impaired users check the time easily. Made in Cambodia, 2026. All rights reserved.",
+                "\u17a2\u17c6\u1796\u17b8\u1780\u1798\u17d2\u1798\u179c\u17b7\u1792\u17b8\u17d8 Talking Clock \u1794\u1784\u17d2\u1780\u17be\u178f\u178a\u17c4\u1799 ChheuyKula \u1787\u17bd\u1799\u179f\u1798\u17d2\u179a\u17bd\u179b\u178a\u179b\u17cb\u17a2\u17d2\u1793\u1780\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u179f\u17d2\u178a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u1784\u17b6\u1799\u179f\u17d2\u179a\u17bd\u179b\u17d4 \u1795\u179b\u17b7\u178f\u1793\u17c5\u1794\u17d2\u179a\u1791\u17c1\u179f\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6\u17d4 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784\u17d4"
         ));
     }
 
@@ -790,13 +781,11 @@ public class MainActivity extends BridgeActivity {
 
         appTitleText.setText(s("Talking Clock by Kula", "\u1793\u17b6\u17a1\u17b7\u1780\u17b6\u1794\u17d2\u179a\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784 Kula"));
         openSettingsBtn.setText(s("Settings", "\u1780\u17b6\u179a\u1780\u17c6\u1793\u178f\u17cb"));
-        backBtn.setText(s("Back", "\u178f\u17b6\u179a\u1795\u17d2\u1791\u17b6\u1784\u1790\u1798\u17d2\u179a"));
-        backBtn.setText(s("Back", "\u178f\u17b6\u179a\u1795\u17d2\u1791\u17b6\u1784\u178a\u17be\u1798"));
-        backBtn.setText(s("Back", "\u1790\u1798\u17d2\u179a\u1794\u1780\u17d2\u179a\u17c4\u1799"));
+        backBtn.setText(s("Back", "\u178f\u17d2\u179a\u17a1\u1794\u17cb\u1780\u17d2\u179a\u17c4\u1799"));
         settingsTitleText.setText(s("Settings", "\u1780\u17b6\u179a\u1780\u17c6\u1793\u178f\u17cb"));
         speakNowBtn.setText(s("ANNOUNCE TIME", "\u1794\u17d2\u179a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u17a5\u1784\u17cb\u1785\u17bc\u179b"));
         testChimeBtn.setText(s("Test Chime", "\u179f\u17d2\u178f\u17b6\u1794\u17cb\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784"));
-        testBeatBtn.setText(s("Test Alarm", "\u179f\u17d2\u178f\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784\u179a\u17b7\u17c7"));
+        testBeatBtn.setText(s("Test Alarm", "\u179f\u17d2\u178f\u17b6\u1794\u17cb\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17b7\u17c7"));
 
         lblLanguage.setText(s("Language", "\u1797\u17b6\u179f\u17b6"));
         setOptionButtonText(btnLanguage, isKm() ? "\u1781\u17d2\u1798\u17c2\u179a" : "English");
@@ -834,7 +823,7 @@ public class MainActivity extends BridgeActivity {
         lblChimeSound.setText(s("Chime Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1787\u17bd\u1784"));
         setOptionButtonText(btnChimeSound, getChimeLabel(chimeSound));
 
-        lblAlarmSound.setText(s("Alarm Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u179a\u17b7\u17c7"));
+        lblAlarmSound.setText(s("Alarm Sound", "\u179f\u17c6\u17a1\u17c1\u1784\u1798\u17c4\u17c7\u1784\u179a\u17b7\u17c7"));
         setOptionButtonText(btnAlarmSound, alarmSound);
 
         lblAlarmTime.setText(s("Alarm Time", "\u1798\u17c4\u17c7\u1784\u179a\u17b7\u17c7"));
@@ -848,7 +837,7 @@ public class MainActivity extends BridgeActivity {
         btnTelegram.setText(tgVal);
         btnTelegram.setContentDescription(tgVal);
 
-        setCleanKhmerAbout();
+        setCleanAboutText();
         updateStatusText();
     }
 
@@ -959,9 +948,9 @@ public class MainActivity extends BridgeActivity {
 
         btnChimeSound.setOnClickListener(v -> {
             String[] opts = new String[]{
-                    s("Chime 1", "\u1787\u17bd\u1784 1"),
-                    s("Chime 2", "\u1787\u17bd\u1784 2"),
-                    s("Chime 3", "\u1787\u17bd\u1784 3")
+                    s("Chime 1", "\u1787\u17bd\u1784 \u17e1"),
+                    s("Chime 2", "\u1787\u17bd\u1784 \u17e2"),
+                    s("Chime 3", "\u1787\u17bd\u1784 \u17e3")
             };
             String norm = normalizeChimeSoundFile(chimeSound);
             int cur = 0;
