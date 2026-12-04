@@ -44,7 +44,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static final int REQ_SHOW_APP = 1099;
 
     private static final long ONE_MINUTE_MS = 60_000L;
-    private static final long CYCLE_INTERVAL_MS = 10_000L;
+    private static final long CYCLE_INTERVAL_MS = 12_000L;
 
     private static final Object ALARM_LOCK = new Object();
     private static Handler activeAlarmHandler;
@@ -78,11 +78,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
 
         if (Intent.ACTION_SCREEN_ON.equals(action) || Intent.ACTION_USER_PRESENT.equals(action)) {
-            synchronized (ALARM_LOCK) {
-                if (activeAlarmPlayer != null) {
-                    stopActiveCustomAlarm();
-                }
-            }
+            stopActiveCustomAlarm();
             return;
         }
 
@@ -90,7 +86,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         PowerManager.WakeLock wakeLock = null;
         if (pm != null) {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClock:ReceiverLock");
-            wakeLock.acquire(75_000L);
+            wakeLock.acquire(90_000L);
         }
         final PowerManager.WakeLock finalWakeLock = wakeLock;
 
@@ -111,13 +107,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 if (alarmEnabled) {
                     int[] hm = resolveAlarmHourMinute(prefs);
                     scheduleCustomAlarm(appCtx, hm[0], hm[1]);
-
-                    boolean isScreenOn = (pm != null) && pm.isInteractive();
-                    if (isScreenOn) {
-                        releaseWakeLock(finalWakeLock);
-                        return;
-                    }
-
                     runOneMinuteCustomAlarm(appCtx, finalWakeLock);
                 } else {
                     releaseWakeLock(finalWakeLock);
@@ -264,6 +253,47 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
     }
 
+    private static void playAlarmTwiceThenSpeakTime(
+            Context appCtx,
+            Handler handler,
+            TimeAudioPlayer player,
+            String alarmSound,
+            boolean is24h,
+            String speechStyle,
+            long endMs
+    ) {
+        if (System.currentTimeMillis() >= endMs) {
+            return;
+        }
+        player.testAlarmSound(appCtx, alarmSound, () -> {
+            synchronized (ALARM_LOCK) {
+                if (activeAlarmHandler != handler) {
+                    return;
+                }
+            }
+            if (System.currentTimeMillis() >= endMs) {
+                return;
+            }
+            player.testAlarmSound(appCtx, alarmSound, () -> {
+                synchronized (ALARM_LOCK) {
+                    if (activeAlarmHandler != handler) {
+                        return;
+                    }
+                }
+                if (System.currentTimeMillis() < endMs) {
+                    handler.post(() -> {
+                        synchronized (ALARM_LOCK) {
+                            if (activeAlarmHandler != handler) {
+                                return;
+                            }
+                        }
+                        player.speakCurrentTime(appCtx, is24h, true, speechStyle, null);
+                    });
+                }
+            });
+        });
+    }
+
     private static void runOneMinuteCustomAlarm(Context appCtx, PowerManager.WakeLock wakeLock) {
         stopActiveCustomAlarm();
 
@@ -306,29 +336,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     return;
                 }
 
-                player.testAlarmSound(appCtx, selectedAlarm, () -> {
-                    synchronized (ALARM_LOCK) {
-                        if (activeAlarmHandler != handler) {
-                            return;
-                        }
-                    }
-                    if (System.currentTimeMillis() < endMs) {
-                        handler.post(() -> {
-                            synchronized (ALARM_LOCK) {
-                                if (activeAlarmHandler != handler) {
-                                    return;
-                                }
-                            }
-                            player.speakCurrentTime(
-                                    appCtx,
-                                    is24h,
-                                    true,
-                                    speechStyle,
-                                    null
-                            );
-                        });
-                    }
-                });
+                playAlarmTwiceThenSpeakTime(appCtx, handler, player, selectedAlarm, is24h, speechStyle, endMs);
 
                 long nextMs = System.currentTimeMillis() + CYCLE_INTERVAL_MS;
                 if (nextMs < endMs) {
