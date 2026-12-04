@@ -293,7 +293,7 @@ public class TimeAudioPlayer {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build();
             mp.setAudioAttributes(attrs);
         } else {
@@ -313,7 +313,7 @@ public class TimeAudioPlayer {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build();
             mp.setAudioAttributes(attrs);
         } else {
@@ -371,8 +371,7 @@ public class TimeAudioPlayer {
 
                 String currentPath = queue.get(idx);
                 final boolean[] completedOnce = {false};
-
-                active.setOnCompletionListener(player -> {
+                final Runnable advanceNext = () -> {
                     if (completedOnce[0]) return;
                     completedOnce[0] = true;
                     if (token != playbackToken) {
@@ -380,15 +379,13 @@ public class TimeAudioPlayer {
                         return;
                     }
                     run();
-                });
+                };
+
+                active.setOnCompletionListener(player -> advanceNext.run());
 
                 active.setOnErrorListener((player, what, extra) -> {
-                    if (completedOnce[0]) return true;
-                    completedOnce[0] = true;
                     Log.e(TAG, "MP error (" + what + "/" + extra + ") on " + currentPath);
-                    if (token == playbackToken) {
-                        run();
-                    }
+                    advanceNext.run();
                     return true;
                 });
 
@@ -411,9 +408,7 @@ public class TimeAudioPlayer {
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
                     Log.e(TAG, "Failed to play asset: " + currentPath, e);
-                    if (token == playbackToken) {
-                        run();
-                    }
+                    advanceNext.run();
                 }
             }
         };
