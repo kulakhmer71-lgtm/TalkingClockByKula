@@ -53,6 +53,12 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static BroadcastReceiver activeScreenReceiver;
     private static Context activeScreenReceiverContext;
 
+    private static boolean isScreenStopAction(String action) {
+        return Intent.ACTION_SCREEN_ON.equals(action)
+                || Intent.ACTION_SCREEN_OFF.equals(action)
+                || Intent.ACTION_USER_PRESENT.equals(action);
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null) {
@@ -66,7 +72,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         int interval = prefs.getInt(KEY_INTERVAL, 60);
         boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
 
-        if (interval > 0 && !Intent.ACTION_SCREEN_ON.equals(action) && !Intent.ACTION_USER_PRESENT.equals(action)) {
+        if (interval > 0 && !isScreenStopAction(action)) {
             scheduleNextAlarm(appCtx, interval);
         }
 
@@ -77,7 +83,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
         }
 
-        if (Intent.ACTION_SCREEN_ON.equals(action) || Intent.ACTION_USER_PRESENT.equals(action)) {
+        if (isScreenStopAction(action)) {
             stopActiveCustomAlarm();
             return;
         }
@@ -229,8 +235,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     if (intent == null) {
                         return;
                     }
-                    String act = intent.getAction();
-                    if (Intent.ACTION_SCREEN_ON.equals(act) || Intent.ACTION_USER_PRESENT.equals(act)) {
+                    if (isScreenStopAction(intent.getAction())) {
                         stopActiveCustomAlarm();
                     }
                 }
@@ -238,6 +243,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
             IntentFilter filter = new IntentFilter();
             filter.addAction(Intent.ACTION_SCREEN_ON);
+            filter.addAction(Intent.ACTION_SCREEN_OFF);
             filter.addAction(Intent.ACTION_USER_PRESENT);
 
             try {
@@ -253,53 +259,12 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
     }
 
-    private static void playAlarmTwiceThenSpeakTime(
-            Context appCtx,
-            Handler handler,
-            TimeAudioPlayer player,
-            String alarmSound,
-            boolean is24h,
-            String speechStyle,
-            long endMs
-    ) {
-        if (System.currentTimeMillis() >= endMs) {
-            return;
-        }
-        player.testAlarmSound(appCtx, alarmSound, () -> {
-            synchronized (ALARM_LOCK) {
-                if (activeAlarmHandler != handler) {
-                    return;
-                }
-            }
-            if (System.currentTimeMillis() >= endMs) {
-                return;
-            }
-            player.testAlarmSound(appCtx, alarmSound, () -> {
-                synchronized (ALARM_LOCK) {
-                    if (activeAlarmHandler != handler) {
-                        return;
-                    }
-                }
-                if (System.currentTimeMillis() < endMs) {
-                    handler.post(() -> {
-                        synchronized (ALARM_LOCK) {
-                            if (activeAlarmHandler != handler) {
-                                return;
-                            }
-                        }
-                        player.speakCurrentTime(appCtx, is24h, true, speechStyle, null);
-                    });
-                }
-            });
-        });
-    }
-
     private static void runOneMinuteCustomAlarm(Context appCtx, PowerManager.WakeLock wakeLock) {
         stopActiveCustomAlarm();
 
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
-        String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
+        final boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
+        final String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
         String alarmSound = prefs.getString(KEY_ALARM_SOUND, TimeAudioPlayer.ALARM_ROOSTER);
         if (alarmSound == null || alarmSound.trim().isEmpty()) {
             alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
@@ -336,7 +301,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     return;
                 }
 
-                playAlarmTwiceThenSpeakTime(appCtx, handler, player, selectedAlarm, is24h, speechStyle, endMs);
+                player.playAlarmTwiceThenSpeakTime(appCtx, selectedAlarm, is24h, true, speechStyle, null);
 
                 long nextMs = System.currentTimeMillis() + CYCLE_INTERVAL_MS;
                 if (nextMs < endMs) {
