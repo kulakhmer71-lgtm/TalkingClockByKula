@@ -45,7 +45,7 @@ public class MainActivity extends BridgeActivity {
         private static final int REQ_RUNTIME_PERMISSIONS = 1001;
 
         private static void requestRuntimePermissionsIfNeeded(Activity activity) {
-            if (activity == null) {
+            if (activity == null || activity.isFinishing()) {
                 return;
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -179,7 +179,7 @@ public class MainActivity extends BridgeActivity {
             }
         });
 
-        clockHandler.postDelayed(() -> PermissionHelper.requestRuntimePermissionsIfNeeded(MainActivity.this), 200);
+        clockHandler.post(() -> PermissionHelper.requestRuntimePermissionsIfNeeded(MainActivity.this));
         bgExecutor.execute(() -> {
             try {
                 syncBackgroundServicesAndAlarms();
@@ -207,7 +207,6 @@ public class MainActivity extends BridgeActivity {
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
             updateStatusText();
-            bgExecutor.execute(this::syncBackgroundServicesAndAlarms);
         } catch (Throwable ignored) {
         }
     }
@@ -767,12 +766,14 @@ public class MainActivity extends BridgeActivity {
         return "The time is";
     }
 
-    private void setCleanAboutText() {
+    private void setAboutText() {
         if (aboutSingleLineText == null) return;
-        aboutSingleLineText.setText(s(
-                "About App: Talking Clock by ChheuyKula, designed to help blind and visually impaired users check the time easily. Made in Cambodia, 2026. All rights reserved.",
-                "\u17a2\u17c6\u1796\u17b8\u1780\u1798\u17d2\u1798\u179c\u17b7\u1792\u17b8\u17d8 Talking Clock \u1794\u1784\u17d2\u1780\u17be\u178f\u178a\u17c4\u1799 ChheuyKula \u1787\u17bd\u1799\u179f\u1798\u17d2\u179a\u17bd\u179b\u178a\u179b\u17cb\u17a2\u17d2\u1793\u1780\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u179f\u17d2\u178a\u17b6\u1794\u1798\u17c4\u17c7\u1784\u1784\u17b6\u1799\u179f\u17d2\u179a\u17bd\u179b\u17d4 \u1795\u179b\u17b7\u178f\u1793\u17c5\u1794\u17d2\u179a\u1791\u17c1\u179f\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6\u17d4 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784\u17d4"
-        ));
+        String text = s(
+                "Talking Clock by ChheuyKula. Designed to help blind and visually impaired users hear the time clearly and easily every day. Made in Cambodia, 2026. All rights reserved.",
+                "\u1793\u17b6\u17a1\u17b7\u1780\u17b6\u1794\u17d2\u179a\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784 Talking Clock \u1794\u1784\u17d2\u1780\u17be\u178f\u178a\u17c4\u1799 ChheuyKula\u17d4 \u179a\u17c0\u1794\u1785\u17c6\u17a1\u17be\u1784\u178a\u17be\u1798\u17d2\u1794\u17b8\u1787\u17bd\u1799\u17a2\u17d2\u1793\u1780\u1796\u17b7\u1780\u17b6\u179a\u1797\u17d2\u1793\u17c2\u1780\u1793\u17b7\u1784\u17a2\u17d2\u1793\u1780\u1798\u17b6\u1793\u1794\u1789\u17d2\u17a0\u17b6\u1782\u17c6\u17a0\u17be\u1789 \u17a2\u17c4\u1799\u17a2\u17b6\u1785\u179f\u17d2\u178f\u17b6\u1794\u17cb\u1798\u17c4\u17c7\u1784\u1794\u17b6\u1793\u1785\u17d2\u1794\u17b6\u179f\u17cb\u1793\u17b7\u1784\u1784\u17b6\u1799\u179f\u17d2\u179a\u17bd\u179b\u1787\u17b6\u179a\u17c0\u1784\u179a\u17b6\u179b\u17cb\u1790\u17d2\u1784\u17c3\u17d4 \u1795\u179b\u17b7\u178f\u1793\u17c5\u1780\u1798\u17d2\u1796\u17bb\u1787\u17b6 \u1786\u17d2\u1793\u17b6\u17c6 \u17e2\u17e0\u17e2\u17e6\u17d4 \u179a\u1780\u17d2\u179f\u17b6\u179f\u17b7\u1791\u17d2\u1792\u17b7\u1782\u17d2\u179a\u1794\u17cb\u1799\u17c9\u17b6\u1784\u17d4"
+        );
+        aboutSingleLineText.setText(text);
+        aboutSingleLineText.setContentDescription(text);
     }
 
     private void applyLanguageAndValues() {
@@ -837,7 +838,7 @@ public class MainActivity extends BridgeActivity {
         btnTelegram.setText(tgVal);
         btnTelegram.setContentDescription(tgVal);
 
-        setCleanAboutText();
+        setAboutText();
         updateStatusText();
     }
 
