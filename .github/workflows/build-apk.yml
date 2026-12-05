@@ -201,7 +201,7 @@ jobs:
           content = gradle_path.read_text(encoding="utf-8")
 
           code_match = re.search(r"\bversionCode\s+(\d+)", content)
-          new_code = (int(code_match.group(1)) + 1) if code_match else 2
+          new_code = (int(code_match.group(1)) + 1) if code_match else 3
 
           name_match = re.search(r'\bversionName\s+"([^"]+)"', content)
           if name_match:
@@ -305,7 +305,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleRelease --stacktrace
 
-      - name: Rename Release APK with app name, version, and release
+      - name: Rename Release APK with creator, version number, and release
         run: |
           set -a
           source /tmp/apk_version.env
@@ -314,12 +314,12 @@ jobs:
           APK_DIR="android/app/build/outputs/apk/release"
           for apk in "$APK_DIR"/*.apk; do
             [ -f "$apk" ] || continue
-            mv "$apk" "$APK_DIR/TalkingClock-v${VERSION_NAME}-release.apk"
+            mv "$apk" "$APK_DIR/TalkingClockByKula_version${VERSION_CODE}_release.apk"
           done
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: talking-clock-release-apk
-          path: android/app/build/outputs/apk/release/TalkingClock-v*-release.apk
+          path: android/app/build/outputs/apk/release/TalkingClockByKula_version*_release.apk
           if-no-files-found: error
