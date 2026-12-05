@@ -190,16 +190,71 @@ jobs:
             '
           fi
 
-      - name: Build Debug APK
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p android/app/signing
+          echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > android/app/signing/release-key.jks
+          ls -lh android/app/signing/release-key.jks
+
+      - name: Configure release signing in app build.gradle
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = "android/app/build.gradle";
+            if (!fs.existsSync(path)) {
+              throw new Error("android/app/build.gradle not found");
+            }
+            let gradle = fs.readFileSync(path, "utf8");
+
+            const signingBlock = `
+android.signingConfigs {
+    release {
+        storeFile file("signing/release-key.jks")
+        storePassword System.getenv("KEYSTORE_PASSWORD")
+        keyAlias System.getenv("KEY_ALIAS")
+        keyPassword System.getenv("KEY_PASSWORD")
+    }
+}
+`;
+
+            if (!gradle.includes("signing/release-key.jks")) {
+              gradle += "\n" + signingBlock;
+            }
+
+            if (gradle.includes("buildTypes {")) {
+              if (/release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.\w+/.test(gradle)) {
+                gradle = gradle.replace(
+                  /(release\s*\{[\s\S]*?)signingConfig\s+signingConfigs\.\w+/,
+                  "$1signingConfig signingConfigs.release"
+                );
+              } else if (/release\s*\{/.test(gradle)) {
+                gradle = gradle.replace(
+                  /(release\s*\{)/,
+                  "$1\n            signingConfig signingConfigs.release"
+                );
+              }
+            }
+
+            fs.writeFileSync(path, gradle, "utf8");
+            console.log("Configured release signing in android/app/build.gradle");
+          '
+
+      - name: Build Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
           cd android
           chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleRelease --stacktrace
 
-      - name: Upload APK artifact
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: talking-clock-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: talking-clock-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
