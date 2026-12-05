@@ -43,7 +43,9 @@ public class TimeAudioPlayer {
     private static final String FILE_OCLOCK = "o'clock.mp3";
     private static final String FILE_OH = "oh.mp3";
 
-    private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
+    private static final long CHIME_TO_SPEECH_GAP_MS = 220L;
+    private static final long ALARM_REPEAT_GAP_MS = 220L;
+    private static final long ALARM_TO_SPEECH_GAP_MS = 260L;
 
     public interface OnCompleteListener {
         void onComplete();
@@ -219,19 +221,54 @@ public class TimeAudioPlayer {
         }
         int token = ++playbackToken;
         String alarmPath = resolveAlarmAssetPath(alarmName);
-        List<String> fullQueue = new ArrayList<>();
-        if (alarmPath != null) {
-            fullQueue.add(alarmPath);
-            fullQueue.add(alarmPath);
-        }
-        fullQueue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
+        List<String> speechQueue = buildTimeQueue(is24Hour, includeIntro, speechStyle);
 
-        if (fullQueue.isEmpty()) {
-            releasePlayersOnly();
-            notifyComplete(listener);
+        if (alarmPath == null) {
+            if (speechQueue.isEmpty()) {
+                releasePlayersOnly();
+                notifyComplete(listener);
+                return;
+            }
+            playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
             return;
         }
-        playQueueSeamless(resolved, fullQueue, token, () -> notifyComplete(listener));
+
+        playSingleAssetBlockingUntilFinish(resolved, alarmPath, token, true, (firstOk, firstErr) -> {
+            if (token != playbackToken) {
+                return;
+            }
+            Runnable runSecondAlarm = () -> {
+                if (token != playbackToken) {
+                    return;
+                }
+                playSingleAssetBlockingUntilFinish(resolved, alarmPath, token, true, (secondOk, secondErr) -> {
+                    if (token != playbackToken) {
+                        return;
+                    }
+                    if (speechQueue.isEmpty()) {
+                        releasePlayersOnly();
+                        notifyComplete(listener);
+                        return;
+                    }
+                    if (ALARM_TO_SPEECH_GAP_MS > 0L) {
+                        mainHandler.postDelayed(() -> {
+                            if (token != playbackToken) {
+                                return;
+                            }
+                            playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
+                        }, ALARM_TO_SPEECH_GAP_MS);
+                    } else {
+                        playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
+                    }
+                });
+            };
+
+            if (ALARM_REPEAT_GAP_MS > 0L) {
+                mainHandler.postDelayed(runSecondAlarm, ALARM_REPEAT_GAP_MS);
+            } else {
+                runSecondAlarm.run();
+            }
+        });
     }
 
     public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
