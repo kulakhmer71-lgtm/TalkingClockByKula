@@ -90,6 +90,9 @@ public class MainActivity extends BridgeActivity {
     private TextView lblVoice;
     private Button btnVoice;
 
+    private TextView lblVolumeStream;
+    private Button btnVolumeStream;
+
     private TextView lblWindowMode;
     private Button btnWindowMode;
 
@@ -126,6 +129,7 @@ public class MainActivity extends BridgeActivity {
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int intervalMinutes = 60;
     private final String voiceProfile = "rose";
+    private String volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
     private boolean activeWindowEnabled = false;
     private int startHour = 5;
     private int endHour = 23;
@@ -228,6 +232,8 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnInterval, true);
         applyTextViewTypeface(lblVoice, true);
         applyTextViewTypeface(btnVoice, true);
+        applyTextViewTypeface(lblVolumeStream, true);
+        applyTextViewTypeface(btnVolumeStream, true);
         applyTextViewTypeface(lblWindowMode, true);
         applyTextViewTypeface(btnWindowMode, true);
         applyTextViewTypeface(lblStartHour, true);
@@ -453,6 +459,9 @@ public class MainActivity extends BridgeActivity {
         }
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
+        volumeStream = TimeAudioPlayer.normalizeVolumeStream(
+                prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
+        );
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
@@ -468,12 +477,14 @@ public class MainActivity extends BridgeActivity {
 
     private void savePreferences() {
         chimeSound = normalizeChimeSoundFile(chimeSound);
+        volumeStream = TimeAudioPlayer.normalizeVolumeStream(volumeStream);
         SharedPreferences.Editor ed = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit();
         ed.putString("language", language);
         ed.putString("timeFormat", timeFormat);
         ed.putString("speechStyle", speechStyle);
         ed.putInt("intervalMinutes", intervalMinutes);
         ed.putString("voiceProfile", voiceProfile);
+        ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
         ed.putBoolean("activeWindowEnabled", activeWindowEnabled);
         ed.putInt("startHour", startHour);
         ed.putInt("endHour", endHour);
@@ -649,6 +660,10 @@ public class MainActivity extends BridgeActivity {
         SelectorField fVoice = addSettingBox(settingsBody);
         lblVoice = fVoice.label;
         btnVoice = fVoice.button;
+
+        SelectorField fVolStream = addSettingBox(settingsBody);
+        lblVolumeStream = fVolStream.label;
+        btnVolumeStream = fVolStream.button;
 
         SelectorField fWin = addSettingBox(settingsBody);
         lblWindowMode = fWin.label;
@@ -852,6 +867,17 @@ public class MainActivity extends BridgeActivity {
                 : ("Every " + mins + " min");
     }
 
+    private String getVolumeStreamLabel(String streamMode) {
+        String norm = TimeAudioPlayer.normalizeVolumeStream(streamMode);
+        if (TimeAudioPlayer.VOLUME_ALARM.equals(norm)) {
+            return s("Alarm", "ម៉ោងរោទ៍ (Alarm)");
+        }
+        if (TimeAudioPlayer.VOLUME_SYSTEM.equals(norm)) {
+            return s("System", "ប្រព័ន្ធ (System)");
+        }
+        return s("Media", "មេឌៀ (Media)");
+    }
+
     private String getChimeLabel(String file) {
         String norm = normalizeChimeSoundFile(file);
         if ("chime2.mp3".equals(norm)) return s("Chime 2", "ជួង ២");
@@ -914,6 +940,9 @@ public class MainActivity extends BridgeActivity {
 
         lblVoice.setText(s("Voice", "សំឡេង"));
         setOptionButtonText(btnVoice, "Rose");
+
+        lblVolumeStream.setText(s("Volume Type", "ប្រភេទកម្រិតសំឡេង"));
+        setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
 
         lblWindowMode.setText(s("Active Window", "ម៉ោងដំណើរការ"));
         String winVal = activeWindowEnabled
@@ -1018,6 +1047,25 @@ public class MainActivity extends BridgeActivity {
                 0,
                 idx -> autoApplyAndSave()
         ));
+
+        btnVolumeStream.setOnClickListener(v -> {
+            String[] opts = new String[]{
+                    getVolumeStreamLabel(TimeAudioPlayer.VOLUME_ALARM),
+                    getVolumeStreamLabel(TimeAudioPlayer.VOLUME_SYSTEM),
+                    getVolumeStreamLabel(TimeAudioPlayer.VOLUME_MEDIA)
+            };
+            String norm = TimeAudioPlayer.normalizeVolumeStream(volumeStream);
+            int cur = 2;
+            if (TimeAudioPlayer.VOLUME_ALARM.equals(norm)) cur = 0;
+            else if (TimeAudioPlayer.VOLUME_SYSTEM.equals(norm)) cur = 1;
+
+            showDialogList(lblVolumeStream.getText().toString(), opts, cur, idx -> {
+                if (idx == 0) volumeStream = TimeAudioPlayer.VOLUME_ALARM;
+                else if (idx == 1) volumeStream = TimeAudioPlayer.VOLUME_SYSTEM;
+                else volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
+                autoApplyAndSave();
+            });
+        });
 
         btnWindowMode.setOnClickListener(v -> {
             String[] opts = new String[]{
