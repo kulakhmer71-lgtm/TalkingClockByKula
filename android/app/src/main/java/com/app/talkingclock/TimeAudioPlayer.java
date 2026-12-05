@@ -3,6 +3,7 @@ package com.app.talkingclock;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
@@ -52,12 +53,32 @@ public class TimeAudioPlayer {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
 
+    private AudioManager audioManager;
+    private AudioFocusRequest audioFocusRequest;
+    private boolean hasAudioFocus = false;
+
+    private final AudioManager.OnAudioFocusChangeListener focusChangeListener = focusChange -> {
+        if (playerA != null) {
+            try {
+                playerA.setVolume(1.0f, 1.0f);
+            } catch (IllegalStateException ignored) {
+            }
+        }
+        if (playerB != null) {
+            try {
+                playerB.setVolume(1.0f, 1.0f);
+            } catch (IllegalStateException ignored) {
+            }
+        }
+    };
+
     public TimeAudioPlayer() {
     }
 
     public TimeAudioPlayer(Context context) {
         if (context != null) {
             this.context = context.getApplicationContext();
+            this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
         }
     }
 
@@ -68,7 +89,66 @@ public class TimeAudioPlayer {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
         }
+        if (this.context != null && this.audioManager == null) {
+            this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
+        }
         return this.context;
+    }
+
+    private AudioAttributes buildMediaSpeechAttributes() {
+        return new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
+    }
+
+    private void requestPlaybackAudioFocus() {
+        if (audioManager == null && context != null) {
+            audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        }
+        if (audioManager == null) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (audioFocusRequest == null) {
+                    audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                            .setAudioAttributes(buildMediaSpeechAttributes())
+                            .setAcceptsDelayedFocusGain(true)
+                            .setWillPauseWhenDucked(false)
+                            .setOnAudioFocusChangeListener(focusChangeListener, mainHandler)
+                            .build();
+                }
+                int res = audioManager.requestAudioFocus(audioFocusRequest);
+                hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                        || res == AudioManager.AUDIOFOCUS_REQUEST_DELAYED);
+            } else {
+                int res = audioManager.requestAudioFocus(
+                        focusChangeListener,
+                        AudioManager.STREAM_MUSIC,
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+                );
+                hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void abandonPlaybackAudioFocus() {
+        if (!hasAudioFocus && audioFocusRequest == null) {
+            return;
+        }
+        if (audioManager != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+                    audioManager.abandonAudioFocusRequest(audioFocusRequest);
+                } else {
+                    audioManager.abandonAudioFocus(focusChangeListener);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        hasAudioFocus = false;
     }
 
     private String resolveChimeFileName(int chimeNum) {
@@ -128,6 +208,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
+        requestPlaybackAudioFocus();
         List<String> singleQueue = new ArrayList<>();
         singleQueue.add(chimePath);
         playQueueSeamless(resolved, singleQueue, token, () -> notifyComplete(listener));
@@ -141,6 +222,7 @@ public class TimeAudioPlayer {
             return;
         }
         int token = ++playbackToken;
+        requestPlaybackAudioFocus();
         playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
     }
 
@@ -171,6 +253,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
+        requestPlaybackAudioFocus();
         playQueueSeamless(resolved, fullQueue, token, () -> notifyComplete(listener));
     }
 
@@ -192,6 +275,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
+        requestPlaybackAudioFocus();
         playQueueSeamless(resolved, queue, token, () -> notifyComplete(listener));
     }
 
@@ -223,6 +307,8 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
+
+        requestPlaybackAudioFocus();
 
         if (chimeNum > 0 && !combinedQueue.isEmpty() && CHIME_TO_SPEECH_GAP_MS > 0L) {
             String firstClip = combinedQueue.remove(0);
@@ -295,11 +381,7 @@ public class TimeAudioPlayer {
 
     private void applyAudioAttributes(MediaPlayer mp) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build();
-            mp.setAudioAttributes(attrs);
+            mp.setAudioAttributes(buildMediaSpeechAttributes());
         } else {
             mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
         }
@@ -525,6 +607,7 @@ public class TimeAudioPlayer {
         playerA = null;
         releaseSingle(playerB);
         playerB = null;
+        abandonPlaybackAudioFocus();
     }
 
     public void stop() {
