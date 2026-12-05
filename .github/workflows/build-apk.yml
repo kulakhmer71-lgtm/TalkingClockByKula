@@ -208,33 +208,41 @@ jobs:
             }
             let gradle = fs.readFileSync(path, "utf8");
 
-            const signingBlock = `
-          android.signingConfigs {
-              release {
-                  storeFile file("signing/release-key.jks")
-                  storePassword System.getenv("KEYSTORE_PASSWORD")
-                  keyAlias System.getenv("KEY_ALIAS")
-                  keyPassword System.getenv("KEY_PASSWORD")
-              }
-          }
-          `;
+            const releaseSigningEntry = `
+        release {
+            storeFile file("signing/release-key.jks")
+            storePassword System.getenv("KEYSTORE_PASSWORD")
+            keyAlias System.getenv("KEY_ALIAS")
+            keyPassword System.getenv("KEY_PASSWORD")
+        }`;
 
             if (!gradle.includes("signing/release-key.jks")) {
-              gradle += "\n" + signingBlock;
-            }
-
-            if (gradle.includes("buildTypes {")) {
-              if (/release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.\w+/.test(gradle)) {
+              if (/signingConfigs\s*\{/.test(gradle)) {
                 gradle = gradle.replace(
-                  /(release\s*\{[\s\S]*?)signingConfig\s+signingConfigs\.\w+/,
-                  "$1signingConfig signingConfigs.release"
+                  /(signingConfigs\s*\{)/,
+                  `$1${releaseSigningEntry}`
                 );
-              } else if (/release\s*\{/.test(gradle)) {
+              } else if (/buildTypes\s*\{/.test(gradle)) {
                 gradle = gradle.replace(
-                  /(release\s*\{)/,
-                  "$1\n            signingConfig signingConfigs.release"
+                  /(buildTypes\s*\{)/,
+                  `signingConfigs {${releaseSigningEntry}\n    }\n\n    $1`
+                );
+              } else if (/android\s*\{/.test(gradle)) {
+                gradle = gradle.replace(
+                  /(android\s*\{)/,
+                  `$1\n    signingConfigs {${releaseSigningEntry}\n    }`
                 );
               }
+            }
+
+            if (/buildTypes\s*\{[\s\S]*?release\s*\{/.test(gradle)) {
+              gradle = gradle.replace(
+                /(buildTypes\s*\{[\s\S]*?release\s*\{)([\s\S]*?)(\n\s*\})/,
+                (match, start, body, end) => {
+                  const cleanedBody = body.replace(/^\s*signingConfig\s+signingConfigs\.\w+\s*$/gm, "");
+                  return `${start}\n            signingConfig signingConfigs.release${cleanedBody}${end}`;
+                }
+              );
             }
 
             fs.writeFileSync(path, gradle, "utf8");
