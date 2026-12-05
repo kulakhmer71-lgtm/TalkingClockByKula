@@ -36,6 +36,7 @@ public class TimeAudioPlayer {
     private static final String FILE_OH = "oh.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
+    private static final long CLIP_TRANSITION_GAP_MS = 0L;
 
     public interface OnCompleteListener {
         void onComplete();
@@ -91,6 +92,21 @@ public class TimeAudioPlayer {
         return candidates;
     }
 
+    private String resolveFirstAvailableAsset(Context ctx, List<String> candidates) {
+        if (ctx == null || candidates == null) {
+            return null;
+        }
+        for (String path : candidates) {
+            try (AssetFileDescriptor afd = ctx.getAssets().openFd(path)) {
+                if (afd != null && afd.getLength() > 0) {
+                    return path;
+                }
+            } catch (IOException ignored) {
+            }
+        }
+        return null;
+    }
+
     private String resolveAlarmAssetPath(String alarmName) {
         if (alarmName == null || alarmName.trim().isEmpty()) {
             return null;
@@ -107,37 +123,14 @@ public class TimeAudioPlayer {
         }
         int token = ++playbackToken;
         List<String> candidates = buildChimeCandidates(chimeNum);
-        playChimeCandidateUntilDone(resolved, candidates, 0, token, listener);
-    }
-
-    private void playChimeCandidateUntilDone(
-            Context ctx,
-            List<String> candidates,
-            int idx,
-            int token,
-            OnCompleteListener listener
-    ) {
-        if (token != playbackToken) {
-            return;
-        }
-        if (idx >= candidates.size()) {
+        String chimePath = resolveFirstAvailableAsset(resolved, candidates);
+        if (chimePath == null) {
             notifyComplete(listener);
             return;
         }
-
-        String path = candidates.get(idx);
-        playSingleAssetBlockingUntilFinish(ctx, path, token, true, (finishedOk, errDetail) -> {
-            if (token != playbackToken) {
-                return;
-            }
-            if (finishedOk) {
-                if (listener != null) {
-                    listener.onComplete();
-                }
-            } else {
-                playChimeCandidateUntilDone(ctx, candidates, idx + 1, token, listener);
-            }
-        });
+        List<String> singleQueue = new ArrayList<>();
+        singleQueue.add(chimePath);
+        playQueueSeamless(resolved, singleQueue, token, () -> notifyComplete(listener));
     }
 
     public void testAlarmSound(Context ctx, String alarmName, OnCompleteListener listener) {
@@ -215,36 +208,37 @@ public class TimeAudioPlayer {
 
         int token = ++playbackToken;
         List<String> speechQueue = buildTimeQueue(is24Hour, includeIntro, speechStyle);
+        List<String> combinedQueue = new ArrayList<>();
 
         if (chimeNum > 0) {
-            List<String> candidates = buildChimeCandidates(chimeNum);
-            playChimeCandidateUntilDone(resolved, candidates, 0, token, () -> {
+            String chimePath = resolveFirstAvailableAsset(resolved, buildChimeCandidates(chimeNum));
+            if (chimePath != null) {
+                combinedQueue.add(chimePath);
+            }
+        }
+        combinedQueue.addAll(speechQueue);
+
+        if (combinedQueue.isEmpty()) {
+            releasePlayersOnly();
+            notifyComplete(listener);
+            return;
+        }
+
+        if (chimeNum > 0 && !combinedQueue.isEmpty() && CHIME_TO_SPEECH_GAP_MS > 0L) {
+            String firstClip = combinedQueue.remove(0);
+            playSingleAsset(resolved, firstClip, token, () -> {
                 if (token != playbackToken) {
                     return;
                 }
-                if (speechQueue.isEmpty()) {
-                    releasePlayersOnly();
-                    notifyComplete(listener);
-                    return;
-                }
-                if (CHIME_TO_SPEECH_GAP_MS > 0L) {
-                    mainHandler.postDelayed(() -> {
-                        if (token != playbackToken) {
-                            return;
-                        }
-                        playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
-                    }, CHIME_TO_SPEECH_GAP_MS);
-                } else {
-                    playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
-                }
+                mainHandler.postDelayed(() -> {
+                    if (token != playbackToken) {
+                        return;
+                    }
+                    playQueueSeamless(resolved, combinedQueue, token, () -> notifyComplete(listener));
+                }, CHIME_TO_SPEECH_GAP_MS);
             });
         } else {
-            if (speechQueue.isEmpty()) {
-                releasePlayersOnly();
-                notifyComplete(listener);
-                return;
-            }
-            playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
+            playQueueSeamless(resolved, combinedQueue, token, () -> notifyComplete(listener));
         }
     }
 
@@ -385,7 +379,11 @@ public class TimeAudioPlayer {
                         releasePlayersOnly();
                         return;
                     }
-                    run();
+                    if (CLIP_TRANSITION_GAP_MS > 0L) {
+                        mainHandler.postDelayed(this, CLIP_TRANSITION_GAP_MS);
+                    } else {
+                        run();
+                    }
                 };
 
                 active.setOnCompletionListener(player -> advanceNext.run());
