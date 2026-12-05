@@ -1,9 +1,9 @@
 package com.app.talkingclock;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
@@ -19,6 +19,13 @@ import java.util.Locale;
 
 public class TimeAudioPlayer {
     private static final String TAG = "TimeAudioPlayer";
+
+    public static final String PREFS_NAME = "TalkingClockPrefs";
+    public static final String KEY_VOLUME_STREAM = "volumeStream";
+
+    public static final String VOLUME_ALARM = "alarm";
+    public static final String VOLUME_SYSTEM = "system";
+    public static final String VOLUME_MEDIA = "media";
 
     public static final String ALARM_ROOSTER = "rooster";
     public static final String ALARM_BEEP = "beep";
@@ -37,7 +44,6 @@ public class TimeAudioPlayer {
     private static final String FILE_OH = "oh.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
-    private static final long CLIP_TRANSITION_GAP_MS = 0L;
 
     public interface OnCompleteListener {
         void onComplete();
@@ -53,32 +59,12 @@ public class TimeAudioPlayer {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
 
-    private AudioManager audioManager;
-    private AudioFocusRequest audioFocusRequest;
-    private boolean hasAudioFocus = false;
-
-    private final AudioManager.OnAudioFocusChangeListener focusChangeListener = focusChange -> {
-        if (playerA != null) {
-            try {
-                playerA.setVolume(1.0f, 1.0f);
-            } catch (IllegalStateException ignored) {
-            }
-        }
-        if (playerB != null) {
-            try {
-                playerB.setVolume(1.0f, 1.0f);
-            } catch (IllegalStateException ignored) {
-            }
-        }
-    };
-
     public TimeAudioPlayer() {
     }
 
     public TimeAudioPlayer(Context context) {
         if (context != null) {
             this.context = context.getApplicationContext();
-            this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
         }
     }
 
@@ -89,66 +75,52 @@ public class TimeAudioPlayer {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
         }
-        if (this.context != null && this.audioManager == null) {
-            this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
-        }
         return this.context;
     }
 
-    private AudioAttributes buildMediaSpeechAttributes() {
-        return new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build();
+    public static String normalizeVolumeStream(String raw) {
+        if (raw == null) {
+            return VOLUME_MEDIA;
+        }
+        String v = raw.trim().toLowerCase(Locale.US);
+        if (VOLUME_ALARM.equals(v)) {
+            return VOLUME_ALARM;
+        }
+        if (VOLUME_SYSTEM.equals(v)) {
+            return VOLUME_SYSTEM;
+        }
+        return VOLUME_MEDIA;
     }
 
-    private void requestPlaybackAudioFocus() {
-        if (audioManager == null && context != null) {
-            audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+    private String getSelectedVolumeStream(Context ctx) {
+        Context target = (ctx != null) ? ctx.getApplicationContext() : this.context;
+        if (target == null) {
+            return VOLUME_MEDIA;
         }
-        if (audioManager == null) {
-            return;
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                if (audioFocusRequest == null) {
-                    audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                            .setAudioAttributes(buildMediaSpeechAttributes())
-                            .setAcceptsDelayedFocusGain(true)
-                            .setWillPauseWhenDucked(false)
-                            .setOnAudioFocusChangeListener(focusChangeListener, mainHandler)
-                            .build();
-                }
-                int res = audioManager.requestAudioFocus(audioFocusRequest);
-                hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-                        || res == AudioManager.AUDIOFOCUS_REQUEST_DELAYED);
-            } else {
-                int res = audioManager.requestAudioFocus(
-                        focusChangeListener,
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
-                );
-                hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
-            }
-        } catch (Throwable ignored) {
-        }
+        SharedPreferences prefs = target.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return normalizeVolumeStream(prefs.getString(KEY_VOLUME_STREAM, VOLUME_MEDIA));
     }
 
-    private void abandonPlaybackAudioFocus() {
-        if (!hasAudioFocus && audioFocusRequest == null) {
-            return;
+    private int resolveLegacyStreamType(String streamMode) {
+        String norm = normalizeVolumeStream(streamMode);
+        if (VOLUME_ALARM.equals(norm)) {
+            return AudioManager.STREAM_ALARM;
         }
-        if (audioManager != null) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
-                    audioManager.abandonAudioFocusRequest(audioFocusRequest);
-                } else {
-                    audioManager.abandonAudioFocus(focusChangeListener);
-                }
-            } catch (Throwable ignored) {
-            }
+        if (VOLUME_SYSTEM.equals(norm)) {
+            return AudioManager.STREAM_SYSTEM;
         }
-        hasAudioFocus = false;
+        return AudioManager.STREAM_MUSIC;
+    }
+
+    private int resolveUsageType(String streamMode) {
+        String norm = normalizeVolumeStream(streamMode);
+        if (VOLUME_ALARM.equals(norm)) {
+            return AudioAttributes.USAGE_ALARM;
+        }
+        if (VOLUME_SYSTEM.equals(norm)) {
+            return AudioAttributes.USAGE_ASSISTANCE_SONIFICATION;
+        }
+        return AudioAttributes.USAGE_MEDIA;
     }
 
     private String resolveChimeFileName(int chimeNum) {
@@ -172,21 +144,6 @@ public class TimeAudioPlayer {
         return candidates;
     }
 
-    private String resolveFirstAvailableAsset(Context ctx, List<String> candidates) {
-        if (ctx == null || candidates == null) {
-            return null;
-        }
-        for (String path : candidates) {
-            try (AssetFileDescriptor afd = ctx.getAssets().openFd(path)) {
-                if (afd != null && afd.getLength() > 0) {
-                    return path;
-                }
-            } catch (IOException ignored) {
-            }
-        }
-        return null;
-    }
-
     private String resolveAlarmAssetPath(String alarmName) {
         if (alarmName == null || alarmName.trim().isEmpty()) {
             return null;
@@ -203,15 +160,37 @@ public class TimeAudioPlayer {
         }
         int token = ++playbackToken;
         List<String> candidates = buildChimeCandidates(chimeNum);
-        String chimePath = resolveFirstAvailableAsset(resolved, candidates);
-        if (chimePath == null) {
+        playChimeCandidateUntilDone(resolved, candidates, 0, token, listener);
+    }
+
+    private void playChimeCandidateUntilDone(
+            Context ctx,
+            List<String> candidates,
+            int idx,
+            int token,
+            OnCompleteListener listener
+    ) {
+        if (token != playbackToken) {
+            return;
+        }
+        if (idx >= candidates.size()) {
             notifyComplete(listener);
             return;
         }
-        requestPlaybackAudioFocus();
-        List<String> singleQueue = new ArrayList<>();
-        singleQueue.add(chimePath);
-        playQueueSeamless(resolved, singleQueue, token, () -> notifyComplete(listener));
+
+        String path = candidates.get(idx);
+        playSingleAssetBlockingUntilFinish(ctx, path, token, true, (finishedOk, errDetail) -> {
+            if (token != playbackToken) {
+                return;
+            }
+            if (finishedOk) {
+                if (listener != null) {
+                    listener.onComplete();
+                }
+            } else {
+                playChimeCandidateUntilDone(ctx, candidates, idx + 1, token, listener);
+            }
+        });
     }
 
     public void testAlarmSound(Context ctx, String alarmName, OnCompleteListener listener) {
@@ -222,7 +201,6 @@ public class TimeAudioPlayer {
             return;
         }
         int token = ++playbackToken;
-        requestPlaybackAudioFocus();
         playSingleAsset(resolved, path, token, () -> notifyComplete(listener));
     }
 
@@ -253,7 +231,6 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        requestPlaybackAudioFocus();
         playQueueSeamless(resolved, fullQueue, token, () -> notifyComplete(listener));
     }
 
@@ -275,7 +252,6 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        requestPlaybackAudioFocus();
         playQueueSeamless(resolved, queue, token, () -> notifyComplete(listener));
     }
 
@@ -292,39 +268,36 @@ public class TimeAudioPlayer {
 
         int token = ++playbackToken;
         List<String> speechQueue = buildTimeQueue(is24Hour, includeIntro, speechStyle);
-        List<String> combinedQueue = new ArrayList<>();
 
         if (chimeNum > 0) {
-            String chimePath = resolveFirstAvailableAsset(resolved, buildChimeCandidates(chimeNum));
-            if (chimePath != null) {
-                combinedQueue.add(chimePath);
-            }
-        }
-        combinedQueue.addAll(speechQueue);
-
-        if (combinedQueue.isEmpty()) {
-            releasePlayersOnly();
-            notifyComplete(listener);
-            return;
-        }
-
-        requestPlaybackAudioFocus();
-
-        if (chimeNum > 0 && !combinedQueue.isEmpty() && CHIME_TO_SPEECH_GAP_MS > 0L) {
-            String firstClip = combinedQueue.remove(0);
-            playSingleAsset(resolved, firstClip, token, () -> {
+            List<String> candidates = buildChimeCandidates(chimeNum);
+            playChimeCandidateUntilDone(resolved, candidates, 0, token, () -> {
                 if (token != playbackToken) {
                     return;
                 }
-                mainHandler.postDelayed(() -> {
-                    if (token != playbackToken) {
-                        return;
-                    }
-                    playQueueSeamless(resolved, combinedQueue, token, () -> notifyComplete(listener));
-                }, CHIME_TO_SPEECH_GAP_MS);
+                if (speechQueue.isEmpty()) {
+                    releasePlayersOnly();
+                    notifyComplete(listener);
+                    return;
+                }
+                if (CHIME_TO_SPEECH_GAP_MS > 0L) {
+                    mainHandler.postDelayed(() -> {
+                        if (token != playbackToken) {
+                            return;
+                        }
+                        playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
+                    }, CHIME_TO_SPEECH_GAP_MS);
+                } else {
+                    playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
+                }
             });
         } else {
-            playQueueSeamless(resolved, combinedQueue, token, () -> notifyComplete(listener));
+            if (speechQueue.isEmpty()) {
+                releasePlayersOnly();
+                notifyComplete(listener);
+                return;
+            }
+            playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
         }
     }
 
@@ -379,17 +352,22 @@ public class TimeAudioPlayer {
         return items;
     }
 
-    private void applyAudioAttributes(MediaPlayer mp) {
+    private void applyAudioAttributes(Context ctx, MediaPlayer mp) {
+        String streamMode = getSelectedVolumeStream(ctx);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            mp.setAudioAttributes(buildMediaSpeechAttributes());
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(resolveUsageType(streamMode))
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build();
+            mp.setAudioAttributes(attrs);
         } else {
-            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            mp.setAudioStreamType(resolveLegacyStreamType(streamMode));
         }
     }
 
-    private MediaPlayer createConfiguredPlayer() {
+    private MediaPlayer createConfiguredPlayer(Context ctx) {
         MediaPlayer mp = new MediaPlayer();
-        applyAudioAttributes(mp);
+        applyAudioAttributes(ctx, mp);
         return mp;
     }
 
@@ -401,7 +379,7 @@ public class TimeAudioPlayer {
         } catch (IllegalStateException ignored) {
         }
         mp.reset();
-        applyAudioAttributes(mp);
+        applyAudioAttributes(ctx, mp);
 
         AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
         try {
@@ -411,6 +389,18 @@ public class TimeAudioPlayer {
         }
         mp.setVolume(1.0f, 1.0f);
         mp.prepare();
+    }
+
+    private void linkNextMediaPlayerSafely(MediaPlayer current, MediaPlayer next) {
+        if (current == null || next == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
+            try {
+                current.setNextMediaPlayer(next);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private void playQueueSeamless(Context ctx, List<String> queue, int token, Runnable onAllDone) {
@@ -425,8 +415,8 @@ public class TimeAudioPlayer {
             return;
         }
 
-        if (playerA == null) playerA = createConfiguredPlayer();
-        if (playerB == null) playerB = createConfiguredPlayer();
+        if (playerA == null) playerA = createConfiguredPlayer(ctx);
+        if (playerB == null) playerB = createConfiguredPlayer(ctx);
 
         final int[] indexHolder = {0};
         final boolean[] slotA = {true};
@@ -461,11 +451,7 @@ public class TimeAudioPlayer {
                         releasePlayersOnly();
                         return;
                     }
-                    if (CLIP_TRANSITION_GAP_MS > 0L) {
-                        mainHandler.postDelayed(this, CLIP_TRANSITION_GAP_MS);
-                    } else {
-                        run();
-                    }
+                    run();
                 };
 
                 active.setOnCompletionListener(player -> advanceNext.run());
@@ -481,17 +467,19 @@ public class TimeAudioPlayer {
                         configureAndLoadPlayer(ctx, active, currentPath);
                     }
                     standbyReady[0] = false;
-                    active.start();
 
                     int nextIdx = indexHolder[0];
                     if (nextIdx < queue.size() && token == playbackToken) {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
+                            linkNextMediaPlayerSafely(active, standby);
                         } catch (IOException ignored) {
                             standbyReady[0] = false;
                         }
                     }
+
+                    active.start();
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
                     Log.e(TAG, "Failed to play asset: " + currentPath, e);
@@ -535,7 +523,7 @@ public class TimeAudioPlayer {
                 return;
             }
             try {
-                if (playerA == null) playerA = createConfiguredPlayer();
+                if (playerA == null) playerA = createConfiguredPlayer(ctx);
                 MediaPlayer mp = playerA;
                 configureAndLoadPlayer(ctx, mp, assetPath);
 
@@ -607,7 +595,6 @@ public class TimeAudioPlayer {
         playerA = null;
         releaseSingle(playerB);
         playerB = null;
-        abandonPlaybackAudioFocus();
     }
 
     public void stop() {
