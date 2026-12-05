@@ -209,15 +209,15 @@ jobs:
             let gradle = fs.readFileSync(path, "utf8");
 
             const signingBlock = `
-android.signingConfigs {
-    release {
-        storeFile file("signing/release-key.jks")
-        storePassword System.getenv("KEYSTORE_PASSWORD")
-        keyAlias System.getenv("KEY_ALIAS")
-        keyPassword System.getenv("KEY_PASSWORD")
-    }
-}
-`;
+          android.signingConfigs {
+              release {
+                  storeFile file("signing/release-key.jks")
+                  storePassword System.getenv("KEYSTORE_PASSWORD")
+                  keyAlias System.getenv("KEY_ALIAS")
+                  keyPassword System.getenv("KEY_PASSWORD")
+              }
+          }
+          `;
 
             if (!gradle.includes("signing/release-key.jks")) {
               gradle += "\n" + signingBlock;
