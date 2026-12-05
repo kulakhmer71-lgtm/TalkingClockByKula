@@ -190,7 +190,7 @@ jobs:
             '
           fi
 
-      - name: Bump versionCode and versionName
+      - name: Set versionCode and versionName
         id: version
         run: |
           python3 - <<'PY'
@@ -200,37 +200,25 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          code_match = re.search(r"\bversionCode\s+(\d+)", content)
-          new_code = (int(code_match.group(1)) + 1) if code_match else 3
+          target_code = 15
+          target_name = "1.5"
 
-          name_match = re.search(r'\bversionName\s+"([^"]+)"', content)
-          if name_match:
-              cur_name = name_match.group(1)
-              parts = cur_name.split(".")
-              if parts and parts[-1].isdigit():
-                  parts[-1] = str(int(parts[-1]) + 1)
-                  new_name = ".".join(parts)
-              else:
-                  new_name = f"{cur_name}.{new_code}"
+          if re.search(r"\bversionCode\s+\d+", content):
+              content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
           else:
-              new_name = f"1.0.{new_code}"
+              content = re.sub(r"(defaultConfig\s*\{)", rf"\1\n        versionCode {target_code}", content, count=1)
 
-          if code_match:
-              content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{new_code}", content, count=1)
+          if re.search(r'\bversionName\s+"[^"]+"', content):
+              content = re.sub(r'(\bversionName\s+")[^"]+(")', rf"\g<1>{target_name}\g<2>", content, count=1)
           else:
-              content = re.sub(r"(defaultConfig\s*\{)", rf"\1\n        versionCode {new_code}", content, count=1)
-
-          if name_match:
-              content = re.sub(r'(\bversionName\s+")[^"]+(")', rf"\g<1>{new_name}\g<2>", content, count=1)
-          else:
-              content = re.sub(r"(defaultConfig\s*\{)", rf'\1\n        versionName "{new_name}"', content, count=1)
+              content = re.sub(r"(defaultConfig\s*\{)", rf'\1\n        versionName "{target_name}"', content, count=1)
 
           gradle_path.write_text(content, encoding="utf-8")
 
           with open("/tmp/apk_version.env", "w", encoding="utf-8") as env_file:
-              env_file.write(f"VERSION_CODE={new_code}\nVERSION_NAME={new_name}\n")
+              env_file.write(f"VERSION_CODE={target_code}\nVERSION_NAME={target_name}\n")
 
-          print(f"Updated versionCode={new_code}, versionName={new_name}")
+          print(f"Configured versionCode={target_code}, versionName={target_name}")
           PY
 
       - name: Decode release keystore and configure signing
@@ -305,7 +293,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleRelease --stacktrace
 
-      - name: Rename Release APK with creator, version number, and release
+      - name: Rename Release APK with creator, version, and release
         run: |
           set -a
           source /tmp/apk_version.env
@@ -314,7 +302,7 @@ jobs:
           APK_DIR="android/app/build/outputs/apk/release"
           for apk in "$APK_DIR"/*.apk; do
             [ -f "$apk" ] || continue
-            mv "$apk" "$APK_DIR/TalkingClockByKula_version${VERSION_CODE}_release.apk"
+            mv "$apk" "$APK_DIR/TalkingClockByKula_version${VERSION_NAME}_release.apk"
           done
 
       - name: Upload Release APK artifact
