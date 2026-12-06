@@ -43,7 +43,7 @@ public class TimeAudioPlayer {
     private static final String FILE_OCLOCK = "o'clock.mp3";
     private static final String FILE_OH = "oh.mp3";
 
-    private static final long CHIME_TO_SPEECH_GAP_MS = 180L;
+    private static final long CHIME_TO_SPEECH_GAP_MS = 90L;
 
     public interface OnCompleteListener {
         void onComplete();
