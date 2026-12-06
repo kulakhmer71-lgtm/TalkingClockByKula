@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.BridgeActivity;
 
+import java.text.DateFormatSymbols;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -72,6 +73,7 @@ public class MainActivity extends BridgeActivity {
     private Button openSettingsBtn;
     private TextView timeDisplayText;
     private TextView ampmDisplayText;
+    private TextView dateDisplayText;
     private TextView statusDisplayText;
     private Button speakNowBtn;
     private Button speakDateBtn;
@@ -105,6 +107,12 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblCombineTimeDate;
     private Button btnCombineTimeDate;
+
+    private TextView lblDateScheduleHour;
+    private Button btnDateScheduleHour;
+
+    private TextView lblDateScheduleTimes;
+    private Button btnDateScheduleTimes;
 
     private TextView lblWindowMode;
     private Button btnWindowMode;
@@ -146,6 +154,8 @@ public class MainActivity extends BridgeActivity {
     private boolean vibrateEnabled = true;
     private boolean dateFullMode = true;
     private boolean combineTimeDate = false;
+    private int dateScheduleHour = 8;
+    private int dateScheduleTimesPerDay = 0;
     private boolean activeWindowEnabled = false;
     private int startHour = 5;
     private int endHour = 23;
@@ -232,6 +242,7 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(appTitleText, true);
         applyTextViewTypeface(openSettingsBtn, true);
         applyTextViewTypeface(ampmDisplayText, true);
+        applyTextViewTypeface(dateDisplayText, true);
         applyTextViewTypeface(statusDisplayText, false);
         applyTextViewTypeface(speakNowBtn, true);
         applyTextViewTypeface(speakDateBtn, true);
@@ -257,6 +268,10 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnDateMode, true);
         applyTextViewTypeface(lblCombineTimeDate, true);
         applyTextViewTypeface(btnCombineTimeDate, true);
+        applyTextViewTypeface(lblDateScheduleHour, true);
+        applyTextViewTypeface(btnDateScheduleHour, true);
+        applyTextViewTypeface(lblDateScheduleTimes, true);
+        applyTextViewTypeface(btnDateScheduleTimes, true);
         applyTextViewTypeface(lblWindowMode, true);
         applyTextViewTypeface(btnWindowMode, true);
         applyTextViewTypeface(lblStartHour, true);
@@ -342,8 +357,9 @@ public class MainActivity extends BridgeActivity {
     private void syncBackgroundServicesAndAlarms() {
         schedulePeriodicAlarm();
         scheduleCustomAlarm();
+        scheduleDateAnnouncementAlarm();
         try {
-            if (intervalMinutes > 0 || alarmEnabled) {
+            if (intervalMinutes > 0 || alarmEnabled || dateScheduleTimesPerDay > 0) {
                 TalkingClockForegroundService.startOrUpdate(this);
             } else {
                 TalkingClockForegroundService.stopService(this);
@@ -496,6 +512,8 @@ public class MainActivity extends BridgeActivity {
         vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
         dateFullMode = prefs.getBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, true);
         combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
+        dateScheduleHour = Math.max(0, Math.min(23, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, 8)));
+        dateScheduleTimesPerDay = Math.max(0, Math.min(4, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
@@ -522,6 +540,8 @@ public class MainActivity extends BridgeActivity {
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
         ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
         ed.putBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, combineTimeDate);
+        ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, dateScheduleHour);
+        ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, dateScheduleTimesPerDay);
         ed.putBoolean("activeWindowEnabled", activeWindowEnabled);
         ed.putInt("startHour", startHour);
         ed.putInt("endHour", endHour);
@@ -588,7 +608,7 @@ public class MainActivity extends BridgeActivity {
         LinearLayout clockCard = new LinearLayout(this);
         clockCard.setOrientation(LinearLayout.VERTICAL);
         clockCard.setGravity(Gravity.CENTER);
-        clockCard.setPadding(dp(16), dp(24), dp(16), dp(24));
+        clockCard.setPadding(dp(16), dp(22), dp(16), dp(22));
         clockCard.setBackground(makeCardBg(cardBg, borderCol, 22));
         LinearLayout.LayoutParams clockCardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -617,6 +637,18 @@ public class MainActivity extends BridgeActivity {
         ampmParams.topMargin = dp(10);
         clockCard.addView(ampmDisplayText, ampmParams);
 
+        dateDisplayText = new TextView(this);
+        dateDisplayText.setTextColor(Color.WHITE);
+        dateDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        dateDisplayText.setTypeface(null, Typeface.BOLD);
+        dateDisplayText.setGravity(Gravity.CENTER);
+        dateDisplayText.setLineSpacing(dp(4), 1.2f);
+        LinearLayout.LayoutParams dateParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        dateParams.topMargin = dp(10);
+        clockCard.addView(dateDisplayText, dateParams);
+
         statusDisplayText = new TextView(this);
         statusDisplayText.setTextColor(cyanCol);
         statusDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -625,7 +657,7 @@ public class MainActivity extends BridgeActivity {
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        statusParams.topMargin = dp(12);
+        statusParams.topMargin = dp(10);
         clockCard.addView(statusDisplayText, statusParams);
 
         mainScreen.addView(clockCard, clockCardLp);
@@ -639,7 +671,7 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 22));
         speakNowBtn.setVisibility(View.VISIBLE);
         mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(104)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
         ));
 
         speakDateBtn = new Button(this);
@@ -727,6 +759,14 @@ public class MainActivity extends BridgeActivity {
         SelectorField fCombine = addSettingBox(settingsBody);
         lblCombineTimeDate = fCombine.label;
         btnCombineTimeDate = fCombine.button;
+
+        SelectorField fDateHour = addSettingBox(settingsBody);
+        lblDateScheduleHour = fDateHour.label;
+        btnDateScheduleHour = fDateHour.button;
+
+        SelectorField fDateTimes = addSettingBox(settingsBody);
+        lblDateScheduleTimes = fDateTimes.label;
+        btnDateScheduleTimes = fDateTimes.button;
 
         SelectorField fWin = addSettingBox(settingsBody);
         lblWindowMode = fWin.label;
@@ -923,6 +963,15 @@ public class MainActivity extends BridgeActivity {
         return String.format(Locale.US, "%02d:00 (%02d:00 %s)", h, h12, suf);
     }
 
+    private String getDateScheduleTimesLabel(int times) {
+        if (times <= 0) {
+            return s("OFF", "បិទ");
+        }
+        return isKm()
+                ? (times + " ដងក្នុងមួយថ្ងៃ")
+                : (times == 1 ? "1 time per day" : (times + " times per day"));
+    }
+
     private String getIntervalLabel(int mins) {
         if (mins == 0) return s("OFF", "បិទ");
         return isKm()
@@ -962,11 +1011,45 @@ public class MainActivity extends BridgeActivity {
         return "The time is";
     }
 
+    private String formatCurrentDateForScreen(Calendar cal) {
+        int dayOfWeek = cal.get(Calendar.DAY_OF_WEEK);
+        int dayOfMonth = cal.get(Calendar.DAY_OF_MONTH);
+        int month = cal.get(Calendar.MONTH);
+        int year = cal.get(Calendar.YEAR);
+
+        if (isKm()) {
+            String[] kmDays = {
+                    "",
+                    "ថ្ងៃអាទិត្យ",
+                    "ថ្ងៃច័ន្ទ",
+                    "ថ្ងៃអង្គារ",
+                    "ថ្ងៃពុធ",
+                    "ថ្ងៃព្រហស្បតិ៍",
+                    "ថ្ងៃសុក្រ",
+                    "ថ្ងៃសៅរ៍"
+            };
+            String[] kmMonths = {
+                    "មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា",
+                    "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"
+            };
+            String dName = (dayOfWeek >= 1 && dayOfWeek <= 7) ? kmDays[dayOfWeek] : "";
+            String mName = (month >= 0 && month <= 11) ? kmMonths[month] : "";
+            return dName + " ទី " + dayOfMonth + " ខែ" + mName + " ឆ្នាំ " + year;
+        } else {
+            DateFormatSymbols dfs = new DateFormatSymbols(Locale.ENGLISH);
+            String[] weekdays = dfs.getWeekdays();
+            String[] months = dfs.getMonths();
+            String dName = (dayOfWeek >= 1 && dayOfWeek < weekdays.length) ? weekdays[dayOfWeek] : "";
+            String mName = (month >= 0 && month < months.length) ? months[month] : "";
+            return dName + ", " + mName + " " + dayOfMonth + ", " + year;
+        }
+    }
+
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                APP_BRAND_NAME + " (v" + APP_VERSION_NAME + "). Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time and date clearly, smoothly, and independently without clashing with other sounds or screen readers.",
-                APP_BRAND_NAME + " (ជំនាន់ " + APP_VERSION_NAME + ")។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីផ្តល់ភាពងាយស្រួល ភាពស្និទ្ធស្នាល និងភាពឯករាជ្យក្នុងការតាមដានពេលវេលា និងកាលបរិច្ឆេទប្រចាំថ្ងៃដល់អ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។"
+                APP_BRAND_NAME + ". Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time and date clearly, smoothly, and independently without clashing with other sounds or screen readers. Made in Cambodia, 2026. All rights reserved.",
+                APP_BRAND_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីផ្តល់ភាពងាយស្រួល ភាពស្និទ្ធស្នាល និងភាពឯករាជ្យក្នុងការតាមដានពេលវេលា និងកាលបរិច្ឆេទប្រចាំថ្ងៃដល់អ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។ ផលិតនៅកម្ពុជា ឆ្នាំ ២០២៦។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
@@ -1014,11 +1097,17 @@ public class MainActivity extends BridgeActivity {
         lblDateMode.setText(s("Date Announcement Mode", "របៀបប្រាប់ថ្ងៃខែ"));
         String dateModeVal = dateFullMode
                 ? s("Full Date (Day, Date, Month, Year)", "អានថ្ងៃ ខែ ឆ្នាំពេញលេញ")
-                : s("Day Only (Today is...)", "អានតែថ្ងៃ");
+                : s("Day + Date Number (Today is...)", "អានថ្ងៃ និងថ្ងៃទី");
         setOptionButtonText(btnDateMode, dateModeVal);
 
         lblCombineTimeDate.setText(s("Combine Time + Date", "ផ្សំម៉ោងជាមួយថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnCombineTimeDate, combineTimeDate ? onWord : offWord);
+
+        lblDateScheduleHour.setText(s("24-Hour Date Schedule Hour", "ម៉ោងកំណត់ប្រាប់ថ្ងៃខែ (២៤ ម៉ោង)"));
+        setOptionButtonText(btnDateScheduleHour, formatHourOption(dateScheduleHour));
+
+        lblDateScheduleTimes.setText(s("Date Announcements Per Day", "ចំនួនដងប្រាប់ថ្ងៃខែក្នុងមួយថ្ងៃ"));
+        setOptionButtonText(btnDateScheduleTimes, getDateScheduleTimesLabel(dateScheduleTimesPerDay));
 
         lblWindowMode.setText(s("Active Window", "ម៉ោងដំណើរការ"));
         String winVal = activeWindowEnabled
@@ -1154,7 +1243,7 @@ public class MainActivity extends BridgeActivity {
         btnDateMode.setOnClickListener(v -> {
             String[] opts = new String[]{
                     s("Full Date (Day, Date, Month, Year)", "អានថ្ងៃ ខែ ឆ្នាំពេញលេញ"),
-                    s("Day Only (Today is...)", "អានតែថ្ងៃ")
+                    s("Day + Date Number (Today is...)", "អានថ្ងៃ និងថ្ងៃទី")
             };
             showDialogList(lblDateMode.getText().toString(), opts, dateFullMode ? 0 : 1, idx -> {
                 dateFullMode = (idx == 0);
@@ -1166,6 +1255,32 @@ public class MainActivity extends BridgeActivity {
             String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
             showDialogList(lblCombineTimeDate.getText().toString(), opts, combineTimeDate ? 1 : 0, idx -> {
                 combineTimeDate = (idx == 1);
+                autoApplyAndSave();
+            });
+        });
+
+        btnDateScheduleHour.setOnClickListener(v -> {
+            String[] opts = new String[24];
+            for (int h = 0; h < 24; h++) {
+                opts[h] = formatHourOption(h);
+            }
+            showDialogList(lblDateScheduleHour.getText().toString(), opts, dateScheduleHour, idx -> {
+                dateScheduleHour = idx;
+                autoApplyAndSave();
+            });
+        });
+
+        btnDateScheduleTimes.setOnClickListener(v -> {
+            String[] opts = new String[]{
+                    getDateScheduleTimesLabel(0),
+                    getDateScheduleTimesLabel(1),
+                    getDateScheduleTimesLabel(2),
+                    getDateScheduleTimesLabel(3),
+                    getDateScheduleTimesLabel(4)
+            };
+            int cur = Math.max(0, Math.min(4, dateScheduleTimesPerDay));
+            showDialogList(lblDateScheduleTimes.getText().toString(), opts, cur, idx -> {
+                dateScheduleTimesPerDay = idx;
                 autoApplyAndSave();
             });
         });
@@ -1318,6 +1433,12 @@ public class MainActivity extends BridgeActivity {
             timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", rawH, m, s));
             ampmDisplayText.setText("24H");
         }
+
+        if (dateDisplayText != null) {
+            String formattedDate = formatCurrentDateForScreen(now);
+            dateDisplayText.setText(formattedDate);
+            dateDisplayText.setContentDescription(formattedDate);
+        }
     }
 
     private void updateStatusText() {
@@ -1404,6 +1525,17 @@ public class MainActivity extends BridgeActivity {
                 ClockAlarmReceiver.scheduleCustomAlarm(this, hour, minute);
             } else {
                 ClockAlarmReceiver.cancelCustomAlarm(this);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void scheduleDateAnnouncementAlarm() {
+        try {
+            if (dateScheduleTimesPerDay > 0) {
+                ClockAlarmReceiver.scheduleNextDateAnnouncement(this, dateScheduleHour, dateScheduleTimesPerDay);
+            } else {
+                ClockAlarmReceiver.cancelDateAnnouncement(this);
             }
         } catch (Throwable ignored) {
         }
