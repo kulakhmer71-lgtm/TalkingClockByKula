@@ -36,11 +36,16 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String KEY_ALARM_HOUR = "alarmHour";
     public static final String KEY_ALARM_MINUTE = "alarmMinute";
 
+    public static final String KEY_DATE_SCHEDULE_HOUR = "dateScheduleHour";
+    public static final String KEY_DATE_SCHEDULE_TIMES_PER_DAY = "dateScheduleTimesPerDay";
+
     public static final String ACTION_PERIODIC_SPEAK = "com.app.talkingclock.ACTION_PERIODIC_SPEAK";
     public static final String ACTION_CUSTOM_ALARM = "com.app.talkingclock.ACTION_CUSTOM_ALARM";
+    public static final String ACTION_SCHEDULED_DATE = "com.app.talkingclock.ACTION_SCHEDULED_DATE";
 
     private static final int REQ_PERIODIC = 1001;
     private static final int REQ_CUSTOM_ALARM = 1002;
+    private static final int REQ_SCHEDULED_DATE = 1003;
     private static final int REQ_SHOW_APP = 1099;
 
     private static final long ONE_MINUTE_MS = 60_000L;
@@ -71,12 +76,14 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         int interval = prefs.getInt(KEY_INTERVAL, 60);
         boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
+        int dateTimesPerDay = Math.max(0, Math.min(4, prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
+        int dateStartHour = Math.max(0, Math.min(23, prefs.getInt(KEY_DATE_SCHEDULE_HOUR, 8)));
 
-        if (interval > 0 && !isScreenStopAction(action)) {
+        if (interval > 0 && !isScreenStopAction(action) && !ACTION_SCHEDULED_DATE.equals(action)) {
             scheduleNextAlarm(appCtx, interval);
         }
 
-        if (interval > 0 || alarmEnabled) {
+        if (interval > 0 || alarmEnabled || dateTimesPerDay > 0) {
             try {
                 TalkingClockForegroundService.startOrUpdate(appCtx);
             } catch (Throwable ignored) {
@@ -105,7 +112,28 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     int[] hm = resolveAlarmHourMinute(prefs);
                     scheduleCustomAlarm(appCtx, hm[0], hm[1]);
                 }
+                if (dateTimesPerDay > 0) {
+                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateTimesPerDay);
+                } else {
+                    cancelDateAnnouncement(appCtx);
+                }
                 releaseWakeLock(finalWakeLock);
+                return;
+            }
+
+            if (ACTION_SCHEDULED_DATE.equals(action)) {
+                if (dateTimesPerDay > 0) {
+                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateTimesPerDay);
+                    boolean fullDate = prefs.getBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, true);
+                    TimeAudioPlayer datePlayer = new TimeAudioPlayer(appCtx);
+                    datePlayer.speakCurrentDate(appCtx, fullDate, () -> {
+                        datePlayer.release();
+                        releaseWakeLock(finalWakeLock);
+                    });
+                } else {
+                    cancelDateAnnouncement(appCtx);
+                    releaseWakeLock(finalWakeLock);
+                }
                 return;
             }
 
@@ -144,6 +172,80 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
             releaseWakeLock(finalWakeLock);
         }
+    }
+
+    public static void scheduleNextDateAnnouncement(Context context, int anchorHour24, int timesPerDay) {
+        if (context == null) {
+            return;
+        }
+        Context appCtx = context.getApplicationContext();
+        AlarmManager am = (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) {
+            return;
+        }
+
+        Intent intent = new Intent(appCtx, ClockAlarmReceiver.class);
+        intent.setAction(ACTION_SCHEDULED_DATE);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pi = PendingIntent.getBroadcast(appCtx, REQ_SCHEDULED_DATE, intent, flags);
+        am.cancel(pi);
+
+        int safeTimes = Math.max(0, Math.min(4, timesPerDay));
+        if (safeTimes <= 0) {
+            return;
+        }
+
+        int safeAnchor = Math.max(0, Math.min(23, anchorHour24));
+        int stepHours = Math.max(1, 24 / safeTimes);
+        long nowMs = System.currentTimeMillis();
+
+        Calendar base = Calendar.getInstance();
+        base.setTimeInMillis(nowMs);
+        base.set(Calendar.MINUTE, 0);
+        base.set(Calendar.SECOND, 0);
+        base.set(Calendar.MILLISECOND, 0);
+
+        long chosenTriggerMs = Long.MAX_VALUE;
+        for (int i = 0; i < safeTimes; i++) {
+            int candidateHour = (safeAnchor + (i * stepHours)) % 24;
+            Calendar c = (Calendar) base.clone();
+            c.set(Calendar.HOUR_OF_DAY, candidateHour);
+            long t = c.getTimeInMillis();
+            if (t > nowMs + 500L && t < chosenTriggerMs) {
+                chosenTriggerMs = t;
+            }
+        }
+
+        if (chosenTriggerMs == Long.MAX_VALUE) {
+            Calendar tomorrow = (Calendar) base.clone();
+            tomorrow.add(Calendar.DAY_OF_YEAR, 1);
+            tomorrow.set(Calendar.HOUR_OF_DAY, safeAnchor);
+            chosenTriggerMs = tomorrow.getTimeInMillis();
+        }
+
+        scheduleTrigger(appCtx, am, chosenTriggerMs, pi);
+    }
+
+    public static void cancelDateAnnouncement(Context context) {
+        if (context == null) {
+            return;
+        }
+        Context appCtx = context.getApplicationContext();
+        AlarmManager am = (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) {
+            return;
+        }
+        Intent intent = new Intent(appCtx, ClockAlarmReceiver.class);
+        intent.setAction(ACTION_SCHEDULED_DATE);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pi = PendingIntent.getBroadcast(appCtx, REQ_SCHEDULED_DATE, intent, flags);
+        am.cancel(pi);
     }
 
     private static PendingIntent buildShowAppPendingIntent(Context appCtx) {
