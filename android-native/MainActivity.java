@@ -93,6 +93,9 @@ public class MainActivity extends BridgeActivity {
     private TextView lblVolumeStream;
     private Button btnVolumeStream;
 
+    private TextView lblVibrate;
+    private Button btnVibrate;
+
     private TextView lblWindowMode;
     private Button btnWindowMode;
 
@@ -130,6 +133,7 @@ public class MainActivity extends BridgeActivity {
     private int intervalMinutes = 60;
     private final String voiceProfile = "rose";
     private String volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
+    private boolean vibrateEnabled = true;
     private boolean activeWindowEnabled = false;
     private int startHour = 5;
     private int endHour = 23;
@@ -234,6 +238,8 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnVoice, true);
         applyTextViewTypeface(lblVolumeStream, true);
         applyTextViewTypeface(btnVolumeStream, true);
+        applyTextViewTypeface(lblVibrate, true);
+        applyTextViewTypeface(btnVibrate, true);
         applyTextViewTypeface(lblWindowMode, true);
         applyTextViewTypeface(btnWindowMode, true);
         applyTextViewTypeface(lblStartHour, true);
@@ -462,6 +468,7 @@ public class MainActivity extends BridgeActivity {
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
+        vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
@@ -485,6 +492,7 @@ public class MainActivity extends BridgeActivity {
         ed.putInt("intervalMinutes", intervalMinutes);
         ed.putString("voiceProfile", voiceProfile);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
+        ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
         ed.putBoolean("activeWindowEnabled", activeWindowEnabled);
         ed.putInt("startHour", startHour);
         ed.putInt("endHour", endHour);
@@ -664,6 +672,10 @@ public class MainActivity extends BridgeActivity {
         SelectorField fVolStream = addSettingBox(settingsBody);
         lblVolumeStream = fVolStream.label;
         btnVolumeStream = fVolStream.button;
+
+        SelectorField fVibrate = addSettingBox(settingsBody);
+        lblVibrate = fVibrate.label;
+        btnVibrate = fVibrate.button;
 
         SelectorField fWin = addSettingBox(settingsBody);
         lblWindowMode = fWin.label;
@@ -944,6 +956,9 @@ public class MainActivity extends BridgeActivity {
         lblVolumeStream.setText(s("Volume Type", "ប្រភេទកម្រិតសំឡេង"));
         setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
 
+        lblVibrate.setText(s("Vibrate", "រំញ័រ"));
+        setOptionButtonText(btnVibrate, vibrateEnabled ? onWord : offWord);
+
         lblWindowMode.setText(s("Active Window", "ម៉ោងដំណើរការ"));
         String winVal = activeWindowEnabled
                 ? s("Custom Range", "កំណត់ម៉ោងផ្ទាល់")
@@ -1063,6 +1078,14 @@ public class MainActivity extends BridgeActivity {
                 if (idx == 0) volumeStream = TimeAudioPlayer.VOLUME_ALARM;
                 else if (idx == 1) volumeStream = TimeAudioPlayer.VOLUME_SYSTEM;
                 else volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
+                autoApplyAndSave();
+            });
+        });
+
+        btnVibrate.setOnClickListener(v -> {
+            String[] opts = new String[]{s("ON", "បើក"), s("OFF", "បិទ")};
+            showDialogList(lblVibrate.getText().toString(), opts, vibrateEnabled ? 0 : 1, idx -> {
+                vibrateEnabled = (idx == 0);
                 autoApplyAndSave();
             });
         });
