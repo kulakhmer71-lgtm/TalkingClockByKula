@@ -38,6 +38,9 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends BridgeActivity {
 
+    public static final String APP_VERSION_NAME = "1.9";
+    public static final String APP_BRAND_NAME = "Talking Clock Date by Kula";
+
     private static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String TELEGRAM_URL = "https://t.me/Kulaorgan";
 
@@ -71,6 +74,7 @@ public class MainActivity extends BridgeActivity {
     private TextView ampmDisplayText;
     private TextView statusDisplayText;
     private Button speakNowBtn;
+    private Button speakDateBtn;
 
     private TextView settingsTitleText;
     private Button backBtn;
@@ -86,6 +90,12 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblInterval;
     private Button btnInterval;
+
+    private TextView lblDateMode;
+    private Button btnDateMode;
+
+    private TextView lblCombineTimeDate;
+    private Button btnCombineTimeDate;
 
     private TextView lblVoice;
     private Button btnVoice;
@@ -131,6 +141,8 @@ public class MainActivity extends BridgeActivity {
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int intervalMinutes = 60;
+    private boolean dateFullMode = true;
+    private boolean combineTimeDate = false;
     private final String voiceProfile = "rose";
     private String volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
     private boolean vibrateEnabled = true;
@@ -222,6 +234,7 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(ampmDisplayText, true);
         applyTextViewTypeface(statusDisplayText, false);
         applyTextViewTypeface(speakNowBtn, true);
+        applyTextViewTypeface(speakDateBtn, true);
 
         applyTextViewTypeface(settingsTitleText, true);
         applyTextViewTypeface(backBtn, true);
@@ -234,6 +247,10 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnSpeechStyle, true);
         applyTextViewTypeface(lblInterval, true);
         applyTextViewTypeface(btnInterval, true);
+        applyTextViewTypeface(lblDateMode, true);
+        applyTextViewTypeface(btnDateMode, true);
+        applyTextViewTypeface(lblCombineTimeDate, true);
+        applyTextViewTypeface(btnCombineTimeDate, true);
         applyTextViewTypeface(lblVoice, true);
         applyTextViewTypeface(btnVoice, true);
         applyTextViewTypeface(lblVolumeStream, true);
@@ -301,6 +318,10 @@ public class MainActivity extends BridgeActivity {
                 speakNowBtn.clearAnimation();
                 speakNowBtn.setVisibility(View.VISIBLE);
             }
+            if (speakDateBtn != null) {
+                speakDateBtn.clearAnimation();
+                speakDateBtn.setVisibility(View.VISIBLE);
+            }
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
             updateStatusText();
@@ -355,6 +376,10 @@ public class MainActivity extends BridgeActivity {
         if (speakNowBtn != null) {
             speakNowBtn.clearAnimation();
             speakNowBtn.setVisibility(View.VISIBLE);
+        }
+        if (speakDateBtn != null) {
+            speakDateBtn.clearAnimation();
+            speakDateBtn.setVisibility(View.VISIBLE);
         }
     }
 
@@ -465,6 +490,8 @@ public class MainActivity extends BridgeActivity {
         }
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
+        dateFullMode = prefs.getBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, true);
+        combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
@@ -490,6 +517,8 @@ public class MainActivity extends BridgeActivity {
         ed.putString("timeFormat", timeFormat);
         ed.putString("speechStyle", speechStyle);
         ed.putInt("intervalMinutes", intervalMinutes);
+        ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
+        ed.putBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, combineTimeDate);
         ed.putString("voiceProfile", voiceProfile);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
@@ -610,8 +639,22 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 22));
         speakNowBtn.setVisibility(View.VISIBLE);
         mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(136)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(112)
         ));
+
+        speakDateBtn = new Button(this);
+        speakDateBtn.setAllCaps(false);
+        speakDateBtn.setTextColor(Color.WHITE);
+        speakDateBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        speakDateBtn.setTypeface(null, Typeface.BOLD);
+        speakDateBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
+        speakDateBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 18));
+        speakDateBtn.setVisibility(View.VISIBLE);
+        LinearLayout.LayoutParams speakDateLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
+        );
+        speakDateLp.topMargin = dp(10);
+        mainScreen.addView(speakDateBtn, speakDateLp);
 
         rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -664,6 +707,14 @@ public class MainActivity extends BridgeActivity {
         SelectorField fInt = addSettingBox(settingsBody);
         lblInterval = fInt.label;
         btnInterval = fInt.button;
+
+        SelectorField fDateMode = addSettingBox(settingsBody);
+        lblDateMode = fDateMode.label;
+        btnDateMode = fDateMode.button;
+
+        SelectorField fCombine = addSettingBox(settingsBody);
+        lblCombineTimeDate = fCombine.label;
+        btnCombineTimeDate = fCombine.button;
 
         SelectorField fVoice = addSettingBox(settingsBody);
         lblVoice = fVoice.label;
@@ -879,6 +930,13 @@ public class MainActivity extends BridgeActivity {
                 : ("Every " + mins + " min");
     }
 
+    private String getDateModeLabel(boolean fullMode) {
+        if (fullMode) {
+            return s("Full Date (Day, Date, Month, Year)", "ថ្ងៃ ខែ ឆ្នាំ ពេញលេញ");
+        }
+        return s("Day Only", "អានតែថ្ងៃ");
+    }
+
     private String getVolumeStreamLabel(String streamMode) {
         String norm = TimeAudioPlayer.normalizeVolumeStream(streamMode);
         if (TimeAudioPlayer.VOLUME_ALARM.equals(norm)) {
@@ -914,8 +972,8 @@ public class MainActivity extends BridgeActivity {
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                "Talking Clock by ChheuyKula. Crafted with care to help blind and visually impaired users hear the time clearly, easily, and independently every day. Made in Cambodia, 2026. All rights reserved.",
-                "នាឡិកាប្រាប់ម៉ោង Talking Clock បង្កើតដោយ ChheuyKula។ រៀបចំឡើងដោយយកចិត្តទុកដាក់ ដើម្បីជួយអ្នកពិការភ្នែក និងអ្នកខ្សោយគំហើញ អាចស្តាប់ម៉ោងបានច្បាស់ ងាយស្រួល និងម្ចាស់ការលើពេលវេលាប្រចាំថ្ងៃដោយខ្លួនឯង។ ផលិតនៅកម្ពុជា ឆ្នាំ 2026។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
+                APP_BRAND_NAME + " v" + APP_VERSION_NAME + ". Created with a humanitarian spirit, care, and respect for every user—especially persons with disabilities, blind or low-vision users, and anyone who relies on clear voice announcements rather than looking at a screen. It speaks the time, day, or full date smoothly without clashing with other sounds or screen readers.",
+                APP_BRAND_NAME + " ជំនាន់ " + APP_VERSION_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីផ្តល់ភាពងាយស្រួល ភាពស្និទ្ធស្នាល និងភាពឯករាជ្យក្នុងការតាមដានពេលវេលា និងកាលបរិច្ឆេទប្រចាំថ្ងៃដល់អ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយមិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
@@ -927,11 +985,12 @@ public class MainActivity extends BridgeActivity {
         String onWord = s("ON", "បើក");
         String offWord = s("OFF", "បិទ");
 
-        appTitleText.setText(s("Talking Clock by Kula", "នាឡិកាប្រាប់ម៉ោង Kula"));
+        appTitleText.setText(s(APP_BRAND_NAME, APP_BRAND_NAME));
         openSettingsBtn.setText(s("Settings", "ការកំណត់"));
         backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
         settingsTitleText.setText(s("Settings", "ការកំណត់"));
         speakNowBtn.setText(s("ANNOUNCE TIME", "ប្រាប់ម៉ោងឥឡូវនេះ"));
+        speakDateBtn.setText(s("ANNOUNCE DATE", "ប្រាប់ថ្ងៃខែឆ្នាំ"));
         testChimeBtn.setText(s("Test Chime", "សាកល្បងសំឡេងជួង"));
         testBeatBtn.setText(s("Test Alarm", "សាកល្បងសំឡេងម៉ោងរោទ៍"));
 
@@ -949,6 +1008,12 @@ public class MainActivity extends BridgeActivity {
 
         lblInterval.setText(s("Announcement Interval", "រយៈពេលប្រាប់ម៉ោង"));
         setOptionButtonText(btnInterval, getIntervalLabel(intervalMinutes));
+
+        lblDateMode.setText(s("Date Announcement Mode", "របៀបប្រាប់ថ្ងៃខែឆ្នាំ"));
+        setOptionButtonText(btnDateMode, getDateModeLabel(dateFullMode));
+
+        lblCombineTimeDate.setText(s("Combine Time + Date", "ផ្សំម៉ោងជាមួយថ្ងៃខែឆ្នាំ"));
+        setOptionButtonText(btnCombineTimeDate, combineTimeDate ? onWord : offWord);
 
         lblVoice.setText(s("Voice", "សំឡេង"));
         setOptionButtonText(btnVoice, "Rose");
@@ -1052,6 +1117,25 @@ public class MainActivity extends BridgeActivity {
                 else if (idx == 2) intervalMinutes = 45;
                 else if (idx == 3) intervalMinutes = 60;
                 else intervalMinutes = 0;
+                autoApplyAndSave();
+            });
+        });
+
+        btnDateMode.setOnClickListener(v -> {
+            String[] opts = new String[]{
+                    getDateModeLabel(true),
+                    getDateModeLabel(false)
+            };
+            showDialogList(lblDateMode.getText().toString(), opts, dateFullMode ? 0 : 1, idx -> {
+                dateFullMode = (idx == 0);
+                autoApplyAndSave();
+            });
+        });
+
+        btnCombineTimeDate.setOnClickListener(v -> {
+            String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
+            showDialogList(lblCombineTimeDate.getText().toString(), opts, combineTimeDate ? 1 : 0, idx -> {
+                combineTimeDate = (idx == 1);
                 autoApplyAndSave();
             });
         });
@@ -1188,6 +1272,8 @@ public class MainActivity extends BridgeActivity {
 
         speakNowBtn.setOnClickListener(v -> announceCurrentTime(chimeEnabled));
 
+        speakDateBtn.setOnClickListener(v -> announceCurrentDate());
+
         testChimeBtn.setOnClickListener(v -> {
             stopPlayback();
             if (timeAudioPlayer != null) {
@@ -1285,34 +1371,8 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void stopPlayback() {
-        if (timeAudioPlayer != null) {
-            timeAudioPlayer.stop();
-        }
-    }
+    private void announceCurrentDate() {
+        stopPlayback();
+        if (timeAudioPlayer == null) return;
 
-    private void schedulePeriodicAlarm() {
-        try {
-            if (intervalMinutes > 0) {
-                ClockAlarmReceiver.scheduleNextAlarm(this, intervalMinutes);
-            } else {
-                ClockAlarmReceiver.cancelAlarm(this);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private void scheduleCustomAlarm() {
-        try {
-            if (alarmEnabled && alarmTime != null && alarmTime.contains(":")) {
-                String[] parts = alarmTime.split(":");
-                int hour = Integer.parseInt(parts[0].trim());
-                int minute = Integer.parseInt(parts[1].trim());
-                ClockAlarmReceiver.scheduleCustomAlarm(this, hour, minute);
-            } else {
-                ClockAlarmReceiver.cancelCustomAlarm(this);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-}
+        statusDisplayText.setTextColor
