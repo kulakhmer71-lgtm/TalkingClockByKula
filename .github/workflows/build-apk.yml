@@ -200,8 +200,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 18
-          target_name = "1.8"
+          target_code = 19
+          target_name = "1.9"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -302,12 +302,12 @@ jobs:
           APK_DIR="android/app/build/outputs/apk/release"
           for apk in "$APK_DIR"/*.apk; do
             [ -f "$apk" ] || continue
-            mv "$apk" "$APK_DIR/TalkingClockByKula_version${VERSION_NAME}_release.apk"
+            mv "$apk" "$APK_DIR/TalkingClockDateByKula_version${VERSION_NAME}_release.apk"
           done
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: talking-clock-release-apk
-          path: android/app/build/outputs/apk/release/TalkingClockByKula_version*_release.apk
+          path: android/app/build/outputs/apk/release/TalkingClockDateByKula_version*_release.apk
           if-no-files-found: error
