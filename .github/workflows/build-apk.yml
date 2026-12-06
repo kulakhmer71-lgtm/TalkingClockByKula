@@ -156,14 +156,41 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
-      - name: Ensure LAUNCHER activity and service declarations in AndroidManifest.xml
+      - name: Configure localized launcher app names and manifest label
         run: |
+          mkdir -p android/app/src/main/res/values
+          mkdir -p android/app/src/main/res/values-km
+
+          cat << 'EOF' > android/app/src/main/res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Talking Clock Date by Kula</string>
+              <string name="title_activity_main">Talking Clock Date by Kula</string>
+              <string name="package_name">com.app.talkingclock</string>
+              <string name="custom_url_scheme">com.app.talkingclock</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/values-km/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">&#4982;&#6042;&#6098;&#6047;&#6070;&#6047;&#6021;&#6098;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6016;&#6070;&#6047;&#6024;&#6098;&#6040;&#6070;&#6042;&#6076;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6024;&#6098;&#6040;&#6082;&#6098;&#6044;&#6070;&#6042;&#6026;&#6098;&#6035;&#6098; Kula</string>
+              <string name="title_activity_main">&#4982;&#6042;&#6098;&#6047;&#6070;&#6047;&#6021;&#6098;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6016;&#6070;&#6047;&#6024;&#6098;&#6040;&#6070;&#6042;&#6076;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6024;&#6098;&#6040;&#6082;&#6098;&#6044;&#6070;&#6042;&#6026;&#6098;&#6035;&#6098; Kula</string>
+          </resources>
+          EOF
+
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
             node -e '
               const fs = require("fs");
               const p = "android/app/src/main/AndroidManifest.xml";
               let xml = fs.readFileSync(p, "utf8");
+
+              if (/android:label="[^"]*"/.test(xml)) {
+                xml = xml.replace(/android:label="[^"]*"/g, `android:label="@string/app_name"`);
+              } else {
+                xml = xml.replace(/<application\b/, `<application android:label="@string/app_name"`);
+              }
 
               const hasLauncher = xml.includes("android.intent.category.LAUNCHER");
               if (!hasLauncher && xml.includes("android.intent.action.MAIN")) {
@@ -308,6 +335,6 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: talking-clock-release-apk
+          name: TalkingClockDateByKula_Release
           path: android/app/build/outputs/apk/release/TalkingClockDateByKula_version*_release.apk
           if-no-files-found: error
