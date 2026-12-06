@@ -43,7 +43,7 @@ public class TimeAudioPlayer {
     private static final String FILE_OCLOCK = "o'clock.mp3";
     private static final String FILE_OH = "oh.mp3";
 
-    private static final long CHIME_TO_SPEECH_GAP_MS = 100L;
+    private static final long CHIME_TO_SPEECH_GAP_MS = 180L;
 
     public interface OnCompleteListener {
         void onComplete();
@@ -152,6 +152,22 @@ public class TimeAudioPlayer {
         return ALARM_FOLDER + "/" + fileName + ".mp3";
     }
 
+    private String resolveFirstAvailableChimePath(Context ctx, int chimeNum) {
+        if (ctx == null) {
+            return null;
+        }
+        List<String> candidates = buildChimeCandidates(chimeNum);
+        for (String path : candidates) {
+            try (AssetFileDescriptor afd = ctx.getAssets().openFd(path)) {
+                if (afd != null && afd.getLength() > 0) {
+                    return path;
+                }
+            } catch (IOException ignored) {
+            }
+        }
+        return null;
+    }
+
     public void playChime(Context ctx, int chimeNum, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
@@ -160,7 +176,7 @@ public class TimeAudioPlayer {
         }
         int token = ++playbackToken;
         List<String> candidates = buildChimeCandidates(chimeNum);
-        playChimeCandidateUntilDone(resolved, candidates, 0, token, null, listener);
+        playChimeCandidateUntilDone(resolved, candidates, 0, token, listener);
     }
 
     private void playChimeCandidateUntilDone(
@@ -168,7 +184,6 @@ public class TimeAudioPlayer {
             List<String> candidates,
             int idx,
             int token,
-            String preloadNextPath,
             OnCompleteListener listener
     ) {
         if (token != playbackToken) {
@@ -180,7 +195,7 @@ public class TimeAudioPlayer {
         }
 
         String path = candidates.get(idx);
-        playSingleAssetBlockingUntilFinish(ctx, path, token, true, preloadNextPath, (finishedOk, errDetail) -> {
+        playSingleAssetBlockingUntilFinish(ctx, path, token, true, (finishedOk, errDetail) -> {
             if (token != playbackToken) {
                 return;
             }
@@ -189,7 +204,7 @@ public class TimeAudioPlayer {
                     listener.onComplete();
                 }
             } else {
-                playChimeCandidateUntilDone(ctx, candidates, idx + 1, token, preloadNextPath, listener);
+                playChimeCandidateUntilDone(ctx, candidates, idx + 1, token, listener);
             }
         });
     }
@@ -232,7 +247,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        playQueueSeamless(resolved, fullQueue, token, () -> notifyComplete(listener));
+        playQueueSeamless(resolved, fullQueue, -1, 0L, token, () -> notifyComplete(listener));
     }
 
     public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
@@ -253,7 +268,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        playQueueSeamless(resolved, queue, token, () -> notifyComplete(listener));
+        playQueueSeamless(resolved, queue, -1, 0L, token, () -> notifyComplete(listener));
     }
 
     public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
@@ -268,39 +283,27 @@ public class TimeAudioPlayer {
         }
 
         int token = ++playbackToken;
-        List<String> speechQueue = buildTimeQueue(is24Hour, includeIntro, speechStyle);
+        List<String> queue = new ArrayList<>();
+        int chimeTransitionIndex = -1;
 
         if (chimeNum > 0) {
-            List<String> candidates = buildChimeCandidates(chimeNum);
-            String firstSpeech = speechQueue.isEmpty() ? null : speechQueue.get(0);
-            playChimeCandidateUntilDone(resolved, candidates, 0, token, firstSpeech, () -> {
-                if (token != playbackToken) {
-                    return;
-                }
-                if (speechQueue.isEmpty()) {
-                    releasePlayersOnly();
-                    notifyComplete(listener);
-                    return;
-                }
-                if (CHIME_TO_SPEECH_GAP_MS > 0L) {
-                    mainHandler.postDelayed(() -> {
-                        if (token != playbackToken) {
-                            return;
-                        }
-                        playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
-                    }, CHIME_TO_SPEECH_GAP_MS);
-                } else {
-                    playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
-                }
-            });
-        } else {
-            if (speechQueue.isEmpty()) {
-                releasePlayersOnly();
-                notifyComplete(listener);
-                return;
+            String chimePath = resolveFirstAvailableChimePath(resolved, chimeNum);
+            if (chimePath != null) {
+                queue.add(chimePath);
+                chimeTransitionIndex = 0;
             }
-            playQueueSeamless(resolved, speechQueue, token, () -> notifyComplete(listener));
         }
+
+        queue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
+
+        if (queue.isEmpty()) {
+            releasePlayersOnly();
+            notifyComplete(listener);
+            return;
+        }
+
+        long gapAfterChime = (chimeTransitionIndex >= 0) ? CHIME_TO_SPEECH_GAP_MS : 0L;
+        playQueueSeamless(resolved, queue, chimeTransitionIndex, gapAfterChime, token, () -> notifyComplete(listener));
     }
 
     private List<String> buildTimeQueue(boolean is24Hour, boolean includeIntro, String speechStyle) {
@@ -405,7 +408,14 @@ public class TimeAudioPlayer {
         }
     }
 
-    private void playQueueSeamless(Context ctx, List<String> queue, int token, Runnable onAllDone) {
+    private void playQueueSeamless(
+            Context ctx,
+            List<String> queue,
+            int pauseAfterIndex,
+            long pauseDurationMs,
+            int token,
+            Runnable onAllDone
+    ) {
         if (token != playbackToken) {
             return;
         }
@@ -445,6 +455,7 @@ public class TimeAudioPlayer {
                 indexHolder[0] = idx + 1;
 
                 String currentPath = queue.get(idx);
+                final boolean shouldPauseAfterThis = (idx == pauseAfterIndex) && (pauseDurationMs > 0L) && (indexHolder[0] < queue.size());
                 final boolean[] completedOnce = {false};
                 final Runnable advanceNext = () -> {
                     if (completedOnce[0]) return;
@@ -453,7 +464,17 @@ public class TimeAudioPlayer {
                         releasePlayersOnly();
                         return;
                     }
-                    run();
+                    if (shouldPauseAfterThis) {
+                        mainHandler.postDelayed(() -> {
+                            if (token != playbackToken) {
+                                releasePlayersOnly();
+                                return;
+                            }
+                            run();
+                        }, pauseDurationMs);
+                    } else {
+                        run();
+                    }
                 };
 
                 active.setOnCompletionListener(player -> advanceNext.run());
@@ -475,7 +496,9 @@ public class TimeAudioPlayer {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
-                            linkNextMediaPlayerSafely(active, standby);
+                            if (!shouldPauseAfterThis) {
+                                linkNextMediaPlayerSafely(active, standby);
+                            }
                         } catch (IOException ignored) {
                             standbyReady[0] = false;
                         }
@@ -498,7 +521,7 @@ public class TimeAudioPlayer {
     }
 
     private void playSingleAsset(Context ctx, String assetPath, Integer token, Runnable onDone) {
-        playSingleAssetBlockingUntilFinish(ctx, assetPath, token, false, null, (ok, err) -> {
+        playSingleAssetBlockingUntilFinish(ctx, assetPath, token, false, (ok, err) -> {
             if (onDone != null) {
                 mainHandler.post(onDone);
             }
@@ -514,7 +537,6 @@ public class TimeAudioPlayer {
             String assetPath,
             Integer token,
             boolean strictStartCheck,
-            String preloadNextPath,
             SinglePlayCallback onDone
     ) {
         if (token != null && token != playbackToken) {
@@ -527,17 +549,8 @@ public class TimeAudioPlayer {
             }
             try {
                 if (playerA == null) playerA = createConfiguredPlayer(ctx);
-                if (playerB == null) playerB = createConfiguredPlayer(ctx);
-
                 MediaPlayer mp = playerA;
                 configureAndLoadPlayer(ctx, mp, assetPath);
-
-                if (preloadNextPath != null && (token == null || token == playbackToken)) {
-                    try {
-                        configureAndLoadPlayer(ctx, playerB, preloadNextPath);
-                    } catch (IOException ignored) {
-                    }
-                }
 
                 final boolean[] completedOnce = {false};
                 mp.setOnCompletionListener(player -> {
