@@ -91,12 +91,6 @@ public class MainActivity extends BridgeActivity {
     private TextView lblInterval;
     private Button btnInterval;
 
-    private TextView lblDateMode;
-    private Button btnDateMode;
-
-    private TextView lblCombineTimeDate;
-    private Button btnCombineTimeDate;
-
     private TextView lblVoice;
     private Button btnVoice;
 
@@ -105,6 +99,12 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblVibrate;
     private Button btnVibrate;
+
+    private TextView lblDateMode;
+    private Button btnDateMode;
+
+    private TextView lblCombineTimeDate;
+    private Button btnCombineTimeDate;
 
     private TextView lblWindowMode;
     private Button btnWindowMode;
@@ -141,11 +141,11 @@ public class MainActivity extends BridgeActivity {
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int intervalMinutes = 60;
-    private boolean dateFullMode = true;
-    private boolean combineTimeDate = false;
     private final String voiceProfile = "rose";
     private String volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
     private boolean vibrateEnabled = true;
+    private boolean dateFullMode = true;
+    private boolean combineTimeDate = false;
     private boolean activeWindowEnabled = false;
     private int startHour = 5;
     private int endHour = 23;
@@ -247,16 +247,16 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnSpeechStyle, true);
         applyTextViewTypeface(lblInterval, true);
         applyTextViewTypeface(btnInterval, true);
-        applyTextViewTypeface(lblDateMode, true);
-        applyTextViewTypeface(btnDateMode, true);
-        applyTextViewTypeface(lblCombineTimeDate, true);
-        applyTextViewTypeface(btnCombineTimeDate, true);
         applyTextViewTypeface(lblVoice, true);
         applyTextViewTypeface(btnVoice, true);
         applyTextViewTypeface(lblVolumeStream, true);
         applyTextViewTypeface(btnVolumeStream, true);
         applyTextViewTypeface(lblVibrate, true);
         applyTextViewTypeface(btnVibrate, true);
+        applyTextViewTypeface(lblDateMode, true);
+        applyTextViewTypeface(btnDateMode, true);
+        applyTextViewTypeface(lblCombineTimeDate, true);
+        applyTextViewTypeface(btnCombineTimeDate, true);
         applyTextViewTypeface(lblWindowMode, true);
         applyTextViewTypeface(btnWindowMode, true);
         applyTextViewTypeface(lblStartHour, true);
@@ -490,12 +490,12 @@ public class MainActivity extends BridgeActivity {
         }
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
-        dateFullMode = prefs.getBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, true);
-        combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
         vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
+        dateFullMode = prefs.getBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, true);
+        combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
@@ -517,11 +517,11 @@ public class MainActivity extends BridgeActivity {
         ed.putString("timeFormat", timeFormat);
         ed.putString("speechStyle", speechStyle);
         ed.putInt("intervalMinutes", intervalMinutes);
-        ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
-        ed.putBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, combineTimeDate);
         ed.putString("voiceProfile", voiceProfile);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
+        ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
+        ed.putBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, combineTimeDate);
         ed.putBoolean("activeWindowEnabled", activeWindowEnabled);
         ed.putInt("startHour", startHour);
         ed.putInt("endHour", endHour);
@@ -639,7 +639,7 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 22));
         speakNowBtn.setVisibility(View.VISIBLE);
         mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(112)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(104)
         ));
 
         speakDateBtn = new Button(this);
@@ -708,14 +708,6 @@ public class MainActivity extends BridgeActivity {
         lblInterval = fInt.label;
         btnInterval = fInt.button;
 
-        SelectorField fDateMode = addSettingBox(settingsBody);
-        lblDateMode = fDateMode.label;
-        btnDateMode = fDateMode.button;
-
-        SelectorField fCombine = addSettingBox(settingsBody);
-        lblCombineTimeDate = fCombine.label;
-        btnCombineTimeDate = fCombine.button;
-
         SelectorField fVoice = addSettingBox(settingsBody);
         lblVoice = fVoice.label;
         btnVoice = fVoice.button;
@@ -727,6 +719,14 @@ public class MainActivity extends BridgeActivity {
         SelectorField fVibrate = addSettingBox(settingsBody);
         lblVibrate = fVibrate.label;
         btnVibrate = fVibrate.button;
+
+        SelectorField fDateMode = addSettingBox(settingsBody);
+        lblDateMode = fDateMode.label;
+        btnDateMode = fDateMode.button;
+
+        SelectorField fCombine = addSettingBox(settingsBody);
+        lblCombineTimeDate = fCombine.label;
+        btnCombineTimeDate = fCombine.button;
 
         SelectorField fWin = addSettingBox(settingsBody);
         lblWindowMode = fWin.label;
@@ -930,13 +930,6 @@ public class MainActivity extends BridgeActivity {
                 : ("Every " + mins + " min");
     }
 
-    private String getDateModeLabel(boolean fullMode) {
-        if (fullMode) {
-            return s("Full Date (Day, Date, Month, Year)", "ថ្ងៃ ខែ ឆ្នាំ ពេញលេញ");
-        }
-        return s("Day Only", "អានតែថ្ងៃ");
-    }
-
     private String getVolumeStreamLabel(String streamMode) {
         String norm = TimeAudioPlayer.normalizeVolumeStream(streamMode);
         if (TimeAudioPlayer.VOLUME_ALARM.equals(norm)) {
@@ -972,8 +965,8 @@ public class MainActivity extends BridgeActivity {
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                APP_BRAND_NAME + " v" + APP_VERSION_NAME + ". Created with a humanitarian spirit, care, and respect for every user—especially persons with disabilities, blind or low-vision users, and anyone who relies on clear voice announcements rather than looking at a screen. It speaks the time, day, or full date smoothly without clashing with other sounds or screen readers.",
-                APP_BRAND_NAME + " ជំនាន់ " + APP_VERSION_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីផ្តល់ភាពងាយស្រួល ភាពស្និទ្ធស្នាល និងភាពឯករាជ្យក្នុងការតាមដានពេលវេលា និងកាលបរិច្ឆេទប្រចាំថ្ងៃដល់អ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយមិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។"
+                APP_BRAND_NAME + " (v" + APP_VERSION_NAME + "). Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time and date clearly, smoothly, and independently without clashing with other sounds or screen readers.",
+                APP_BRAND_NAME + " (ជំនាន់ " + APP_VERSION_NAME + ")។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីផ្តល់ភាពងាយស្រួល ភាពស្និទ្ធស្នាល និងភាពឯករាជ្យក្នុងការតាមដានពេលវេលា និងកាលបរិច្ឆេទប្រចាំថ្ងៃដល់អ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
@@ -985,7 +978,7 @@ public class MainActivity extends BridgeActivity {
         String onWord = s("ON", "បើក");
         String offWord = s("OFF", "បិទ");
 
-        appTitleText.setText(s(APP_BRAND_NAME, APP_BRAND_NAME));
+        appTitleText.setText(s(APP_BRAND_NAME, "នាឡិកាប្រាប់ម៉ោង និងថ្ងៃខែឆ្នាំ Kula"));
         openSettingsBtn.setText(s("Settings", "ការកំណត់"));
         backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
         settingsTitleText.setText(s("Settings", "ការកំណត់"));
@@ -1009,12 +1002,6 @@ public class MainActivity extends BridgeActivity {
         lblInterval.setText(s("Announcement Interval", "រយៈពេលប្រាប់ម៉ោង"));
         setOptionButtonText(btnInterval, getIntervalLabel(intervalMinutes));
 
-        lblDateMode.setText(s("Date Announcement Mode", "របៀបប្រាប់ថ្ងៃខែឆ្នាំ"));
-        setOptionButtonText(btnDateMode, getDateModeLabel(dateFullMode));
-
-        lblCombineTimeDate.setText(s("Combine Time + Date", "ផ្សំម៉ោងជាមួយថ្ងៃខែឆ្នាំ"));
-        setOptionButtonText(btnCombineTimeDate, combineTimeDate ? onWord : offWord);
-
         lblVoice.setText(s("Voice", "សំឡេង"));
         setOptionButtonText(btnVoice, "Rose");
 
@@ -1023,6 +1010,15 @@ public class MainActivity extends BridgeActivity {
 
         lblVibrate.setText(s("Vibrate", "រំញ័រ"));
         setOptionButtonText(btnVibrate, vibrateEnabled ? onWord : offWord);
+
+        lblDateMode.setText(s("Date Announcement Mode", "របៀបប្រាប់ថ្ងៃខែ"));
+        String dateModeVal = dateFullMode
+                ? s("Full Date (Day, Date, Month, Year)", "អានថ្ងៃ ខែ ឆ្នាំពេញលេញ")
+                : s("Day Only (Today is...)", "អានតែថ្ងៃ");
+        setOptionButtonText(btnDateMode, dateModeVal);
+
+        lblCombineTimeDate.setText(s("Combine Time + Date", "ផ្សំម៉ោងជាមួយថ្ងៃខែឆ្នាំ"));
+        setOptionButtonText(btnCombineTimeDate, combineTimeDate ? onWord : offWord);
 
         lblWindowMode.setText(s("Active Window", "ម៉ោងដំណើរការ"));
         String winVal = activeWindowEnabled
@@ -1121,25 +1117,6 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        btnDateMode.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getDateModeLabel(true),
-                    getDateModeLabel(false)
-            };
-            showDialogList(lblDateMode.getText().toString(), opts, dateFullMode ? 0 : 1, idx -> {
-                dateFullMode = (idx == 0);
-                autoApplyAndSave();
-            });
-        });
-
-        btnCombineTimeDate.setOnClickListener(v -> {
-            String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
-            showDialogList(lblCombineTimeDate.getText().toString(), opts, combineTimeDate ? 1 : 0, idx -> {
-                combineTimeDate = (idx == 1);
-                autoApplyAndSave();
-            });
-        });
-
         btnVoice.setOnClickListener(v -> showDialogList(
                 lblVoice.getText().toString(),
                 new String[]{"Rose"},
@@ -1170,6 +1147,25 @@ public class MainActivity extends BridgeActivity {
             String[] opts = new String[]{s("ON", "បើក"), s("OFF", "បិទ")};
             showDialogList(lblVibrate.getText().toString(), opts, vibrateEnabled ? 0 : 1, idx -> {
                 vibrateEnabled = (idx == 0);
+                autoApplyAndSave();
+            });
+        });
+
+        btnDateMode.setOnClickListener(v -> {
+            String[] opts = new String[]{
+                    s("Full Date (Day, Date, Month, Year)", "អានថ្ងៃ ខែ ឆ្នាំពេញលេញ"),
+                    s("Day Only (Today is...)", "អានតែថ្ងៃ")
+            };
+            showDialogList(lblDateMode.getText().toString(), opts, dateFullMode ? 0 : 1, idx -> {
+                dateFullMode = (idx == 0);
+                autoApplyAndSave();
+            });
+        });
+
+        btnCombineTimeDate.setOnClickListener(v -> {
+            String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
+            showDialogList(lblCombineTimeDate.getText().toString(), opts, combineTimeDate ? 1 : 0, idx -> {
+                combineTimeDate = (idx == 1);
                 autoApplyAndSave();
             });
         });
@@ -1375,4 +1371,41 @@ public class MainActivity extends BridgeActivity {
         stopPlayback();
         if (timeAudioPlayer == null) return;
 
-        statusDisplayText.setTextColor
+        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
+        statusDisplayText.setText(s("Speaking date...", "កំពុងប្រាប់ថ្ងៃខែឆ្នាំ..."));
+        timeAudioPlayer.speakCurrentDate(this, dateFullMode, () ->
+                runOnUiThread(this::updateStatusText)
+        );
+    }
+
+    private void stopPlayback() {
+        if (timeAudioPlayer != null) {
+            timeAudioPlayer.stop();
+        }
+    }
+
+    private void schedulePeriodicAlarm() {
+        try {
+            if (intervalMinutes > 0) {
+                ClockAlarmReceiver.scheduleNextAlarm(this, intervalMinutes);
+            } else {
+                ClockAlarmReceiver.cancelAlarm(this);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void scheduleCustomAlarm() {
+        try {
+            if (alarmEnabled && alarmTime != null && alarmTime.contains(":")) {
+                String[] parts = alarmTime.split(":");
+                int hour = Integer.parseInt(parts[0].trim());
+                int minute = Integer.parseInt(parts[1].trim());
+                ClockAlarmReceiver.scheduleCustomAlarm(this, hour, minute);
+            } else {
+                ClockAlarmReceiver.cancelCustomAlarm(this);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+}
