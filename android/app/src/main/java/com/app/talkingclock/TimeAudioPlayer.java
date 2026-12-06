@@ -27,14 +27,24 @@ public class TimeAudioPlayer {
     public static final String KEY_DATE_FULL_MODE = "date_full_mode";
     public static final String KEY_COMBINE_TIME_DATE = "combine_time_date";
     public static final String KEY_VOICE_PACK = "voice_pack";
+    public static final String KEY_TIME_FORMAT_24H = "time_format_24h";
+    public static final String KEY_INTRO_PHRASE_ENABLED = "intro_phrase_enabled";
+    public static final String KEY_CHIME_BEFORE_TIME = "chime_before_time";
 
     public static final String MODE_MEDIA = "media";
     public static final String MODE_SYSTEM = "system";
     public static final String MODE_ALARM = "alarm";
 
+    public static final String ROSE_VOICE_FOLDER = "audio/voices/rose";
+    public static final String DEFAULT_CHIME_PATH = "audio/chimes/chime_bell.mp3";
+
     private static final long CHIME_GAP_MS = 80L;
     private static final long VIBRATE_SHORT_MS = 700L;
     private static final long VIBRATE_LONG_MS = 900L;
+
+    public interface PlaybackCallback {
+        void onComplete();
+    }
 
     private final Context appContext;
     private final AudioManager audioManager;
@@ -44,14 +54,22 @@ public class TimeAudioPlayer {
     private MediaPlayer currentPlayer;
     private AudioFocusRequest audioFocusRequest;
     private boolean hasAudioFocus = false;
-    private final AudioManager.OnAudioFocusChangeListener focusChangeListener = focusChange -> {
-        if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
-            hasAudioFocus = false;
-        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN
-                || focusChange == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
-                || focusChange == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) {
-            hasAudioFocus = true;
-            applyVolumeToCurrentPlayer();
+    private boolean isPlayingSequence = false;
+
+    private final AudioManager.OnAudioFocusChangeListener focusChangeListener = new AudioManager.OnAudioFocusChangeListener() {
+        @Override
+        public void onAudioFocusChange(int focusChange) {
+            if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+                hasAudioFocus = false;
+            } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                    || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                applyVolumeToCurrentPlayer();
+            } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN
+                    || focusChange == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                    || focusChange == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) {
+                hasAudioFocus = true;
+                applyVolumeToCurrentPlayer();
+            }
         }
     };
 
@@ -59,14 +77,46 @@ public class TimeAudioPlayer {
         this.appContext = context.getApplicationContext();
         this.audioManager = (AudioManager) this.appContext.getSystemService(Context.AUDIO_SERVICE);
         this.prefs = this.appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        if (!this.prefs.contains(KEY_VIBRATE_ENABLED)) {
-            this.prefs.edit().putBoolean(KEY_VIBRATE_ENABLED, true).apply();
+        ensureDefaultPreferences();
+    }
+
+    private void ensureDefaultPreferences() {
+        SharedPreferences.Editor editor = prefs.edit();
+        boolean changed = false;
+        if (!prefs.contains(KEY_VOLUME_MODE)) {
+            editor.putString(KEY_VOLUME_MODE, MODE_MEDIA);
+            changed = true;
         }
-        if (!this.prefs.contains(KEY_COMBINE_TIME_DATE)) {
-            this.prefs.edit().putBoolean(KEY_COMBINE_TIME_DATE, false).apply();
+        if (!prefs.contains(KEY_VIBRATE_ENABLED)) {
+            editor.putBoolean(KEY_VIBRATE_ENABLED, true);
+            changed = true;
         }
-        if (!this.prefs.contains(KEY_DATE_FULL_MODE)) {
-            this.prefs.edit().putBoolean(KEY_DATE_FULL_MODE, true).apply();
+        if (!prefs.contains(KEY_DATE_FULL_MODE)) {
+            editor.putBoolean(KEY_DATE_FULL_MODE, true);
+            changed = true;
+        }
+        if (!prefs.contains(KEY_COMBINE_TIME_DATE)) {
+            editor.putBoolean(KEY_COMBINE_TIME_DATE, false);
+            changed = true;
+        }
+        if (!prefs.contains(KEY_VOICE_PACK)) {
+            editor.putString(KEY_VOICE_PACK, "rose");
+            changed = true;
+        }
+        if (!prefs.contains(KEY_TIME_FORMAT_24H)) {
+            editor.putBoolean(KEY_TIME_FORMAT_24H, true);
+            changed = true;
+        }
+        if (!prefs.contains(KEY_INTRO_PHRASE_ENABLED)) {
+            editor.putBoolean(KEY_INTRO_PHRASE_ENABLED, true);
+            changed = true;
+        }
+        if (!prefs.contains(KEY_CHIME_BEFORE_TIME)) {
+            editor.putBoolean(KEY_CHIME_BEFORE_TIME, false);
+            changed = true;
+        }
+        if (changed) {
+            editor.apply();
         }
     }
 
@@ -89,6 +139,7 @@ public class TimeAudioPlayer {
             normalized = MODE_ALARM;
         }
         prefs.edit().putString(KEY_VOLUME_MODE, normalized).apply();
+        applyVolumeToCurrentPlayer();
     }
 
     public boolean isVibrateEnabled() {
@@ -115,18 +166,52 @@ public class TimeAudioPlayer {
         prefs.edit().putBoolean(KEY_COMBINE_TIME_DATE, combine).apply();
     }
 
-    private String getVoiceFolder() {
+    public boolean is24HourFormat() {
+        return prefs.getBoolean(KEY_TIME_FORMAT_24H, true);
+    }
+
+    public void set24HourFormat(boolean is24Hour) {
+        prefs.edit().putBoolean(KEY_TIME_FORMAT_24H, is24Hour).apply();
+    }
+
+    public boolean isIntroPhraseEnabled() {
+        return prefs.getBoolean(KEY_INTRO_PHRASE_ENABLED, true);
+    }
+
+    public void setIntroPhraseEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_INTRO_PHRASE_ENABLED, enabled).apply();
+    }
+
+    public boolean isChimeBeforeTimeEnabled() {
+        return prefs.getBoolean(KEY_CHIME_BEFORE_TIME, false);
+    }
+
+    public void setChimeBeforeTimeEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_CHIME_BEFORE_TIME, enabled).apply();
+    }
+
+    public String getVoicePack() {
         String pack = prefs.getString(KEY_VOICE_PACK, "rose");
         if (pack == null || pack.trim().isEmpty()) {
-            return "audio/voices/rose";
+            return "rose";
         }
+        return pack.trim();
+    }
+
+    public void setVoicePack(String voicePack) {
+        String clean = (voicePack == null || voicePack.trim().isEmpty()) ? "rose" : voicePack.trim();
+        prefs.edit().putString(KEY_VOICE_PACK, clean).apply();
+    }
+
+    public String getActiveVoiceFolder() {
+        String pack = getVoicePack();
         if (pack.startsWith("audio/")) {
             return pack;
         }
         return "audio/voices/" + pack;
     }
 
-    private int getLegacyStreamType() {
+    public int getLegacyStreamType() {
         String mode = getVolumeMode();
         if (MODE_SYSTEM.equals(mode)) {
             return AudioManager.STREAM_SYSTEM;
@@ -137,10 +222,11 @@ public class TimeAudioPlayer {
         return AudioManager.STREAM_MUSIC;
     }
 
-    private AudioAttributes buildAudioAttributes() {
+    public AudioAttributes buildAudioAttributes() {
         String mode = getVolumeMode();
         int usage;
         int contentType = AudioAttributes.CONTENT_TYPE_SPEECH;
+
         if (MODE_SYSTEM.equals(mode)) {
             usage = AudioAttributes.USAGE_ASSISTANCE_SONIFICATION;
         } else if (MODE_ALARM.equals(mode)) {
@@ -160,20 +246,20 @@ public class TimeAudioPlayer {
     }
 
     private float computeNormalizedVolume() {
-        int streamType = getLegacyStreamType();
         if (audioManager == null) {
             return 1.0f;
         }
+        int streamType = getLegacyStreamType();
         int current = audioManager.getStreamVolume(streamType);
         int max = audioManager.getStreamMaxVolume(streamType);
         if (max <= 0) {
             return 1.0f;
         }
         if (current <= 0) {
-            int fallbackMax = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-            int fallbackCur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
-            if (fallbackMax > 0 && fallbackCur > 0) {
-                return Math.min(1.0f, Math.max(0.25f, (float) fallbackCur / (float) fallbackMax));
+            int mediaCurrent = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int mediaMax = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            if (mediaMax > 0 && mediaCurrent > 0) {
+                return Math.min(1.0f, Math.max(0.25f, (float) mediaCurrent / (float) mediaMax));
             }
             return 0.85f;
         }
@@ -181,12 +267,13 @@ public class TimeAudioPlayer {
     }
 
     private void applyVolumeToCurrentPlayer() {
-        if (currentPlayer != null) {
-            try {
-                float vol = computeNormalizedVolume();
-                currentPlayer.setVolume(vol, vol);
-            } catch (IllegalStateException ignored) {
-            }
+        if (currentPlayer == null) {
+            return;
+        }
+        try {
+            float vol = computeNormalizedVolume();
+            currentPlayer.setVolume(vol, vol);
+        } catch (IllegalStateException ignored) {
         }
     }
 
@@ -196,19 +283,18 @@ public class TimeAudioPlayer {
         }
         int focusGain = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            AudioAttributes attrs = buildAudioAttributes();
-            audioFocusRequest = new AudioFocusRequest.Builder(focusGain)
-                    .setAudioAttributes(attrs)
+            AudioFocusRequest.Builder reqBuilder = new AudioFocusRequest.Builder(focusGain)
+                    .setAudioAttributes(buildAudioAttributes())
                     .setAcceptsDelayedFocusGain(true)
                     .setWillPauseWhenDucked(false)
-                    .setOnAudioFocusChangeListener(focusChangeListener, mainHandler)
-                    .build();
-            int res = audioManager.requestAudioFocus(audioFocusRequest);
-            hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-                    || res == AudioManager.AUDIOFOCUS_REQUEST_DELAYED);
+                    .setOnAudioFocusChangeListener(focusChangeListener, mainHandler);
+            audioFocusRequest = reqBuilder.build();
+            int result = audioManager.requestAudioFocus(audioFocusRequest);
+            hasAudioFocus = (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                    || result == AudioManager.AUDIOFOCUS_REQUEST_DELAYED);
         } else {
-            int res = audioManager.requestAudioFocus(focusChangeListener, getLegacyStreamType(), focusGain);
-            hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+            int result = audioManager.requestAudioFocus(focusChangeListener, getLegacyStreamType(), focusGain);
+            hasAudioFocus = (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
         }
     }
 
@@ -238,7 +324,11 @@ public class TimeAudioPlayer {
         long duration = longPulse ? VIBRATE_LONG_MS : VIBRATE_SHORT_MS;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             VibrationEffect effect = VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE);
-            vibrator.vibrate(effect, buildAudioAttributes());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                vibrator.vibrate(effect, buildAudioAttributes());
+            } else {
+                vibrator.vibrate(effect);
+            }
         } else {
             vibrator.vibrate(duration);
         }
@@ -246,6 +336,12 @@ public class TimeAudioPlayer {
 
     public void stopAndRelease() {
         mainHandler.removeCallbacksAndMessages(null);
+        isPlayingSequence = false;
+        releaseCurrentPlayerOnly();
+        releaseSafeAudioFocus();
+    }
+
+    private void releaseCurrentPlayerOnly() {
         if (currentPlayer != null) {
             try {
                 if (currentPlayer.isPlaying()) {
@@ -260,7 +356,10 @@ public class TimeAudioPlayer {
             }
             currentPlayer = null;
         }
-        releaseSafeAudioFocus();
+    }
+
+    public boolean isPlayingSequence() {
+        return isPlayingSequence;
     }
 
     public void playQueueSeamless(List<String> assetPaths, long interItemDelayMs, Runnable onComplete) {
@@ -271,13 +370,19 @@ public class TimeAudioPlayer {
             }
             return;
         }
+        isPlayingSequence = true;
         requestSafeAudioFocus();
         playAssetAtIndex(assetPaths, 0, interItemDelayMs, onComplete);
     }
 
-    private void playAssetAtIndex(List<String> assetPaths, int index, long interItemDelayMs, Runnable onComplete) {
+    private void playAssetAtIndex(final List<String> assetPaths,
+                                  final int index,
+                                  final long interItemDelayMs,
+                                  final Runnable onComplete) {
         if (index >= assetPaths.size()) {
-            stopAndRelease();
+            isPlayingSequence = false;
+            releaseCurrentPlayerOnly();
+            releaseSafeAudioFocus();
             if (onComplete != null) {
                 mainHandler.post(onComplete);
             }
@@ -315,7 +420,10 @@ public class TimeAudioPlayer {
                 if (delay == 0L) {
                     playAssetAtIndex(assetPaths, index + 1, interItemDelayMs, onComplete);
                 } else {
-                    mainHandler.postDelayed(() -> playAssetAtIndex(assetPaths, index + 1, interItemDelayMs, onComplete), delay);
+                    mainHandler.postDelayed(
+                            () -> playAssetAtIndex(assetPaths, index + 1, interItemDelayMs, onComplete),
+                            delay
+                    );
                 }
             });
 
@@ -345,13 +453,22 @@ public class TimeAudioPlayer {
         }
     }
 
+    public List<String> buildTimeQueue(Calendar cal) {
+        if (is24HourFormat()) {
+            return buildTimeQueue24Hour(cal);
+        }
+        return buildTimeQueue12Hour(cal);
+    }
+
     public List<String> buildTimeQueue24Hour(Calendar cal) {
-        String folder = getVoiceFolder();
+        String folder = getActiveVoiceFolder();
         int hour = cal.get(Calendar.HOUR_OF_DAY);
         int minute = cal.get(Calendar.MINUTE);
 
         List<String> queue = new ArrayList<>();
-        queue.add(folder + "/the time is.mp3");
+        if (isIntroPhraseEnabled()) {
+            queue.add(folder + "/the time is.mp3");
+        }
 
         if (hour == 0) {
             queue.add(folder + "/0.mp3");
@@ -369,11 +486,42 @@ public class TimeAudioPlayer {
             queue.add(folder + "/" + minute + ".mp3");
             queue.add(folder + "/minutes.mp3");
         }
+
+        return queue;
+    }
+
+    public List<String> buildTimeQueue12Hour(Calendar cal) {
+        String folder = getActiveVoiceFolder();
+        int hour24 = cal.get(Calendar.HOUR_OF_DAY);
+        int minute = cal.get(Calendar.MINUTE);
+        int hour12 = cal.get(Calendar.HOUR);
+        if (hour12 == 0) {
+            hour12 = 12;
+        }
+
+        List<String> queue = new ArrayList<>();
+        if (isIntroPhraseEnabled()) {
+            queue.add(folder + "/the time is.mp3");
+        }
+
+        queue.add(folder + "/" + hour12 + ".mp3");
+        if (minute == 0) {
+            queue.add(folder + "/o'clock.mp3");
+        } else {
+            queue.add(folder + "/" + minute + ".mp3");
+        }
+
+        if (hour24 < 12) {
+            queue.add(folder + "/am.mp3");
+        } else {
+            queue.add(folder + "/pm.mp3");
+        }
+
         return queue;
     }
 
     public List<String> buildDateQueueRose(Calendar cal) {
-        String folder = "audio/voices/rose";
+        String folder = ROSE_VOICE_FOLDER;
         List<String> queue = new ArrayList<>();
 
         String dayFile = getDayOfWeekFile(cal.get(Calendar.DAY_OF_WEEK));
@@ -497,11 +645,16 @@ public class TimeAudioPlayer {
     public void speakCurrentTime(Runnable onComplete) {
         triggerStrongVibrate(false);
         Calendar now = Calendar.getInstance(Locale.getDefault());
-        List<String> queue = new ArrayList<>(buildTimeQueue24Hour(now));
+        List<String> queue = new ArrayList<>();
+        if (isChimeBeforeTimeEnabled()) {
+            queue.add(DEFAULT_CHIME_PATH);
+        }
+        queue.addAll(buildTimeQueue(now));
         if (isCombineTimeAndDate()) {
             queue.addAll(buildDateQueueRose(now));
         }
-        playQueueSeamless(queue, 0L, onComplete);
+        long delay = isChimeBeforeTimeEnabled() ? CHIME_GAP_MS : 0L;
+        playQueueSeamless(queue, delay, onComplete);
     }
 
     public void speakCurrentDate(Runnable onComplete) {
@@ -515,11 +668,12 @@ public class TimeAudioPlayer {
         triggerStrongVibrate(true);
         Calendar now = Calendar.getInstance(Locale.getDefault());
         List<String> queue = new ArrayList<>();
-        if (alarmAssetPath != null && !alarmAssetPath.trim().isEmpty()) {
-            queue.add(alarmAssetPath);
-            queue.add(alarmAssetPath);
-        }
-        queue.addAll(buildTimeQueue24Hour(now));
+        String chimePath = (alarmAssetPath != null && !alarmAssetPath.trim().isEmpty())
+                ? alarmAssetPath.trim()
+                : DEFAULT_CHIME_PATH;
+        queue.add(chimePath);
+        queue.add(chimePath);
+        queue.addAll(buildTimeQueue(now));
         if (isCombineTimeAndDate()) {
             queue.addAll(buildDateQueueRose(now));
         }
