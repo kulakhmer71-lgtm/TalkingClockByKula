@@ -48,7 +48,9 @@ public class TimeAudioPlayer {
     private static final String FILE_OH = "oh.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
-    private static final long VIBRATE_DURATION_MS = 50L;
+    private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
+    private static final long VIBRATE_DURATION_ALARM_MS = 900L;
+    private static final int VIBRATE_STRONG_AMPLITUDE = 255;
 
     public interface OnCompleteListener {
         void onComplete();
@@ -115,36 +117,61 @@ public class TimeAudioPlayer {
         return prefs.getBoolean(KEY_VIBRATE_ENABLED, true);
     }
 
-    private void triggerVibrateIfEnabled(Context ctx) {
-        if (!isVibrateEnabled(ctx)) {
-            return;
-        }
+    private Vibrator resolveVibrator(Context ctx) {
         Context target = (ctx != null) ? ctx.getApplicationContext() : this.context;
         if (target == null) {
-            return;
+            return null;
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 VibratorManager vm = (VibratorManager) target.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
                 if (vm != null) {
-                    Vibrator v = vm.getDefaultVibrator();
-                    if (v != null && v.hasVibrator()) {
-                        v.vibrate(VibrationEffect.createOneShot(VIBRATE_DURATION_MS, VibrationEffect.DEFAULT_AMPLITUDE));
-                    }
+                    return vm.getDefaultVibrator();
                 }
             } else {
                 @SuppressWarnings("deprecation")
                 Vibrator v = (Vibrator) target.getSystemService(Context.VIBRATOR_SERVICE);
-                if (v != null && v.hasVibrator()) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        v.vibrate(VibrationEffect.createOneShot(VIBRATE_DURATION_MS, VibrationEffect.DEFAULT_AMPLITUDE));
-                    } else {
-                        @SuppressWarnings("deprecation")
-                        long ignored = VIBRATE_DURATION_MS;
-                        v.vibrate(VIBRATE_DURATION_MS);
-                    }
-                }
+                return v;
             }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private void triggerStrongOneShotVibrateIfEnabled(Context ctx, long durationMs) {
+        if (!isVibrateEnabled(ctx)) {
+            return;
+        }
+        Vibrator v = resolveVibrator(ctx);
+        if (v == null) {
+            return;
+        }
+        try {
+            if (!v.hasVibrator()) {
+                return;
+            }
+            long safeDuration = Math.max(50L, durationMs);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                int amplitude = v.hasAmplitudeControl()
+                        ? VIBRATE_STRONG_AMPLITUDE
+                        : VibrationEffect.DEFAULT_AMPLITUDE;
+                v.vibrate(VibrationEffect.createOneShot(safeDuration, amplitude));
+            } else {
+                @SuppressWarnings("deprecation")
+                long legacyMs = safeDuration;
+                v.vibrate(legacyMs);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void cancelVibratorSafely() {
+        Vibrator v = resolveVibrator(this.context);
+        if (v == null) {
+            return;
+        }
+        try {
+            v.cancel();
         } catch (Throwable ignored) {
         }
     }
@@ -295,7 +322,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        playQueueSeamless(resolved, fullQueue, -1, 0L, token, () -> notifyComplete(listener));
+        playQueueSeamless(resolved, fullQueue, -1, 0L, VIBRATE_DURATION_ALARM_MS, token, () -> notifyComplete(listener));
     }
 
     public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
@@ -316,7 +343,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        playQueueSeamless(resolved, queue, -1, 0L, token, () -> notifyComplete(listener));
+        playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
     public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
@@ -351,7 +378,7 @@ public class TimeAudioPlayer {
         }
 
         long gapAfterChime = (chimeTransitionIndex >= 0) ? CHIME_TO_SPEECH_GAP_MS : 0L;
-        playQueueSeamless(resolved, queue, chimeTransitionIndex, gapAfterChime, token, () -> notifyComplete(listener));
+        playQueueSeamless(resolved, queue, chimeTransitionIndex, gapAfterChime, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
     private List<String> buildTimeQueue(boolean is24Hour, boolean includeIntro, String speechStyle) {
@@ -461,6 +488,7 @@ public class TimeAudioPlayer {
             List<String> queue,
             int pauseAfterIndex,
             long pauseDurationMs,
+            long vibrateDurationMs,
             int token,
             Runnable onAllDone
     ) {
@@ -551,7 +579,7 @@ public class TimeAudioPlayer {
                     }
 
                     if (idx == 0) {
-                        triggerVibrateIfEnabled(ctx);
+                        triggerStrongOneShotVibrateIfEnabled(ctx, vibrateDurationMs);
                     }
                     active.start();
                 } catch (IOException | RuntimeException e) {
@@ -628,7 +656,7 @@ public class TimeAudioPlayer {
                     return true;
                 });
 
-                triggerVibrateIfEnabled(ctx);
+                triggerStrongOneShotVibrateIfEnabled(ctx, VIBRATE_DURATION_DEFAULT_MS);
                 mp.start();
             } catch (IOException | RuntimeException e) {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
@@ -675,6 +703,7 @@ public class TimeAudioPlayer {
     public void stop() {
         playbackToken++;
         mainHandler.removeCallbacksAndMessages(null);
+        cancelVibratorSafely();
         releasePlayersOnly();
     }
 
