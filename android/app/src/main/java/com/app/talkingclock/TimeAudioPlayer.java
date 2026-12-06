@@ -43,7 +43,7 @@ public class TimeAudioPlayer {
     private static final String FILE_OCLOCK = "o'clock.mp3";
     private static final String FILE_OH = "oh.mp3";
 
-    private static final long CHIME_TO_SPEECH_GAP_MS = 30L;
+    private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
 
     public interface OnCompleteListener {
         void onComplete();
@@ -496,9 +496,7 @@ public class TimeAudioPlayer {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
-                            if (!shouldPauseAfterThis) {
-                                linkNextMediaPlayerSafely(active, standby);
-                            }
+                            linkNextMediaPlayerSafely(active, standby);
                         } catch (IOException ignored) {
                             standbyReady[0] = false;
                         }
