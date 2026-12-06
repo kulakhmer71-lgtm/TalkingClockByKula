@@ -9,6 +9,9 @@ import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.util.Log;
 
 import java.io.IOException;
@@ -22,6 +25,7 @@ public class TimeAudioPlayer {
 
     public static final String PREFS_NAME = "TalkingClockPrefs";
     public static final String KEY_VOLUME_STREAM = "volumeStream";
+    public static final String KEY_VIBRATE_ENABLED = "vibrateEnabled";
 
     public static final String VOLUME_ALARM = "alarm";
     public static final String VOLUME_SYSTEM = "system";
@@ -44,6 +48,7 @@ public class TimeAudioPlayer {
     private static final String FILE_OH = "oh.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
+    private static final long VIBRATE_DURATION_MS = 50L;
 
     public interface OnCompleteListener {
         void onComplete();
@@ -99,6 +104,49 @@ public class TimeAudioPlayer {
         }
         SharedPreferences prefs = target.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return normalizeVolumeStream(prefs.getString(KEY_VOLUME_STREAM, VOLUME_MEDIA));
+    }
+
+    private boolean isVibrateEnabled(Context ctx) {
+        Context target = (ctx != null) ? ctx.getApplicationContext() : this.context;
+        if (target == null) {
+            return true;
+        }
+        SharedPreferences prefs = target.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return prefs.getBoolean(KEY_VIBRATE_ENABLED, true);
+    }
+
+    private void triggerVibrateIfEnabled(Context ctx) {
+        if (!isVibrateEnabled(ctx)) {
+            return;
+        }
+        Context target = (ctx != null) ? ctx.getApplicationContext() : this.context;
+        if (target == null) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) target.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) {
+                    Vibrator v = vm.getDefaultVibrator();
+                    if (v != null && v.hasVibrator()) {
+                        v.vibrate(VibrationEffect.createOneShot(VIBRATE_DURATION_MS, VibrationEffect.DEFAULT_AMPLITUDE));
+                    }
+                }
+            } else {
+                @SuppressWarnings("deprecation")
+                Vibrator v = (Vibrator) target.getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null && v.hasVibrator()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        v.vibrate(VibrationEffect.createOneShot(VIBRATE_DURATION_MS, VibrationEffect.DEFAULT_AMPLITUDE));
+                    } else {
+                        @SuppressWarnings("deprecation")
+                        long ignored = VIBRATE_DURATION_MS;
+                        v.vibrate(VIBRATE_DURATION_MS);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private int resolveLegacyStreamType(String streamMode) {
@@ -502,6 +550,9 @@ public class TimeAudioPlayer {
                         }
                     }
 
+                    if (idx == 0) {
+                        triggerVibrateIfEnabled(ctx);
+                    }
                     active.start();
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
@@ -577,6 +628,7 @@ public class TimeAudioPlayer {
                     return true;
                 });
 
+                triggerVibrateIfEnabled(ctx);
                 mp.start();
             } catch (IOException | RuntimeException e) {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
