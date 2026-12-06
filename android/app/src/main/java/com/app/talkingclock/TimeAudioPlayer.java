@@ -50,9 +50,9 @@ public class TimeAudioPlayer {
     private static final String FILE_OCLOCK = "o'clock.mp3";
     private static final String FILE_OH = "oh.mp3";
     private static final String FILE_ZERO = "0.mp3";
+    private static final String FILE_THOUSAND = "thousand.mp3";
     private static final String FILE_TODAY_IS = "today is.mp3";
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
-    private static final String FILE_THOUSAND = "thousand.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
@@ -68,28 +68,21 @@ public class TimeAudioPlayer {
     }
 
     private Context context;
+    private AudioManager audioManager;
+    private AudioFocusRequest audioFocusRequest;
+    private boolean hasAudioFocus = false;
     private MediaPlayer playerA;
     private MediaPlayer playerB;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
 
-    private AudioManager audioManager;
-    private AudioFocusRequest audioFocusRequest;
-    private boolean hasAudioFocus = false;
-    private final AudioManager.OnAudioFocusChangeListener audioFocusChangeListener = new AudioManager.OnAudioFocusChangeListener() {
-        @Override
-        public void onAudioFocusChange(int focusChange) {
-            if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
-                hasAudioFocus = false;
-            } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-                    || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-                applyActivePlayersVolume();
-            } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN
-                    || focusChange == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
-                    || focusChange == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) {
-                hasAudioFocus = true;
-                applyActivePlayersVolume();
-            }
+    private final AudioManager.OnAudioFocusChangeListener audioFocusChangeListener = focusChange -> {
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+            hasAudioFocus = false;
+        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN
+                || focusChange == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                || focusChange == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) {
+            hasAudioFocus = true;
         }
     };
 
@@ -109,9 +102,9 @@ public class TimeAudioPlayer {
     private Context resolveContext(Context ctx) {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
-            if (this.audioManager == null) {
-                this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
-            }
+        }
+        if (this.context != null && this.audioManager == null) {
+            this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
         }
         return this.context;
     }
@@ -148,7 +141,7 @@ public class TimeAudioPlayer {
         return prefs.getBoolean(KEY_VIBRATE_ENABLED, true);
     }
 
-    public boolean isFullDateMode(Context ctx) {
+    private boolean isFullDateMode(Context ctx) {
         Context target = (ctx != null) ? ctx.getApplicationContext() : this.context;
         if (target == null) {
             return true;
@@ -157,7 +150,7 @@ public class TimeAudioPlayer {
         return prefs.getBoolean(KEY_DATE_FULL_MODE, true);
     }
 
-    public boolean isCombineTimeAndDate(Context ctx) {
+    private boolean isCombineTimeAndDate(Context ctx) {
         Context target = (ctx != null) ? ctx.getApplicationContext() : this.context;
         if (target == null) {
             return false;
@@ -258,96 +251,49 @@ public class TimeAudioPlayer {
         return builder.build();
     }
 
-    private float computeNormalizedStreamVolume(Context ctx) {
-        Context target = (ctx != null) ? ctx.getApplicationContext() : this.context;
-        if (target == null) {
-            return 1.0f;
-        }
-        AudioManager am = (this.audioManager != null)
-                ? this.audioManager
-                : (AudioManager) target.getSystemService(Context.AUDIO_SERVICE);
-        if (am == null) {
-            return 1.0f;
-        }
-        String streamMode = getSelectedVolumeStream(target);
-        int legacyStream = resolveLegacyStreamType(streamMode);
-        int cur = am.getStreamVolume(legacyStream);
-        int max = am.getStreamMaxVolume(legacyStream);
-        if (max <= 0) {
-            return 1.0f;
-        }
-        if (cur <= 0) {
-            int mediaCur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-            int mediaMax = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-            if (mediaMax > 0 && mediaCur > 0) {
-                return Math.min(1.0f, Math.max(0.25f, (float) mediaCur / (float) mediaMax));
-            }
-            return 0.85f;
-        }
-        return Math.min(1.0f, Math.max(0.15f, (float) cur / (float) max));
-    }
-
-    private void applyActivePlayersVolume() {
-        float vol = computeNormalizedStreamVolume(this.context);
-        if (playerA != null) {
-            try {
-                playerA.setVolume(vol, vol);
-            } catch (IllegalStateException ignored) {
-            }
-        }
-        if (playerB != null) {
-            try {
-                playerB.setVolume(vol, vol);
-            } catch (IllegalStateException ignored) {
-            }
-        }
-    }
-
-    private void requestSafeAudioFocus(Context ctx) {
+    private void requestFocusForContext(Context ctx) {
         Context target = resolveContext(ctx);
-        if (target == null) {
-            return;
-        }
-        AudioManager am = this.audioManager;
-        if (am == null || hasAudioFocus) {
+        if (target == null || audioManager == null || hasAudioFocus) {
             return;
         }
         int focusGain = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                AudioFocusRequest.Builder builder = new AudioFocusRequest.Builder(focusGain)
+                AudioFocusRequest.Builder reqBuilder = new AudioFocusRequest.Builder(focusGain)
                         .setAudioAttributes(buildAudioAttributesForContext(target))
                         .setAcceptsDelayedFocusGain(true)
                         .setWillPauseWhenDucked(false)
                         .setOnAudioFocusChangeListener(audioFocusChangeListener, mainHandler);
-                audioFocusRequest = builder.build();
-                int res = am.requestAudioFocus(audioFocusRequest);
+                audioFocusRequest = reqBuilder.build();
+                int res = audioManager.requestAudioFocus(audioFocusRequest);
                 hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                         || res == AudioManager.AUDIOFOCUS_REQUEST_DELAYED);
             } else {
                 @SuppressWarnings("deprecation")
-                int res = am.requestAudioFocus(audioFocusChangeListener, resolveLegacyStreamType(getSelectedVolumeStream(target)), focusGain);
+                int res = audioManager.requestAudioFocus(
+                        audioFocusChangeListener,
+                        resolveLegacyStreamType(getSelectedVolumeStream(target)),
+                        focusGain
+                );
                 hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
             }
         } catch (Throwable ignored) {
         }
     }
 
-    private void releaseSafeAudioFocus() {
-        AudioManager am = this.audioManager;
-        if (am == null) {
-            hasAudioFocus = false;
+    private void abandonFocusSafely() {
+        if (audioManager == null) {
             return;
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (audioFocusRequest != null) {
-                    am.abandonAudioFocusRequest(audioFocusRequest);
+                    audioManager.abandonAudioFocusRequest(audioFocusRequest);
                     audioFocusRequest = null;
                 }
             } else {
                 @SuppressWarnings("deprecation")
-                int ignored = am.abandonAudioFocus(audioFocusChangeListener);
+                int ignored = audioManager.abandonAudioFocus(audioFocusChangeListener);
             }
         } catch (Throwable ignored) {
         }
@@ -466,20 +412,19 @@ public class TimeAudioPlayer {
         }
         int token = ++playbackToken;
         String alarmPath = resolveAlarmAssetPath(alarmName);
-        Calendar now = Calendar.getInstance();
         List<String> fullQueue = new ArrayList<>();
         if (alarmPath != null) {
             fullQueue.add(alarmPath);
             fullQueue.add(alarmPath);
         }
-        fullQueue.addAll(buildTimeQueue(now, is24Hour, includeIntro, speechStyle));
+        fullQueue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
         if (isCombineTimeAndDate(resolved)) {
-            fullQueue.addAll(buildDateQueueRose(now, isFullDateMode(resolved)));
+            fullQueue.addAll(buildDateQueueRose(Calendar.getInstance(), isFullDateMode(resolved)));
         }
 
         if (fullQueue.isEmpty()) {
             releasePlayersOnly();
-            releaseSafeAudioFocus();
+            abandonFocusSafely();
             notifyComplete(listener);
             return;
         }
@@ -498,33 +443,13 @@ public class TimeAudioPlayer {
         }
 
         int token = ++playbackToken;
-        Calendar now = Calendar.getInstance();
-        List<String> queue = new ArrayList<>(buildTimeQueue(now, is24Hour, includeIntro, speechStyle));
+        List<String> queue = new ArrayList<>(buildTimeQueue(is24Hour, includeIntro, speechStyle));
         if (isCombineTimeAndDate(resolved)) {
-            queue.addAll(buildDateQueueRose(now, isFullDateMode(resolved)));
+            queue.addAll(buildDateQueueRose(Calendar.getInstance(), isFullDateMode(resolved)));
         }
         if (queue.isEmpty()) {
             releasePlayersOnly();
-            releaseSafeAudioFocus();
-            notifyComplete(listener);
-            return;
-        }
-        playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
-    }
-
-    public void speakCurrentDate(Context ctx, boolean fullDateMode, OnCompleteListener listener) {
-        Context resolved = resolveContext(ctx);
-        if (resolved == null) {
-            notifyComplete(listener);
-            return;
-        }
-
-        int token = ++playbackToken;
-        Calendar now = Calendar.getInstance();
-        List<String> queue = buildDateQueueRose(now, fullDateMode);
-        if (queue.isEmpty()) {
-            releasePlayersOnly();
-            releaseSafeAudioFocus();
+            abandonFocusSafely();
             notifyComplete(listener);
             return;
         }
@@ -543,7 +468,6 @@ public class TimeAudioPlayer {
         }
 
         int token = ++playbackToken;
-        Calendar now = Calendar.getInstance();
         List<String> queue = new ArrayList<>();
         int chimeTransitionIndex = -1;
 
@@ -555,14 +479,14 @@ public class TimeAudioPlayer {
             }
         }
 
-        queue.addAll(buildTimeQueue(now, is24Hour, includeIntro, speechStyle));
+        queue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
         if (isCombineTimeAndDate(resolved)) {
-            queue.addAll(buildDateQueueRose(now, isFullDateMode(resolved)));
+            queue.addAll(buildDateQueueRose(Calendar.getInstance(), isFullDateMode(resolved)));
         }
 
         if (queue.isEmpty()) {
             releasePlayersOnly();
-            releaseSafeAudioFocus();
+            abandonFocusSafely();
             notifyComplete(listener);
             return;
         }
@@ -571,7 +495,26 @@ public class TimeAudioPlayer {
         playQueueSeamless(resolved, queue, chimeTransitionIndex, gapAfterChime, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
-    private List<String> buildTimeQueue(Calendar now, boolean is24Hour, boolean includeIntro, String speechStyle) {
+    public void speakCurrentDate(Context ctx, boolean fullDateMode, OnCompleteListener listener) {
+        Context resolved = resolveContext(ctx);
+        if (resolved == null) {
+            notifyComplete(listener);
+            return;
+        }
+
+        int token = ++playbackToken;
+        List<String> queue = buildDateQueueRose(Calendar.getInstance(), fullDateMode);
+        if (queue.isEmpty()) {
+            releasePlayersOnly();
+            abandonFocusSafely();
+            notifyComplete(listener);
+            return;
+        }
+        playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
+    }
+
+    private List<String> buildTimeQueue(boolean is24Hour, boolean includeIntro, String speechStyle) {
+        Calendar now = Calendar.getInstance();
         int rawHour = now.get(Calendar.HOUR_OF_DAY);
         int minute = now.get(Calendar.MINUTE);
 
@@ -586,8 +529,13 @@ public class TimeAudioPlayer {
         }
 
         if (is24Hour) {
-            items.add(VOICE_FOLDER + "/" + rawHour + ".mp3");
-            items.add(VOICE_FOLDER + "/" + FILE_HOURS);
+            if (rawHour == 0) {
+                items.add(VOICE_FOLDER + "/" + FILE_ZERO);
+                items.add(VOICE_FOLDER + "/" + FILE_HOURS);
+            } else {
+                items.add(VOICE_FOLDER + "/" + rawHour + ".mp3");
+                items.add(VOICE_FOLDER + "/" + FILE_HOURS);
+            }
 
             if (minute > 0) {
                 items.add(VOICE_FOLDER + "/" + FILE_ON);
@@ -624,7 +572,7 @@ public class TimeAudioPlayer {
     public List<String> buildDateQueueRose(Calendar cal, boolean fullDateMode) {
         List<String> items = new ArrayList<>();
         if (cal == null) {
-            return items;
+            cal = Calendar.getInstance();
         }
 
         String dayOfWeekFile = getDayOfWeekFile(cal.get(Calendar.DAY_OF_WEEK));
@@ -641,9 +589,10 @@ public class TimeAudioPlayer {
             items.add(VOICE_FOLDER + "/" + dayOfWeekFile);
         }
 
-        String dayNumFile = getDayNumberFile(cal.get(Calendar.DAY_OF_MONTH));
-        if (dayNumFile != null) {
-            items.add(VOICE_FOLDER + "/" + dayNumFile);
+        int dayOfMonth = cal.get(Calendar.DAY_OF_MONTH);
+        String ordinalDayFile = getOrdinalDayFile(dayOfMonth);
+        if (ordinalDayFile != null) {
+            items.add(VOICE_FOLDER + "/" + ordinalDayFile);
         }
 
         String monthFile = getMonthFile(cal.get(Calendar.MONTH));
@@ -657,9 +606,6 @@ public class TimeAudioPlayer {
     }
 
     private void appendYearFiles(List<String> items, int year) {
-        if (year <= 0) {
-            return;
-        }
         int thousands = year / 1000;
         int remainder = year % 1000;
         if (thousands > 0) {
@@ -671,8 +617,8 @@ public class TimeAudioPlayer {
         }
     }
 
-    private String getDayOfWeekFile(int calendarDayOfWeek) {
-        switch (calendarDayOfWeek) {
+    private String getDayOfWeekFile(int dayOfWeek) {
+        switch (dayOfWeek) {
             case Calendar.MONDAY:
                 return "monday.mp3";
             case Calendar.TUESDAY:
@@ -691,37 +637,56 @@ public class TimeAudioPlayer {
         }
     }
 
-    private String getDayNumberFile(int dayOfMonth) {
-        if (dayOfMonth < 1 || dayOfMonth > 31) {
-            return null;
+    private String getOrdinalDayFile(int dayOfMonth) {
+        switch (dayOfMonth) {
+            case 1: return "first.mp3";
+            case 2: return "second.mp3";
+            case 3: return "third.mp3";
+            case 4: return "fourth.mp3";
+            case 5: return "fifth.mp3";
+            case 6: return "sixth.mp3";
+            case 7: return "seventh.mp3";
+            case 8: return "eighth.mp3";
+            case 9: return "ninth.mp3";
+            case 10: return "tenth.mp3";
+            case 11: return "eleventh.mp3";
+            case 12: return "twelfth.mp3";
+            case 13: return "thirteenth.mp3";
+            case 14: return "fourteenth.mp3";
+            case 15: return "fifteenth.mp3";
+            case 16: return "sixteenth.mp3";
+            case 17: return "seventeenth.mp3";
+            case 18: return "eighteenth.mp3";
+            case 19: return "nineteenth.mp3";
+            case 20: return "twentieth.mp3";
+            case 21: return "twentyfirst.mp3";
+            case 22: return "twentysecond.mp3";
+            case 23: return "twentythird.mp3";
+            case 24: return "twentyfourth.mp3";
+            case 25: return "twentyfifth.mp3";
+            case 26: return "twentysixth.mp3";
+            case 27: return "twentyseventh.mp3";
+            case 28: return "twentyeighth.mp3";
+            case 29: return "twentyninth.mp3";
+            case 30: return "thirtieth.mp3";
+            case 31: return "thirtyfirst.mp3";
+            default: return null;
         }
-        return dayOfMonth + ".mp3";
     }
 
     private String getMonthFile(int calendarMonth) {
         switch (calendarMonth) {
-            case Calendar.JANUARY:
-                return "january.mp3";
-            case Calendar.FEBRUARY:
-                return "february.mp3";
-            case Calendar.MARCH:
-                return "march.mp3";
-            case Calendar.APRIL:
-                return "april.mp3";
-            case Calendar.MAY:
-                return "may.mp3";
-            case Calendar.JUNE:
-                return "june.mp3";
-            case Calendar.JULY:
-                return "july.mp3";
-            case Calendar.AUGUST:
-                return "august.mp3";
-            case Calendar.SEPTEMBER:
-                return "september.mp3";
-            case Calendar.OCTOBER:
-                return "october.mp3";
-            case Calendar.NOVEMBER:
-                return "november.mp3";
+            case Calendar.JANUARY: return "january.mp3";
+            case Calendar.FEBRUARY: return "february.mp3";
+            case Calendar.MARCH: return "march.mp3";
+            case Calendar.APRIL: return "april.mp3";
+            case Calendar.MAY: return "may.mp3";
+            case Calendar.JUNE: return "june.mp3";
+            case Calendar.JULY: return "july.mp3";
+            case Calendar.AUGUST: return "august.mp3";
+            case Calendar.SEPTEMBER: return "september.mp3";
+            case Calendar.OCTOBER: return "october.mp3";
+            case Calendar.NOVEMBER: return "november.mp3";
             case Calendar.DECEMBER:
             default:
                 return "december.mp3";
@@ -731,17 +696,15 @@ public class TimeAudioPlayer {
     private void applyAudioAttributes(Context ctx, MediaPlayer mp) {
         String streamMode = getSelectedVolumeStream(ctx);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            AudioAttributes.Builder builder = new AudioAttributes.Builder()
+            AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(resolveUsageType(streamMode))
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH);
-            if (VOLUME_ALARM.equals(streamMode)) {
-                builder.setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED);
-            }
-            mp.setAudioAttributes(builder.build());
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build();
+            mp.setAudioAttributes(attrs);
         } else {
             @SuppressWarnings("deprecation")
-            int legacy = resolveLegacyStreamType(streamMode);
-            mp.setAudioStreamType(legacy);
+            int legacyStream = resolveLegacyStreamType(streamMode);
+            mp.setAudioStreamType(legacyStream);
         }
     }
 
@@ -767,8 +730,7 @@ public class TimeAudioPlayer {
         } finally {
             afd.close();
         }
-        float vol = computeNormalizedStreamVolume(ctx);
-        mp.setVolume(vol, vol);
+        mp.setVolume(1.0f, 1.0f);
         mp.prepare();
     }
 
@@ -798,14 +760,15 @@ public class TimeAudioPlayer {
         }
         if (queue.isEmpty()) {
             releasePlayersOnly();
-            releaseSafeAudioFocus();
+            abandonFocusSafely();
             if (onAllDone != null) {
                 onAllDone.run();
             }
             return;
         }
 
-        requestSafeAudioFocus(ctx);
+        requestFocusForContext(ctx);
+
         if (playerA == null) playerA = createConfiguredPlayer(ctx);
         if (playerB == null) playerB = createConfiguredPlayer(ctx);
 
@@ -822,7 +785,7 @@ public class TimeAudioPlayer {
                 int idx = indexHolder[0];
                 if (idx >= queue.size()) {
                     releasePlayersOnly();
-                    releaseSafeAudioFocus();
+                    abandonFocusSafely();
                     if (onAllDone != null) {
                         onAllDone.run();
                     }
@@ -842,14 +805,14 @@ public class TimeAudioPlayer {
                     completedOnce[0] = true;
                     if (token != playbackToken) {
                         releasePlayersOnly();
-                        releaseSafeAudioFocus();
+                        abandonFocusSafely();
                         return;
                     }
                     if (shouldPauseAfterThis) {
                         mainHandler.postDelayed(() -> {
                             if (token != playbackToken) {
                                 releasePlayersOnly();
-                                releaseSafeAudioFocus();
+                                abandonFocusSafely();
                                 return;
                             }
                             run();
@@ -930,8 +893,8 @@ public class TimeAudioPlayer {
             if (token != null && token != playbackToken) {
                 return;
             }
+            requestFocusForContext(ctx);
             try {
-                requestSafeAudioFocus(ctx);
                 if (playerA == null) playerA = createConfiguredPlayer(ctx);
                 MediaPlayer mp = playerA;
                 configureAndLoadPlayer(ctx, mp, assetPath);
@@ -940,12 +903,11 @@ public class TimeAudioPlayer {
                 mp.setOnCompletionListener(player -> {
                     if (completedOnce[0]) return;
                     completedOnce[0] = true;
+                    abandonFocusSafely();
                     if (token != null && token != playbackToken) {
                         releasePlayersOnly();
-                        releaseSafeAudioFocus();
                         return;
                     }
-                    releaseSafeAudioFocus();
                     if (onDone != null) {
                         onDone.onFinished(true, null);
                     }
@@ -957,7 +919,7 @@ public class TimeAudioPlayer {
                     if (completedOnce[0]) return true;
                     completedOnce[0] = true;
                     releasePlayersOnly();
-                    releaseSafeAudioFocus();
+                    abandonFocusSafely();
                     if (token == null || token == playbackToken) {
                         if (onDone != null) {
                             onDone.onFinished(!strictStartCheck, err);
@@ -972,7 +934,7 @@ public class TimeAudioPlayer {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
                 Log.e(TAG, "Failed to play asset: " + assetPath + " -> " + err, e);
                 releasePlayersOnly();
-                releaseSafeAudioFocus();
+                abandonFocusSafely();
                 if (token == null || token == playbackToken) {
                     if (onDone != null) {
                         onDone.onFinished(!strictStartCheck, err);
@@ -1016,7 +978,7 @@ public class TimeAudioPlayer {
         mainHandler.removeCallbacksAndMessages(null);
         cancelVibratorSafely();
         releasePlayersOnly();
-        releaseSafeAudioFocus();
+        abandonFocusSafely();
     }
 
     public void release() {
