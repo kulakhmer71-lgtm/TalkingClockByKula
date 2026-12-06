@@ -418,9 +418,6 @@ public class TimeAudioPlayer {
             fullQueue.add(alarmPath);
         }
         fullQueue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
-        if (isCombineTimeAndDate(resolved)) {
-            fullQueue.addAll(buildDateQueueRose(Calendar.getInstance(), isFullDateMode(resolved)));
-        }
 
         if (fullQueue.isEmpty()) {
             releasePlayersOnly();
@@ -576,10 +573,16 @@ public class TimeAudioPlayer {
         }
 
         String dayOfWeekFile = getDayOfWeekFile(cal.get(Calendar.DAY_OF_WEEK));
+        int dayOfMonth = cal.get(Calendar.DAY_OF_MONTH);
+        String ordinalDayFile = getOrdinalDayFile(dayOfMonth);
+
         if (!fullDateMode) {
             items.add(VOICE_FOLDER + "/" + FILE_TODAY_IS);
             if (dayOfWeekFile != null) {
                 items.add(VOICE_FOLDER + "/" + dayOfWeekFile);
+            }
+            if (ordinalDayFile != null) {
+                items.add(VOICE_FOLDER + "/" + ordinalDayFile);
             }
             return items;
         }
@@ -588,9 +591,6 @@ public class TimeAudioPlayer {
         if (dayOfWeekFile != null) {
             items.add(VOICE_FOLDER + "/" + dayOfWeekFile);
         }
-
-        int dayOfMonth = cal.get(Calendar.DAY_OF_MONTH);
-        String ordinalDayFile = getOrdinalDayFile(dayOfMonth);
         if (ordinalDayFile != null) {
             items.add(VOICE_FOLDER + "/" + ordinalDayFile);
         }
