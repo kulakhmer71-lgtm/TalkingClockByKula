@@ -8,7 +8,7 @@ import android.os.PowerManager;
 public class ClockAlarmReceiver extends BroadcastReceiver {
 
     public static final String EXTRA_ALARM_SOUND_PATH = "extra_alarm_sound_path";
-    private static final String DEFAULT_CHIME_ASSET = "audio/chimes/chime_bell.mp3";
+    private static final long WAKE_LOCK_TIMEOUT_MS = 35_000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -16,17 +16,21 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
         Context appContext = context.getApplicationContext();
-        PowerManager pm = (PowerManager) appContext.getSystemService(Context.POWER_SERVICE);
+        PowerManager powerManager = (PowerManager) appContext.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wakeLock = null;
-        if (pm != null) {
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClockDate:AlarmWakeLock");
-            wakeLock.acquire(30_000L);
+        if (powerManager != null) {
+            wakeLock = powerManager.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK,
+                    "TalkingClockDate:AlarmWakeLock"
+            );
+            wakeLock.setReferenceCounted(false);
+            wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS);
         }
 
         final PowerManager.WakeLock finalWakeLock = wakeLock;
         String alarmAsset = intent != null ? intent.getStringExtra(EXTRA_ALARM_SOUND_PATH) : null;
         if (alarmAsset == null || alarmAsset.trim().isEmpty()) {
-            alarmAsset = DEFAULT_CHIME_ASSET;
+            alarmAsset = TimeAudioPlayer.DEFAULT_CHIME_PATH;
         }
 
         TimeAudioPlayer player = new TimeAudioPlayer(appContext);
