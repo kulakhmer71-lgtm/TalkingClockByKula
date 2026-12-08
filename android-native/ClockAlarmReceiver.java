@@ -12,7 +12,15 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public class ClockAlarmReceiver extends BroadcastReceiver {
 
@@ -37,15 +45,22 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String KEY_ALARM_MINUTE = "alarmMinute";
 
     public static final String KEY_DATE_SCHEDULE_HOUR = "dateScheduleHour";
+    public static final String KEY_DATE_SCHEDULE_MINUTE = "dateScheduleMinute";
     public static final String KEY_DATE_SCHEDULE_TIMES_PER_DAY = "dateScheduleTimesPerDay";
+
+    public static final String KEY_CUSTOM_REMINDERS_JSON = "customTtsRemindersJson";
+    public static final String KEY_BATTERY_REMINDERS_JSON = "unlimitedBatteryRemindersJson";
+    public static final String KEY_TRIGGERED_BATTERY_LEVELS = "triggeredBatteryLevels";
 
     public static final String ACTION_PERIODIC_SPEAK = "com.app.talkingclock.ACTION_PERIODIC_SPEAK";
     public static final String ACTION_CUSTOM_ALARM = "com.app.talkingclock.ACTION_CUSTOM_ALARM";
     public static final String ACTION_SCHEDULED_DATE = "com.app.talkingclock.ACTION_SCHEDULED_DATE";
+    public static final String ACTION_CUSTOM_TTS_REMINDER = "com.app.talkingclock.ACTION_CUSTOM_TTS_REMINDER";
 
     private static final int REQ_PERIODIC = 1001;
     private static final int REQ_CUSTOM_ALARM = 1002;
     private static final int REQ_SCHEDULED_DATE = 1003;
+    private static final int REQ_CUSTOM_TTS_REMINDER = 1004;
     private static final int REQ_SHOW_APP = 1099;
 
     private static final long ONE_MINUTE_MS = 60_000L;
@@ -57,6 +72,131 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static PowerManager.WakeLock activeAlarmWakeLock;
     private static BroadcastReceiver activeScreenReceiver;
     private static Context activeScreenReceiverContext;
+
+    public static class CustomTtsReminderItem {
+        public final String id;
+        public final int hour;
+        public final int minute;
+        public final String message;
+        public final String language;
+        public final boolean enabled;
+
+        public CustomTtsReminderItem(String id, int hour, int minute, String message, String language, boolean enabled) {
+            this.id = id;
+            this.hour = Math.max(0, Math.min(23, hour));
+            this.minute = Math.max(0, Math.min(59, minute));
+            this.message = (message != null) ? message : "";
+            this.language = (language != null && !language.trim().isEmpty()) ? language.trim() : TimeAudioPlayer.TTS_LANG_AUTO;
+            this.enabled = enabled;
+        }
+    }
+
+    public static class BatteryReminderItem {
+        public final String id;
+        public final int percentage;
+        public final String message;
+        public final String language;
+        public final boolean enabled;
+
+        public BatteryReminderItem(String id, int percentage, String message, String language, boolean enabled) {
+            this.id = id;
+            this.percentage = Math.max(1, Math.min(100, percentage));
+            this.message = (message != null) ? message : "";
+            this.language = (language != null && !language.trim().isEmpty()) ? language.trim() : TimeAudioPlayer.TTS_LANG_AUTO;
+            this.enabled = enabled;
+        }
+    }
+
+    public static List<CustomTtsReminderItem> loadCustomReminders(SharedPreferences prefs) {
+        List<CustomTtsReminderItem> out = new ArrayList<>();
+        if (prefs == null) return out;
+        String raw = prefs.getString(KEY_CUSTOM_REMINDERS_JSON, "[]");
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String id = o.optString("id", "rem_" + i);
+                int h = o.optInt("hour", 8);
+                int m = o.optInt("minute", 0);
+                String msg = o.optString("message", "");
+                String lang = o.optString("language", TimeAudioPlayer.TTS_LANG_AUTO);
+                boolean en = o.optBoolean("enabled", true);
+                out.add(new CustomTtsReminderItem(id, h, m, msg, lang, en));
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    public static void saveCustomReminders(SharedPreferences prefs, List<CustomTtsReminderItem> items) {
+        if (prefs == null) return;
+        JSONArray arr = new JSONArray();
+        if (items != null) {
+            for (CustomTtsReminderItem item : items) {
+                if (item == null) continue;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("id", item.id);
+                    o.put("hour", item.hour);
+                    o.put("minute", item.minute);
+                    o.put("message", item.message);
+                    o.put("language", item.language);
+                    o.put("enabled", item.enabled);
+                    arr.put(o);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        prefs.edit().putString(KEY_CUSTOM_REMINDERS_JSON, arr.toString()).apply();
+    }
+
+    public static List<BatteryReminderItem> loadBatteryReminders(SharedPreferences prefs) {
+        List<BatteryReminderItem> out = new ArrayList<>();
+        if (prefs == null) return out;
+        String raw = prefs.getString(KEY_BATTERY_REMINDERS_JSON, "[]");
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String id = o.optString("id", "bat_" + i);
+                int pct = o.optInt("percentage", 20);
+                String msg = o.optString("message", "");
+                String lang = o.optString("language", TimeAudioPlayer.TTS_LANG_AUTO);
+                boolean en = o.optBoolean("enabled", true);
+                out.add(new BatteryReminderItem(id, pct, msg, lang, en));
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    public static void saveBatteryReminders(SharedPreferences prefs, List<BatteryReminderItem> items) {
+        if (prefs == null) return;
+        JSONArray arr = new JSONArray();
+        if (items != null) {
+            for (BatteryReminderItem item : items) {
+                if (item == null) continue;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("id", item.id);
+                    o.put("percentage", item.percentage);
+                    o.put("message", item.message);
+                    o.put("language", item.language);
+                    o.put("enabled", item.enabled);
+                    arr.put(o);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        prefs.edit().putString(KEY_BATTERY_REMINDERS_JSON, arr.toString()).apply();
+    }
+
+    private static boolean isPhoneTtsEnabled(Context appCtx, SharedPreferences prefs) {
+        String eng = prefs.getString(TimeAudioPlayer.KEY_VOICE_ENGINE, TimeAudioPlayer.ENGINE_TIME_VOICE);
+        return TimeAudioPlayer.ENGINE_PHONE_TTS.equals(TimeAudioPlayer.normalizeVoiceEngine(eng));
+    }
 
     private static boolean isScreenStopAction(String action) {
         return Intent.ACTION_SCREEN_ON.equals(action)
@@ -74,16 +214,24 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String action = (intent != null) ? intent.getAction() : null;
 
+        if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
+            handleBatteryChanged(appCtx, prefs, intent);
+            return;
+        }
+
         int interval = prefs.getInt(KEY_INTERVAL, 60);
         boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
         int dateTimesPerDay = Math.max(0, Math.min(4, prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
         int dateStartHour = Math.max(0, Math.min(23, prefs.getInt(KEY_DATE_SCHEDULE_HOUR, 8)));
+        int dateStartMin = Math.max(0, Math.min(55, prefs.getInt(KEY_DATE_SCHEDULE_MINUTE, 0)));
+        boolean hasEnabledCustomReminders = hasEnabledCustomReminders(prefs);
+        boolean hasEnabledBatteryReminders = isPhoneTtsEnabled(appCtx, prefs) && hasEnabledBatteryReminders(prefs);
 
-        if (interval > 0 && !isScreenStopAction(action) && !ACTION_SCHEDULED_DATE.equals(action)) {
+        if (interval > 0 && !isScreenStopAction(action) && !ACTION_SCHEDULED_DATE.equals(action) && !ACTION_CUSTOM_TTS_REMINDER.equals(action)) {
             scheduleNextAlarm(appCtx, interval);
         }
 
-        if (interval > 0 || alarmEnabled || dateTimesPerDay > 0) {
+        if (interval > 0 || alarmEnabled || dateTimesPerDay > 0 || hasEnabledCustomReminders || hasEnabledBatteryReminders) {
             try {
                 TalkingClockForegroundService.startOrUpdate(appCtx);
             } catch (Throwable ignored) {
@@ -113,27 +261,44 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     scheduleCustomAlarm(appCtx, hm[0], hm[1]);
                 }
                 if (dateTimesPerDay > 0) {
-                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateTimesPerDay);
+                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay);
                 } else {
                     cancelDateAnnouncement(appCtx);
                 }
+                scheduleNextCustomTtsReminder(appCtx);
                 releaseWakeLock(finalWakeLock);
                 return;
             }
 
             if (ACTION_SCHEDULED_DATE.equals(action)) {
                 if (dateTimesPerDay > 0) {
-                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateTimesPerDay);
-                    boolean fullDate = prefs.getBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, true);
-                    TimeAudioPlayer datePlayer = new TimeAudioPlayer(appCtx);
-                    datePlayer.speakCurrentDate(appCtx, fullDate, () -> {
-                        datePlayer.release();
+                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay);
+                    boolean chimeEnabled = prefs.getBoolean(KEY_CHIME, true);
+                    boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
+                    String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
+                    String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
+                    int chimeNum = chimeEnabled ? parseChimeNumber(chimeSound) : 0;
+
+                    TimeAudioPlayer combinedPlayer = new TimeAudioPlayer(appCtx);
+                    combinedPlayer.playChimeAndSpeakTime(appCtx, chimeNum, is24h, true, speechStyle, true, () -> {
+                        combinedPlayer.release();
                         releaseWakeLock(finalWakeLock);
                     });
                 } else {
                     cancelDateAnnouncement(appCtx);
                     releaseWakeLock(finalWakeLock);
                 }
+                return;
+            }
+
+            if (ACTION_CUSTOM_TTS_REMINDER.equals(action)) {
+                scheduleNextCustomTtsReminder(appCtx);
+                if (!isPhoneTtsEnabled(appCtx, prefs)) {
+                    releaseWakeLock(finalWakeLock);
+                    return;
+                }
+                List<CustomTtsReminderItem> dueItems = collectDueCustomRemindersNow(prefs);
+                speakCustomReminderQueueSequential(appCtx, dueItems, 0, () -> releaseWakeLock(finalWakeLock));
                 return;
             }
 
@@ -174,7 +339,168 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
     }
 
+    private static boolean hasEnabledCustomReminders(SharedPreferences prefs) {
+        for (CustomTtsReminderItem item : loadCustomReminders(prefs)) {
+            if (item.enabled && !item.message.trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasEnabledBatteryReminders(SharedPreferences prefs) {
+        for (BatteryReminderItem item : loadBatteryReminders(prefs)) {
+            if (item.enabled && !item.message.trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<CustomTtsReminderItem> collectDueCustomRemindersNow(SharedPreferences prefs) {
+        Calendar now = Calendar.getInstance();
+        int curH = now.get(Calendar.HOUR_OF_DAY);
+        int curM = now.get(Calendar.MINUTE);
+        List<CustomTtsReminderItem> due = new ArrayList<>();
+        for (CustomTtsReminderItem item : loadCustomReminders(prefs)) {
+            if (item.enabled && !item.message.trim().isEmpty() && item.hour == curH && item.minute == curM) {
+                due.add(item);
+            }
+        }
+        return due;
+    }
+
+    private static void speakCustomReminderQueueSequential(
+            Context appCtx,
+            List<CustomTtsReminderItem> items,
+            int idx,
+            Runnable onAllDone
+    ) {
+        if (items == null || idx >= items.size()) {
+            if (onAllDone != null) {
+                onAllDone.run();
+            }
+            return;
+        }
+        CustomTtsReminderItem item = items.get(idx);
+        TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
+        player.speakCustomReminderText(appCtx, item.message, item.language, () -> {
+            player.release();
+            speakCustomReminderQueueSequential(appCtx, items, idx + 1, onAllDone);
+        });
+    }
+
+    private static void handleBatteryChanged(Context appCtx, SharedPreferences prefs, Intent intent) {
+        int level = intent.getIntExtra("level", -1);
+        int scale = intent.getIntExtra("scale", 100);
+        int status = intent.getIntExtra("status", -1);
+        boolean isCharging = (status == 2 || status == 5);
+        if (level < 0 || scale <= 0) {
+            return;
+        }
+        int pct = (level * 100) / scale;
+
+        Set<String> prevTriggered = new HashSet<>(prefs.getStringSet(KEY_TRIGGERED_BATTERY_LEVELS, new HashSet<>()));
+        Set<String> updatedTriggered = new HashSet<>();
+        for (String sPct : prevTriggered) {
+            try {
+                int oldP = Integer.parseInt(sPct);
+                if (pct <= oldP && !isCharging) {
+                    updatedTriggered.add(sPct);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+
+        if (!isPhoneTtsEnabled(appCtx, prefs)) {
+            prefs.edit().putStringSet(KEY_TRIGGERED_BATTERY_LEVELS, updatedTriggered).apply();
+            return;
+        }
+
+        List<BatteryReminderItem> matching = new ArrayList<>();
+        for (BatteryReminderItem item : loadBatteryReminders(prefs)) {
+            if (!item.enabled || item.message.trim().isEmpty()) {
+                continue;
+            }
+            String key = String.valueOf(item.percentage);
+            boolean reached = (pct <= item.percentage);
+            if (reached && !updatedTriggered.contains(key)) {
+                updatedTriggered.add(key);
+                matching.add(item);
+            }
+        }
+
+        prefs.edit().putStringSet(KEY_TRIGGERED_BATTERY_LEVELS, updatedTriggered).apply();
+
+        if (!matching.isEmpty()) {
+            List<CustomTtsReminderItem> asQueue = new ArrayList<>();
+            for (BatteryReminderItem b : matching) {
+                asQueue.add(new CustomTtsReminderItem(b.id, 0, 0, b.message, b.language, true));
+            }
+            speakCustomReminderQueueSequential(appCtx, asQueue, 0, null);
+        }
+    }
+
+    public static void scheduleNextCustomTtsReminder(Context context) {
+        if (context == null) {
+            return;
+        }
+        Context appCtx = context.getApplicationContext();
+        AlarmManager am = (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) {
+            return;
+        }
+
+        Intent intent = new Intent(appCtx, ClockAlarmReceiver.class);
+        intent.setAction(ACTION_CUSTOM_TTS_REMINDER);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pi = PendingIntent.getBroadcast(appCtx, REQ_CUSTOM_TTS_REMINDER, intent, flags);
+        am.cancel(pi);
+
+        SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (!isPhoneTtsEnabled(appCtx, prefs)) {
+            return;
+        }
+
+        List<CustomTtsReminderItem> items = loadCustomReminders(prefs);
+        long nowMs = System.currentTimeMillis();
+        long bestTriggerMs = Long.MAX_VALUE;
+
+        Calendar base = Calendar.getInstance();
+        base.setTimeInMillis(nowMs);
+        base.set(Calendar.SECOND, 0);
+        base.set(Calendar.MILLISECOND, 0);
+
+        for (CustomTtsReminderItem item : items) {
+            if (!item.enabled || item.message.trim().isEmpty()) {
+                continue;
+            }
+            Calendar c = (Calendar) base.clone();
+            c.set(Calendar.HOUR_OF_DAY, item.hour);
+            c.set(Calendar.MINUTE, item.minute);
+            long t = c.getTimeInMillis();
+            if (t <= nowMs + 500L) {
+                c.add(Calendar.DAY_OF_YEAR, 1);
+                t = c.getTimeInMillis();
+            }
+            if (t < bestTriggerMs) {
+                bestTriggerMs = t;
+            }
+        }
+
+        if (bestTriggerMs != Long.MAX_VALUE) {
+            scheduleTrigger(appCtx, am, bestTriggerMs, pi);
+        }
+    }
+
     public static void scheduleNextDateAnnouncement(Context context, int anchorHour24, int timesPerDay) {
+        scheduleNextDateAnnouncement(context, anchorHour24, 0, timesPerDay);
+    }
+
+    public static void scheduleNextDateAnnouncement(Context context, int anchorHour24, int anchorMinute, int timesPerDay) {
         if (context == null) {
             return;
         }
@@ -199,12 +525,13 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
 
         int safeAnchor = Math.max(0, Math.min(23, anchorHour24));
+        int safeMin = Math.max(0, Math.min(59, anchorMinute));
         int stepHours = Math.max(1, 24 / safeTimes);
         long nowMs = System.currentTimeMillis();
 
         Calendar base = Calendar.getInstance();
         base.setTimeInMillis(nowMs);
-        base.set(Calendar.MINUTE, 0);
+        base.set(Calendar.MINUTE, safeMin);
         base.set(Calendar.SECOND, 0);
         base.set(Calendar.MILLISECOND, 0);
 
@@ -403,7 +730,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     return;
                 }
 
-                player.playAlarmTwiceThenSpeakTime(appCtx, selectedAlarm, is24h, true, speechStyle, null);
+                player.playAlarmTwiceThenSpeakTime(appCtx, selectedAlarm, is24h, true, speechStyle, false, null);
 
                 long nextMs = System.currentTimeMillis() + CYCLE_INTERVAL_MS;
                 if (nextMs < endMs) {
@@ -580,7 +907,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         final PowerManager.WakeLock finalWakeLock = wakeLock;
 
         TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
-        player.playChimeAndSpeakTime(appCtx, chimeNum, is24h, true, speechStyle, () -> {
+        player.playChimeAndSpeakTime(appCtx, chimeNum, is24h, true, speechStyle, false, () -> {
             player.release();
             releaseWakeLock(finalWakeLock);
             if (listener != null) {
