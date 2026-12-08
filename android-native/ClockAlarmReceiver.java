@@ -431,25 +431,25 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static void handleBatteryChanged(Context appCtx, SharedPreferences prefs, Intent intent) {
         int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        int plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
         int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
-        boolean isCharging = (status == BatteryManager.BATTERY_STATUS_CHARGING
-                || status == BatteryManager.BATTERY_STATUS_FULL);
+
+        boolean isCharging = (plugged != 0)
+                || (status == BatteryManager.BATTERY_STATUS_CHARGING)
+                || (status == BatteryManager.BATTERY_STATUS_FULL);
+
         if (level < 0 || scale <= 0) {
             return;
         }
         int pct = (level * 100) / scale;
 
-        Set<String> prevTriggered = new HashSet<>(prefs.getStringSet(KEY_TRIGGERED_BATTERY_LEVELS, new HashSet<>()));
-        Set<String> updatedTriggered = new HashSet<>();
-        for (String sPct : prevTriggered) {
-            try {
-                int oldP = Integer.parseInt(sPct);
-                if (pct <= oldP && !isCharging) {
-                    updatedTriggered.add(sPct);
-                }
-            } catch (NumberFormatException ignored) {
-            }
+        if (isCharging) {
+            prefs.edit().putStringSet(KEY_TRIGGERED_BATTERY_LEVELS, new HashSet<>()).apply();
+            return;
         }
+
+        Set<String> prevTriggered = new HashSet<>(prefs.getStringSet(KEY_TRIGGERED_BATTERY_LEVELS, new HashSet<>()));
+        Set<String> updatedTriggered = new HashSet<>(prevTriggered);
 
         List<BatteryReminderItem> matching = new ArrayList<>();
         for (BatteryReminderItem item : loadBatteryReminders(prefs)) {
