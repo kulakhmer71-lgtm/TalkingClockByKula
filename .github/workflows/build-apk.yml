@@ -158,67 +158,6 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
-      - name: Configure localized launcher app names and manifest label
-        run: |
-          mkdir -p android/app/src/main/res/values
-          mkdir -p android/app/src/main/res/values-km
-
-          cat << 'EOF' > android/app/src/main/res/values/strings.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">Talking Clock Date by Kula</string>
-              <string name="title_activity_main">Talking Clock Date by Kula</string>
-              <string name="package_name">com.app.talkingclock</string>
-              <string name="custom_url_scheme">com.app.talkingclock</string>
-          </resources>
-          EOF
-
-          cat << 'EOF' > android/app/src/main/res/values-km/strings.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">&#4982;&#6042;&#6098;&#6047;&#6070;&#6047;&#6021;&#6098;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6016;&#6070;&#6047;&#6024;&#6098;&#6040;&#6070;&#6042;&#6076;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6024;&#6098;&#6040;&#6082;&#6098;&#6044;&#6070;&#6042;&#6026;&#6098;&#6035;&#6098; Kula</string>
-              <string name="title_activity_main">&#4982;&#6042;&#6098;&#6047;&#6070;&#6047;&#6021;&#6098;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6016;&#6070;&#6047;&#6024;&#6098;&#6040;&#6070;&#6042;&#6076;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6024;&#6098;&#6040;&#6082;&#6098;&#6044;&#6070;&#6042;&#6026;&#6098;&#6035;&#6098; Kula</string>
-          </resources>
-          EOF
-
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ]; then
-            node -e '
-              const fs = require("fs");
-              const p = "android/app/src/main/AndroidManifest.xml";
-              let xml = fs.readFileSync(p, "utf8");
-
-              if (/android:label="[^"]*"/.test(xml)) {
-                xml = xml.replace(/android:label="[^"]*"/g, `android:label="@string/app_name"`);
-              } else {
-                xml = xml.replace(/<application\b/, `<application android:label="@string/app_name"`);
-              }
-
-              const hasLauncher = xml.includes("android.intent.category.LAUNCHER");
-              if (!hasLauncher && xml.includes("android.intent.action.MAIN")) {
-                xml = xml.replace(
-                  /<action\s+android:name="android\.intent\.action\.MAIN"\s*\/>/,
-                  `<action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />`
-                );
-              } else if (!hasLauncher && xml.includes("<activity")) {
-                xml = xml.replace(
-                  /(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>)/,
-                  `$1\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>`
-                );
-              }
-
-              if (!xml.includes("TalkingClockForegroundService")) {
-                xml = xml.replace(
-                  /<\/application>/,
-                  `        <service\n            android:name=".TalkingClockForegroundService"\n            android:enabled="true"\n            android:exported="false"\n            android:foregroundServiceType="mediaPlayback" />\n    </application>`
-                );
-              }
-
-              fs.writeFileSync(p, xml, "utf8");
-              console.log("Updated AndroidManifest.xml successfully.");
-            '
-          fi
-
       - name: Set versionCode and versionName
         id: version
         run: |
@@ -249,6 +188,76 @@ jobs:
 
           print(f"Configured versionCode={target_code}, versionName={target_name}")
           PY
+
+      - name: Enforce app name and manifest label after all scripts
+        run: |
+          rm -rf android/app/src/main/res/values-km
+          mkdir -p android/app/src/main/res/values
+
+          cat << 'EOF' > android/app/src/main/res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Talking Clock Date Reminder by Kula</string>
+              <string name="title_activity_main">Talking Clock Date Reminder by Kula</string>
+              <string name="package_name">com.app.talkingclock</string>
+              <string name="custom_url_scheme">com.app.talkingclock</string>
+          </resources>
+          EOF
+
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const targetName = "Talking Clock Date Reminder by Kula";
+
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (entry.name === "strings.xml") {
+                  let xml = fs.readFileSync(full, "utf8");
+                  xml = xml.replace(/(<string\s+name="app_name"[^>]*>)[\s\S]*?(<\/string>)/g, `$1${targetName}$2`);
+                  xml = xml.replace(/(<string\s+name="title_activity_main"[^>]*>)[\s\S]*?(<\/string>)/g, `$1${targetName}$2`);
+                  fs.writeFileSync(full, xml, "utf8");
+                  console.log("Updated strings.xml:", full);
+                }
+              }
+            }
+            walk("android/app/src/main/res");
+
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            if (fs.existsSync(manifestPath)) {
+              let xml = fs.readFileSync(manifestPath, "utf8");
+              if (/android:label="[^"]*"/.test(xml)) {
+                xml = xml.replace(/android:label="[^"]*"/g, `android:label="${targetName}"`);
+              } else {
+                xml = xml.replace(/<application\b/, `<application android:label="${targetName}"`);
+              }
+
+              const hasLauncher = xml.includes("android.intent.category.LAUNCHER");
+              if (!hasLauncher && xml.includes("android.intent.action.MAIN")) {
+                xml = xml.replace(
+                  /<action\s+android:name="android\.intent\.action\.MAIN"\s*\/>/,
+                  `<action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />`
+                );
+              } else if (!hasLauncher && xml.includes("<activity")) {
+                xml = xml.replace(
+                  /(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>)/,
+                  `$1\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>`
+                );
+              }
+
+              if (!xml.includes("TalkingClockForegroundService")) {
+                xml = xml.replace(
+                  /<\/application>/,
+                  `        <service\n            android:name=".TalkingClockForegroundService"\n            android:enabled="true"\n            android:exported="false"\n            android:foregroundServiceType="mediaPlayback" />\n    </application>`
+                );
+              }
+
+              fs.writeFileSync(manifestPath, xml, "utf8");
+              console.log("Updated AndroidManifest.xml label to:", targetName);
+            }
+          '
 
       - name: Decode release keystore and configure signing
         env:
