@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -71,9 +72,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static PowerManager.WakeLock activeAlarmWakeLock;
     private static BroadcastReceiver activeScreenReceiver;
     private static Context activeScreenReceiverContext;
-    private static BroadcastReceiver runtimeBatteryReceiver;
-    private static Context runtimeBatteryReceiverContext;
-    private static boolean isSpeakingBatteryAlert = false;
+
+    private static final Object BATTERY_LOCK = new Object();
+    private static BroadcastReceiver dynamicBatteryReceiver;
+    private static Context dynamicBatteryReceiverContext;
+    private static TimeAudioPlayer activeBatteryAlertPlayer;
 
     public static class CustomTtsReminderItem {
         public final String id;
@@ -195,66 +198,40 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         prefs.edit().putString(KEY_BATTERY_REMINDERS_JSON, arr.toString()).apply();
     }
 
-    private static boolean isPhoneTtsEnabled(Context appCtx, SharedPreferences prefs) {
-        String eng = prefs.getString(TimeAudioPlayer.KEY_VOICE_ENGINE, TimeAudioPlayer.ENGINE_TIME_VOICE);
-        return TimeAudioPlayer.ENGINE_PHONE_TTS.equals(TimeAudioPlayer.normalizeVoiceEngine(eng));
-    }
-
-    private static boolean isScreenStopAction(String action) {
-        return Intent.ACTION_SCREEN_ON.equals(action)
-                || Intent.ACTION_SCREEN_OFF.equals(action)
-                || Intent.ACTION_USER_PRESENT.equals(action);
-    }
-
-    public static void registerBatteryMonitorIfNeeded(Context context) {
-        if (context == null) {
-            return;
-        }
+    public static void ensureBatteryMonitoringRegistered(Context context) {
+        if (context == null) return;
         Context appCtx = context.getApplicationContext();
-        synchronized (ALARM_LOCK) {
-            if (runtimeBatteryReceiver != null) {
+        synchronized (BATTERY_LOCK) {
+            if (dynamicBatteryReceiver != null) {
                 return;
             }
-            BroadcastReceiver receiver = new BroadcastReceiver() {
+            BroadcastReceiver br = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context ctx, Intent intent) {
-                    if (intent == null || !Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
-                        return;
+                    if (intent != null && Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
+                        SharedPreferences p = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                        handleBatteryChanged(appCtx, p, intent);
                     }
-                    SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-                    handleBatteryChanged(appCtx, prefs, intent);
                 }
             };
             IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
             try {
-                Intent sticky = null;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    sticky = appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
-                } else {
-                    sticky = appCtx.registerReceiver(receiver, filter);
-                }
-                runtimeBatteryReceiver = receiver;
-                runtimeBatteryReceiverContext = appCtx;
+                Intent sticky = appCtx.registerReceiver(br, filter);
+                dynamicBatteryReceiver = br;
+                dynamicBatteryReceiverContext = appCtx;
                 if (sticky != null) {
-                    SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-                    handleBatteryChanged(appCtx, prefs, sticky);
+                    SharedPreferences p = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    handleBatteryChanged(appCtx, p, sticky);
                 }
             } catch (Throwable ignored) {
             }
         }
     }
 
-    public static void unregisterBatteryMonitor() {
-        synchronized (ALARM_LOCK) {
-            if (runtimeBatteryReceiver != null && runtimeBatteryReceiverContext != null) {
-                try {
-                    runtimeBatteryReceiverContext.unregisterReceiver(runtimeBatteryReceiver);
-                } catch (Throwable ignored) {
-                }
-            }
-            runtimeBatteryReceiver = null;
-            runtimeBatteryReceiverContext = null;
-        }
+    private static boolean isScreenStopAction(String action) {
+        return Intent.ACTION_SCREEN_ON.equals(action)
+                || Intent.ACTION_SCREEN_OFF.equals(action)
+                || Intent.ACTION_USER_PRESENT.equals(action);
     }
 
     @Override
@@ -278,7 +255,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         int dateStartHour = Math.max(0, Math.min(23, prefs.getInt(KEY_DATE_SCHEDULE_HOUR, 8)));
         int dateStartMin = Math.max(0, Math.min(55, prefs.getInt(KEY_DATE_SCHEDULE_MINUTE, 0)));
         boolean hasEnabledCustomReminders = hasEnabledCustomReminders(prefs);
-        boolean hasEnabledBatteryReminders = isPhoneTtsEnabled(appCtx, prefs) && hasEnabledBatteryReminders(prefs);
+        boolean hasEnabledBatteryReminders = hasEnabledBatteryReminders(prefs);
+
+        if (hasEnabledBatteryReminders) {
+            ensureBatteryMonitoringRegistered(appCtx);
+        }
 
         if (interval > 0 && !isScreenStopAction(action) && !ACTION_SCHEDULED_DATE.equals(action) && !ACTION_CUSTOM_TTS_REMINDER.equals(action)) {
             scheduleNextAlarm(appCtx, interval);
@@ -287,9 +268,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         if (interval > 0 || alarmEnabled || dateTimesPerDay > 0 || hasEnabledCustomReminders || hasEnabledBatteryReminders) {
             try {
                 TalkingClockForegroundService.startOrUpdate(appCtx);
-                if (hasEnabledBatteryReminders) {
-                    registerBatteryMonitorIfNeeded(appCtx);
-                }
             } catch (Throwable ignored) {
             }
         }
@@ -349,10 +327,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
             if (ACTION_CUSTOM_TTS_REMINDER.equals(action)) {
                 scheduleNextCustomTtsReminder(appCtx);
-                if (!isPhoneTtsEnabled(appCtx, prefs)) {
-                    releaseWakeLock(finalWakeLock);
-                    return;
-                }
                 List<CustomTtsReminderItem> dueItems = collectDueCustomRemindersNow(prefs);
                 speakCustomReminderQueueSequential(appCtx, dueItems, 0, () -> releaseWakeLock(finalWakeLock));
                 return;
@@ -440,17 +414,26 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
         CustomTtsReminderItem item = items.get(idx);
         TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
+        synchronized (BATTERY_LOCK) {
+            activeBatteryAlertPlayer = player;
+        }
         player.speakCustomReminderText(appCtx, item.message, item.language, () -> {
             player.release();
+            synchronized (BATTERY_LOCK) {
+                if (activeBatteryAlertPlayer == player) {
+                    activeBatteryAlertPlayer = null;
+                }
+            }
             speakCustomReminderQueueSequential(appCtx, items, idx + 1, onAllDone);
         });
     }
 
     private static void handleBatteryChanged(Context appCtx, SharedPreferences prefs, Intent intent) {
-        int level = intent.getIntExtra("level", -1);
-        int scale = intent.getIntExtra("scale", 100);
-        int status = intent.getIntExtra("status", -1);
-        boolean isCharging = (status == 2 || status == 5);
+        int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        boolean isCharging = (status == BatteryManager.BATTERY_STATUS_CHARGING
+                || status == BatteryManager.BATTERY_STATUS_FULL);
         if (level < 0 || scale <= 0) {
             return;
         }
@@ -466,11 +449,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 }
             } catch (NumberFormatException ignored) {
             }
-        }
-
-        if (!isPhoneTtsEnabled(appCtx, prefs)) {
-            prefs.edit().putStringSet(KEY_TRIGGERED_BATTERY_LEVELS, updatedTriggered).apply();
-            return;
         }
 
         List<BatteryReminderItem> matching = new ArrayList<>();
@@ -489,31 +467,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         prefs.edit().putStringSet(KEY_TRIGGERED_BATTERY_LEVELS, updatedTriggered).apply();
 
         if (!matching.isEmpty()) {
-            synchronized (ALARM_LOCK) {
-                if (isSpeakingBatteryAlert) {
-                    return;
-                }
-                isSpeakingBatteryAlert = true;
-            }
-
-            PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
-            PowerManager.WakeLock batWakeLock = null;
-            if (pm != null) {
-                batWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClock:BatteryAlertLock");
-                batWakeLock.acquire(45_000L);
-            }
-            final PowerManager.WakeLock finalWake = batWakeLock;
-
             List<CustomTtsReminderItem> asQueue = new ArrayList<>();
             for (BatteryReminderItem b : matching) {
                 asQueue.add(new CustomTtsReminderItem(b.id, 0, 0, b.message, b.language, true));
             }
-            speakCustomReminderQueueSequential(appCtx, asQueue, 0, () -> {
-                synchronized (ALARM_LOCK) {
-                    isSpeakingBatteryAlert = false;
-                }
-                releaseWakeLock(finalWake);
-            });
+            speakCustomReminderQueueSequential(appCtx, asQueue, 0, null);
         }
     }
 
@@ -537,10 +495,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         am.cancel(pi);
 
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        if (!isPhoneTtsEnabled(appCtx, prefs)) {
-            return;
-        }
-
         List<CustomTtsReminderItem> items = loadCustomReminders(prefs);
         long nowMs = System.currentTimeMillis();
         long bestTriggerMs = Long.MAX_VALUE;
