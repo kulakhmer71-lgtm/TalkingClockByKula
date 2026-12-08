@@ -44,8 +44,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.SCREEN_ON" />
                 <action android:name="android.intent.action.USER_PRESENT" />
+                <action android:name="android.intent.action.BATTERY_CHANGED" />
                 <action android:name="com.app.talkingclock.ACTION_PERIODIC_SPEAK" />
                 <action android:name="com.app.talkingclock.ACTION_CUSTOM_ALARM" />
+                <action android:name="com.app.talkingclock.ACTION_SCHEDULED_DATE" />
+                <action android:name="com.app.talkingclock.ACTION_CUSTOM_TTS_REMINDER" />
             </intent-filter>
         </receiver>
 
