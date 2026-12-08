@@ -14,11 +14,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -32,15 +35,18 @@ import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 import java.text.DateFormatSymbols;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends BridgeActivity {
 
-    public static final String APP_VERSION_NAME = "1.9";
-    public static final String APP_BRAND_NAME = "Talking Clock Date by Kula";
+    public static final String APP_VERSION_NAME = "1.10";
+    public static final String APP_BRAND_NAME = "Talking Clock Date Reminder by Kula";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String TELEGRAM_URL = "https://t.me/Kulaorgan";
@@ -96,6 +102,24 @@ public class MainActivity extends BridgeActivity {
     private TextView lblVoice;
     private Button btnVoice;
 
+    private TextView lblVoiceEngine;
+    private Button btnVoiceEngine;
+
+    private LinearLayout phoneTtsBox;
+    private TextView lblTtsLanguage;
+    private Button btnTtsLanguage;
+    private Button btnOpenTtsSettings;
+
+    private LinearLayout customRemindersBox;
+    private TextView lblCustomReminders;
+    private LinearLayout customRemindersListContainer;
+    private Button btnAddCustomReminder;
+
+    private LinearLayout batteryRemindersBox;
+    private TextView lblBatteryReminders;
+    private LinearLayout batteryRemindersListContainer;
+    private Button btnAddBatteryReminder;
+
     private TextView lblVolumeStream;
     private Button btnVolumeStream;
 
@@ -110,6 +134,9 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblDateScheduleHour;
     private Button btnDateScheduleHour;
+
+    private TextView lblDateScheduleMinute;
+    private Button btnDateScheduleMinute;
 
     private TextView lblDateScheduleTimes;
     private Button btnDateScheduleTimes;
@@ -150,11 +177,15 @@ public class MainActivity extends BridgeActivity {
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int intervalMinutes = 60;
     private final String voiceProfile = "rose";
+    private String voiceEngine = TimeAudioPlayer.ENGINE_TIME_VOICE;
+    private String ttsLanguage = TimeAudioPlayer.TTS_LANG_AUTO;
+    private int dateDisplayMode = TimeAudioPlayer.DATE_MODE_FULL;
     private String volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
     private boolean vibrateEnabled = true;
     private boolean dateFullMode = true;
     private boolean combineTimeDate = false;
     private int dateScheduleHour = 8;
+    private int dateScheduleMinute = 0;
     private int dateScheduleTimesPerDay = 0;
     private boolean activeWindowEnabled = false;
     private int startHour = 5;
@@ -164,6 +195,9 @@ public class MainActivity extends BridgeActivity {
     private String alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
     private String alarmTime = "07:00";
     private boolean alarmEnabled = false;
+
+    private List<ClockAlarmReceiver.CustomTtsReminderItem> customReminders = new ArrayList<>();
+    private List<ClockAlarmReceiver.BatteryReminderItem> batteryReminders = new ArrayList<>();
 
     private Typeface kmRegularTypeface;
     private Typeface kmBoldTypeface;
@@ -260,6 +294,15 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnInterval, true);
         applyTextViewTypeface(lblVoice, true);
         applyTextViewTypeface(btnVoice, true);
+        applyTextViewTypeface(lblVoiceEngine, true);
+        applyTextViewTypeface(btnVoiceEngine, true);
+        applyTextViewTypeface(lblTtsLanguage, true);
+        applyTextViewTypeface(btnTtsLanguage, true);
+        applyTextViewTypeface(btnOpenTtsSettings, true);
+        applyTextViewTypeface(lblCustomReminders, true);
+        applyTextViewTypeface(btnAddCustomReminder, true);
+        applyTextViewTypeface(lblBatteryReminders, true);
+        applyTextViewTypeface(btnAddBatteryReminder, true);
         applyTextViewTypeface(lblVolumeStream, true);
         applyTextViewTypeface(btnVolumeStream, true);
         applyTextViewTypeface(lblVibrate, true);
@@ -270,6 +313,8 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnCombineTimeDate, true);
         applyTextViewTypeface(lblDateScheduleHour, true);
         applyTextViewTypeface(btnDateScheduleHour, true);
+        applyTextViewTypeface(lblDateScheduleMinute, true);
+        applyTextViewTypeface(btnDateScheduleMinute, true);
         applyTextViewTypeface(lblDateScheduleTimes, true);
         applyTextViewTypeface(btnDateScheduleTimes, true);
         applyTextViewTypeface(lblWindowMode, true);
@@ -354,12 +399,38 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private boolean hasEnabledCustomReminderItems() {
+        for (ClockAlarmReceiver.CustomTtsReminderItem item : customReminders) {
+            if (item.enabled && !item.message.trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasEnabledBatteryReminderItems() {
+        if (!TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine)) {
+            return false;
+        }
+        for (ClockAlarmReceiver.BatteryReminderItem item : batteryReminders) {
+            if (item.enabled && !item.message.trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void syncBackgroundServicesAndAlarms() {
         schedulePeriodicAlarm();
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
+        scheduleCustomRemindersAlarm();
         try {
-            if (intervalMinutes > 0 || alarmEnabled || dateScheduleTimesPerDay > 0) {
+            if (intervalMinutes > 0
+                    || alarmEnabled
+                    || dateScheduleTimesPerDay > 0
+                    || hasEnabledCustomReminderItems()
+                    || hasEnabledBatteryReminderItems()) {
                 TalkingClockForegroundService.startOrUpdate(this);
             } else {
                 TalkingClockForegroundService.stopService(this);
@@ -411,6 +482,26 @@ public class MainActivity extends BridgeActivity {
                     Toast.LENGTH_SHORT
             ).show();
         }
+    }
+
+    private void openSystemTtsSettings() {
+        Intent[] candidates = new Intent[]{
+                new Intent("com.android.settings.TTS_SETTINGS"),
+                new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        };
+        for (Intent intent : candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        Toast.makeText(
+                this,
+                s("Unable to open TTS Settings", "មិនអាចបើកការកំណត់ TTS បានទេ"),
+                Toast.LENGTH_SHORT
+        ).show();
     }
 
     @Override
@@ -506,13 +597,22 @@ public class MainActivity extends BridgeActivity {
         }
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
+        voiceEngine = TimeAudioPlayer.normalizeVoiceEngine(
+                prefs.getString(TimeAudioPlayer.KEY_VOICE_ENGINE, TimeAudioPlayer.ENGINE_TIME_VOICE)
+        );
+        ttsLanguage = TimeAudioPlayer.normalizeTtsLanguage(
+                prefs.getString(TimeAudioPlayer.KEY_TTS_LANGUAGE, TimeAudioPlayer.TTS_LANG_AUTO)
+        );
+        dateDisplayMode = TimeAudioPlayer.resolveDateDisplayMode(prefs);
+        dateFullMode = (dateDisplayMode == TimeAudioPlayer.DATE_MODE_FULL);
+
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
         vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
-        dateFullMode = prefs.getBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, true);
         combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
         dateScheduleHour = Math.max(0, Math.min(23, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, 8)));
+        dateScheduleMinute = Math.max(0, Math.min(55, (prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MINUTE, 0) / 5) * 5));
         dateScheduleTimesPerDay = Math.max(0, Math.min(4, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
@@ -525,22 +625,34 @@ public class MainActivity extends BridgeActivity {
         }
         alarmTime = prefs.getString("alarmTime", "07:00");
         alarmEnabled = prefs.getBoolean("alarmEnabled", false);
+
+        customReminders = ClockAlarmReceiver.loadCustomReminders(prefs);
+        batteryReminders = ClockAlarmReceiver.loadBatteryReminders(prefs);
     }
 
     private void savePreferences() {
         chimeSound = normalizeChimeSoundFile(chimeSound);
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(volumeStream);
-        SharedPreferences.Editor ed = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit();
+        voiceEngine = TimeAudioPlayer.normalizeVoiceEngine(voiceEngine);
+        ttsLanguage = TimeAudioPlayer.normalizeTtsLanguage(ttsLanguage);
+        dateFullMode = (dateDisplayMode == TimeAudioPlayer.DATE_MODE_FULL);
+
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        SharedPreferences.Editor ed = prefs.edit();
         ed.putString("language", language);
         ed.putString("timeFormat", timeFormat);
         ed.putString("speechStyle", speechStyle);
         ed.putInt("intervalMinutes", intervalMinutes);
         ed.putString("voiceProfile", voiceProfile);
+        ed.putString(TimeAudioPlayer.KEY_VOICE_ENGINE, voiceEngine);
+        ed.putString(TimeAudioPlayer.KEY_TTS_LANGUAGE, ttsLanguage);
+        ed.putInt(TimeAudioPlayer.KEY_DATE_DISPLAY_MODE, dateDisplayMode);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
         ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
         ed.putBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, combineTimeDate);
         ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, dateScheduleHour);
+        ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MINUTE, dateScheduleMinute);
         ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, dateScheduleTimesPerDay);
         ed.putBoolean("activeWindowEnabled", activeWindowEnabled);
         ed.putInt("startHour", startHour);
@@ -551,6 +663,9 @@ public class MainActivity extends BridgeActivity {
         ed.putString("alarmTime", alarmTime);
         ed.putBoolean("alarmEnabled", alarmEnabled);
         ed.apply();
+
+        ClockAlarmReceiver.saveCustomReminders(prefs, customReminders);
+        ClockAlarmReceiver.saveBatteryReminders(prefs, batteryReminders);
     }
 
     private void autoApplyAndSave() {
@@ -744,6 +859,82 @@ public class MainActivity extends BridgeActivity {
         lblVoice = fVoice.label;
         btnVoice = fVoice.button;
 
+        SelectorField fEngine = addSettingBox(settingsBody);
+        lblVoiceEngine = fEngine.label;
+        btnVoiceEngine = fEngine.button;
+
+        phoneTtsBox = createGroupBox(settingsBody);
+        phoneTtsBox.setVisibility(View.GONE);
+
+        SelectorField fTtsLang = addSettingBox(phoneTtsBox);
+        lblTtsLanguage = fTtsLang.label;
+        btnTtsLanguage = fTtsLang.button;
+
+        btnOpenTtsSettings = new Button(this);
+        btnOpenTtsSettings.setAllCaps(false);
+        btnOpenTtsSettings.setTextColor(goldCol);
+        btnOpenTtsSettings.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        btnOpenTtsSettings.setTypeface(null, Typeface.BOLD);
+        btnOpenTtsSettings.setPadding(dp(14), dp(12), dp(14), dp(12));
+        btnOpenTtsSettings.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 12));
+        LinearLayout.LayoutParams openTtsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        openTtsLp.topMargin = dp(10);
+        phoneTtsBox.addView(btnOpenTtsSettings, openTtsLp);
+
+        customRemindersBox = createGroupBox(settingsBody);
+        customRemindersBox.setVisibility(View.GONE);
+        lblCustomReminders = new TextView(this);
+        lblCustomReminders.setTextColor(goldCol);
+        lblCustomReminders.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        lblCustomReminders.setTypeface(null, Typeface.BOLD);
+        lblCustomReminders.setPadding(dp(4), dp(4), dp(4), dp(6));
+        customRemindersBox.addView(lblCustomReminders);
+
+        customRemindersListContainer = new LinearLayout(this);
+        customRemindersListContainer.setOrientation(LinearLayout.VERTICAL);
+        customRemindersBox.addView(customRemindersListContainer);
+
+        btnAddCustomReminder = new Button(this);
+        btnAddCustomReminder.setAllCaps(false);
+        btnAddCustomReminder.setTextColor(bgDark);
+        btnAddCustomReminder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        btnAddCustomReminder.setTypeface(null, Typeface.BOLD);
+        btnAddCustomReminder.setPadding(dp(14), dp(12), dp(14), dp(12));
+        btnAddCustomReminder.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 12));
+        LinearLayout.LayoutParams addRemLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        addRemLp.topMargin = dp(8);
+        customRemindersBox.addView(btnAddCustomReminder, addRemLp);
+
+        batteryRemindersBox = createGroupBox(settingsBody);
+        batteryRemindersBox.setVisibility(View.GONE);
+        lblBatteryReminders = new TextView(this);
+        lblBatteryReminders.setTextColor(goldCol);
+        lblBatteryReminders.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        lblBatteryReminders.setTypeface(null, Typeface.BOLD);
+        lblBatteryReminders.setPadding(dp(4), dp(4), dp(4), dp(6));
+        batteryRemindersBox.addView(lblBatteryReminders);
+
+        batteryRemindersListContainer = new LinearLayout(this);
+        batteryRemindersListContainer.setOrientation(LinearLayout.VERTICAL);
+        batteryRemindersBox.addView(batteryRemindersListContainer);
+
+        btnAddBatteryReminder = new Button(this);
+        btnAddBatteryReminder.setAllCaps(false);
+        btnAddBatteryReminder.setTextColor(bgDark);
+        btnAddBatteryReminder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        btnAddBatteryReminder.setTypeface(null, Typeface.BOLD);
+        btnAddBatteryReminder.setPadding(dp(14), dp(12), dp(14), dp(12));
+        btnAddBatteryReminder.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 12));
+        LinearLayout.LayoutParams addBatLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        addBatLp.topMargin = dp(8);
+        batteryRemindersBox.addView(btnAddBatteryReminder, addBatLp);
+
         SelectorField fVolStream = addSettingBox(settingsBody);
         lblVolumeStream = fVolStream.label;
         btnVolumeStream = fVolStream.button;
@@ -763,6 +954,10 @@ public class MainActivity extends BridgeActivity {
         SelectorField fDateHour = addSettingBox(settingsBody);
         lblDateScheduleHour = fDateHour.label;
         btnDateScheduleHour = fDateHour.button;
+
+        SelectorField fDateMin = addSettingBox(settingsBody);
+        lblDateScheduleMinute = fDateMin.label;
+        btnDateScheduleMinute = fDateMin.button;
 
         SelectorField fDateTimes = addSettingBox(settingsBody);
         lblDateScheduleTimes = fDateTimes.label;
@@ -963,6 +1158,10 @@ public class MainActivity extends BridgeActivity {
         return String.format(Locale.US, "%02d:00 (%02d:00 %s)", h, h12, suf);
     }
 
+    private String formatMinuteOption(int m) {
+        return isKm() ? (m + " នាទី") : String.format(Locale.US, "%02d min", m);
+    }
+
     private String getDateScheduleTimesLabel(int times) {
         if (times <= 0) {
             return s("OFF", "បិទ");
@@ -977,6 +1176,34 @@ public class MainActivity extends BridgeActivity {
         return isKm()
                 ? ("រៀងរាល់ " + mins + " នាទី")
                 : ("Every " + mins + " min");
+    }
+
+    private String getVoiceEngineLabel(String eng) {
+        if (TimeAudioPlayer.ENGINE_PHONE_TTS.equals(TimeAudioPlayer.normalizeVoiceEngine(eng))) {
+            return s("Phone TTS", "ម៉ាស៊ីន TTS ទូរសព្ទ (Phone TTS)");
+        }
+        return s("Time Voice", "សំឡេងថតទុក (Time Voice)");
+    }
+
+    private String getTtsLanguageLabel(String lang) {
+        String norm = TimeAudioPlayer.normalizeTtsLanguage(lang);
+        if (TimeAudioPlayer.TTS_LANG_KM.equals(norm)) {
+            return s("Khmer", "ខ្មែរ (Khmer)");
+        }
+        if (TimeAudioPlayer.TTS_LANG_EN.equals(norm)) {
+            return s("English", "អង់គ្លេស (English)");
+        }
+        return s("Auto (Khmer / English)", "ស្វ័យប្រវត្តិ (ខ្មែរ / អង់គ្លេស)");
+    }
+
+    private String getDateModeLabel(int mode) {
+        if (mode == TimeAudioPlayer.DATE_MODE_DAY_DATE) {
+            return s("Day + Date Number (Today is...)", "អានថ្ងៃ និងថ្ងៃទី");
+        }
+        if (mode == TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH) {
+            return s("Day + Date + Month (No Year)", "អានថ្ងៃ ថ្ងៃទី និងខែ (គ្មានឆ្នាំ)");
+        }
+        return s("Full Date (Day, Date, Month, Year)", "អានថ្ងៃ ខែ ឆ្នាំពេញលេញ");
     }
 
     private String getVolumeStreamLabel(String streamMode) {
@@ -1034,6 +1261,12 @@ public class MainActivity extends BridgeActivity {
             };
             String dName = (dayOfWeek >= 1 && dayOfWeek <= 7) ? kmDays[dayOfWeek] : "";
             String mName = (month >= 0 && month <= 11) ? kmMonths[month] : "";
+            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE) {
+                return dName + " ទី " + dayOfMonth;
+            }
+            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH) {
+                return dName + " ទី " + dayOfMonth + " ខែ" + mName;
+            }
             return dName + " ទី " + dayOfMonth + " ខែ" + mName + " ឆ្នាំ " + year;
         } else {
             DateFormatSymbols dfs = new DateFormatSymbols(Locale.ENGLISH);
@@ -1041,6 +1274,12 @@ public class MainActivity extends BridgeActivity {
             String[] months = dfs.getMonths();
             String dName = (dayOfWeek >= 1 && dayOfWeek < weekdays.length) ? weekdays[dayOfWeek] : "";
             String mName = (month >= 0 && month < months.length) ? months[month] : "";
+            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE) {
+                return dName + ", " + dayOfMonth;
+            }
+            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH) {
+                return dName + ", " + mName + " " + dayOfMonth;
+            }
             return dName + ", " + mName + " " + dayOfMonth + ", " + year;
         }
     }
@@ -1048,11 +1287,295 @@ public class MainActivity extends BridgeActivity {
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                APP_BRAND_NAME + ". Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time and date clearly, smoothly, and independently without clashing with other sounds or screen readers. Made in Cambodia, 2026. All rights reserved.",
-                APP_BRAND_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីផ្តល់ភាពងាយស្រួល ភាពស្និទ្ធស្នាល និងភាពឯករាជ្យក្នុងការតាមដានពេលវេលា និងកាលបរិច្ឆេទប្រចាំថ្ងៃដល់អ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។ ផលិតនៅកម្ពុជា ឆ្នាំ ២០២៦។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
+                APP_BRAND_NAME + ". Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time, date, custom reminders, and battery alerts clearly, smoothly, and independently with Phone TTS and Reminder support without clashing with other sounds or screen readers. Made in Cambodia, 2026. All rights reserved.",
+                APP_BRAND_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីជួយសម្រួល និងជួយមើលពេលវេលា កាលបរិច្ឆេទ ការរំលឹក និងការជូនដំណឹងប្រចាំថ្ងៃឱ្យអ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយបានបញ្ចូលមុខងារ Reminder និង Phone TTS បន្ថែម ព្រមទាំងរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។ ផលិតនៅកម្ពុជា ឆ្នាំ ២០២៦។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
+    }
+
+    private void rebuildCustomRemindersUI() {
+        if (customRemindersListContainer == null) return;
+        customRemindersListContainer.removeAllViews();
+
+        for (int i = 0; i < customReminders.size(); i++) {
+            final int index = i;
+            final ClockAlarmReceiver.CustomTtsReminderItem item = customReminders.get(i);
+
+            LinearLayout rowCard = new LinearLayout(this);
+            rowCard.setOrientation(LinearLayout.VERTICAL);
+            rowCard.setPadding(dp(12), dp(10), dp(12), dp(10));
+            rowCard.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 12));
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            rowLp.topMargin = dp(6);
+
+            String stateTxt = item.enabled ? s("ON", "បើក") : s("OFF", "បិទ");
+            String msgShow = item.message.trim().isEmpty()
+                    ? s("(Empty message)", "(មិនទាន់មានពាក្យ)")
+                    : item.message.trim();
+            String summary = String.format(Locale.US, "%02d:%02d [%s] — %s", item.hour, item.minute, stateTxt, msgShow);
+
+            TextView tv = new TextView(this);
+            tv.setText(summary);
+            tv.setTextColor(Color.WHITE);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            tv.setLineSpacing(dp(4), 1.2f);
+            applyTextViewTypeface(tv, true);
+            rowCard.addView(tv);
+
+            LinearLayout actionsRow = new LinearLayout(this);
+            actionsRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            actLp.topMargin = dp(8);
+
+            Button toggleBtn = new Button(this);
+            toggleBtn.setAllCaps(false);
+            toggleBtn.setText(item.enabled ? s("Turn OFF", "បិទ") : s("Turn ON", "បើក"));
+            toggleBtn.setTextColor(Color.WHITE);
+            toggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            toggleBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+            applyTextViewTypeface(toggleBtn, true);
+            toggleBtn.setOnClickListener(v -> {
+                customReminders.set(index, new ClockAlarmReceiver.CustomTtsReminderItem(
+                        item.id, item.hour, item.minute, item.message, item.language, !item.enabled
+                ));
+                autoApplyAndSave();
+            });
+
+            Button editBtn = new Button(this);
+            editBtn.setAllCaps(false);
+            editBtn.setText(s("Edit", "កែ"));
+            editBtn.setTextColor(Color.parseColor("#FACC15"));
+            editBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            editBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+            applyTextViewTypeface(editBtn, true);
+            LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            editLp.leftMargin = dp(6);
+            editLp.rightMargin = dp(6);
+            editBtn.setOnClickListener(v -> showEditCustomReminderDialog(index, item));
+
+            Button delBtn = new Button(this);
+            delBtn.setAllCaps(false);
+            delBtn.setText(s("Delete", "លុប"));
+            delBtn.setTextColor(Color.parseColor("#FCA5A5"));
+            delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            delBtn.setBackground(makeCardBg(Color.parseColor("#2A1520"), Color.parseColor("#7F1D1D"), 10));
+            applyTextViewTypeface(delBtn, true);
+            delBtn.setOnClickListener(v -> {
+                customReminders.remove(index);
+                autoApplyAndSave();
+            });
+
+            actionsRow.addView(toggleBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            actionsRow.addView(editBtn, editLp);
+            actionsRow.addView(delBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            rowCard.addView(actionsRow, actLp);
+            customRemindersListContainer.addView(rowCard, rowLp);
+        }
+    }
+
+    private void showEditCustomReminderDialog(int existingIndex, ClockAlarmReceiver.CustomTtsReminderItem existing) {
+        final int[] selHour = {existing != null ? existing.hour : 8};
+        final int[] selMin = {existing != null ? existing.minute : 0};
+        final boolean[] selEnabled = {existing != null ? existing.enabled : true};
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(12), dp(16), dp(8));
+
+        final Button timePickBtn = new Button(this);
+        timePickBtn.setAllCaps(false);
+        timePickBtn.setTextColor(Color.WHITE);
+        timePickBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+        Runnable refreshTimeBtn = () -> timePickBtn.setText(
+                s("Time: ", "ម៉ោង: ") + String.format(Locale.US, "%02d:%02d", selHour[0], selMin[0])
+        );
+        refreshTimeBtn.run();
+        timePickBtn.setOnClickListener(v -> {
+            String[] hOpts = new String[24];
+            for (int h = 0; h < 24; h++) hOpts[h] = formatHourOption(h);
+            showDialogList(s("Hour", "ម៉ោង"), hOpts, selHour[0], hIdx -> {
+                selHour[0] = hIdx;
+                refreshTimeBtn.run();
+                String[] mOpts = new String[12];
+                for (int m = 0; m < 12; m++) mOpts[m] = formatMinuteOption(m * 5);
+                showDialogList(s("Minute", "នាទី"), mOpts, selMin[0] / 5, mIdx -> {
+                    selMin[0] = mIdx * 5;
+                    refreshTimeBtn.run();
+                });
+            });
+        });
+        box.addView(timePickBtn);
+
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setText(existing != null ? existing.message : "");
+        input.setHint(s("Custom message (Khmer or English)", "ពាក្យជូនដំណឹងផ្ទាល់ខ្លួន (ខ្មែរ ឬអង់គ្លេស)"));
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        inLp.topMargin = dp(10);
+        box.addView(input, inLp);
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle(existing != null ? s("Edit Reminder", "កែ Reminder") : s("Add Reminder", "បន្ថែម Reminder"));
+        b.setView(box);
+        b.setPositiveButton(s("Save", "រក្សាទុក"), (d, w) -> {
+            String msg = input.getText() != null ? input.getText().toString() : "";
+            String id = (existing != null && existing.id != null) ? existing.id : ("rem_" + UUID.randomUUID());
+            ClockAlarmReceiver.CustomTtsReminderItem updated = new ClockAlarmReceiver.CustomTtsReminderItem(
+                    id, selHour[0], selMin[0], msg, ttsLanguage, selEnabled[0]
+            );
+            if (existingIndex >= 0 && existingIndex < customReminders.size()) {
+                customReminders.set(existingIndex, updated);
+            } else {
+                customReminders.add(updated);
+            }
+            autoApplyAndSave();
+        });
+        b.setNegativeButton(s("Cancel", "បោះបង់"), null);
+        b.show();
+    }
+
+    private void rebuildBatteryRemindersUI() {
+        if (batteryRemindersListContainer == null) return;
+        batteryRemindersListContainer.removeAllViews();
+
+        for (int i = 0; i < batteryReminders.size(); i++) {
+            final int index = i;
+            final ClockAlarmReceiver.BatteryReminderItem item = batteryReminders.get(i);
+
+            LinearLayout rowCard = new LinearLayout(this);
+            rowCard.setOrientation(LinearLayout.VERTICAL);
+            rowCard.setPadding(dp(12), dp(10), dp(12), dp(10));
+            rowCard.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 12));
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            rowLp.topMargin = dp(6);
+
+            String stateTxt = item.enabled ? s("ON", "បើក") : s("OFF", "បិទ");
+            String msgShow = item.message.trim().isEmpty()
+                    ? s("(Empty message)", "(មិនទាន់មានពាក្យ)")
+                    : item.message.trim();
+            String summary = String.format(Locale.US, "%d%% [%s] — %s", item.percentage, stateTxt, msgShow);
+
+            TextView tv = new TextView(this);
+            tv.setText(summary);
+            tv.setTextColor(Color.WHITE);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            tv.setLineSpacing(dp(4), 1.2f);
+            applyTextViewTypeface(tv, true);
+            rowCard.addView(tv);
+
+            LinearLayout actionsRow = new LinearLayout(this);
+            actionsRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            actLp.topMargin = dp(8);
+
+            Button toggleBtn = new Button(this);
+            toggleBtn.setAllCaps(false);
+            toggleBtn.setText(item.enabled ? s("Turn OFF", "បិទ") : s("Turn ON", "បើក"));
+            toggleBtn.setTextColor(Color.WHITE);
+            toggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            toggleBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+            applyTextViewTypeface(toggleBtn, true);
+            toggleBtn.setOnClickListener(v -> {
+                batteryReminders.set(index, new ClockAlarmReceiver.BatteryReminderItem(
+                        item.id, item.percentage, item.message, item.language, !item.enabled
+                ));
+                autoApplyAndSave();
+            });
+
+            Button editBtn = new Button(this);
+            editBtn.setAllCaps(false);
+            editBtn.setText(s("Edit", "កែ"));
+            editBtn.setTextColor(Color.parseColor("#FACC15"));
+            editBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            editBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+            applyTextViewTypeface(editBtn, true);
+            LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            editLp.leftMargin = dp(6);
+            editLp.rightMargin = dp(6);
+            editBtn.setOnClickListener(v -> showEditBatteryReminderDialog(index, item));
+
+            Button delBtn = new Button(this);
+            delBtn.setAllCaps(false);
+            delBtn.setText(s("Delete", "លុប"));
+            delBtn.setTextColor(Color.parseColor("#FCA5A5"));
+            delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            delBtn.setBackground(makeCardBg(Color.parseColor("#2A1520"), Color.parseColor("#7F1D1D"), 10));
+            applyTextViewTypeface(delBtn, true);
+            delBtn.setOnClickListener(v -> {
+                batteryReminders.remove(index);
+                autoApplyAndSave();
+            });
+
+            actionsRow.addView(toggleBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            actionsRow.addView(editBtn, editLp);
+            actionsRow.addView(delBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            rowCard.addView(actionsRow, actLp);
+            batteryRemindersListContainer.addView(rowCard, rowLp);
+        }
+    }
+
+    private void showEditBatteryReminderDialog(int existingIndex, ClockAlarmReceiver.BatteryReminderItem existing) {
+        final int[] selPct = {existing != null ? existing.percentage : 20};
+        final boolean[] selEnabled = {existing != null ? existing.enabled : true};
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(12), dp(16), dp(8));
+
+        final EditText pctInput = new EditText(this);
+        pctInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        pctInput.setText(String.valueOf(selPct[0]));
+        pctInput.setHint(s("Battery percentage (1 - 100)", "ភាគរយថ្ម (១ - ១០០)"));
+        box.addView(pctInput);
+
+        final EditText msgInput = new EditText(this);
+        msgInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        msgInput.setText(existing != null ? existing.message : "");
+        msgInput.setHint(s("Battery alert message (Khmer or English)", "ពាក្យជូនដំណឹងថ្ម (ខ្មែរ ឬអង់គ្លេស)"));
+        LinearLayout.LayoutParams msgLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        msgLp.topMargin = dp(10);
+        box.addView(msgInput, msgLp);
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle(existing != null ? s("Edit Battery Alert", "កែ Battery Alert") : s("Add Battery Alert", "បន្ថែម Battery Alert"));
+        b.setView(box);
+        b.setPositiveButton(s("Save", "រក្សាទុក"), (d, w) -> {
+            int parsed = 20;
+            try {
+                String rawP = pctInput.getText() != null ? pctInput.getText().toString().trim() : "20";
+                parsed = Integer.parseInt(rawP);
+            } catch (NumberFormatException ignored) {
+            }
+            parsed = Math.max(1, Math.min(100, parsed));
+            String msg = msgInput.getText() != null ? msgInput.getText().toString() : "";
+            String id = (existing != null && existing.id != null) ? existing.id : ("bat_" + UUID.randomUUID());
+            ClockAlarmReceiver.BatteryReminderItem updated = new ClockAlarmReceiver.BatteryReminderItem(
+                    id, parsed, msg, ttsLanguage, selEnabled[0]
+            );
+            if (existingIndex >= 0 && existingIndex < batteryReminders.size()) {
+                batteryReminders.set(existingIndex, updated);
+            } else {
+                batteryReminders.add(updated);
+            }
+            autoApplyAndSave();
+        });
+        b.setNegativeButton(s("Cancel", "បោះបង់"), null);
+        b.show();
     }
 
     private void applyLanguageAndValues() {
@@ -1088,6 +1611,26 @@ public class MainActivity extends BridgeActivity {
         lblVoice.setText(s("Voice", "សំឡេង"));
         setOptionButtonText(btnVoice, "Rose");
 
+        lblVoiceEngine.setText(s("Voice Engine", "ប្រភេទម៉ាស៊ីនសំឡេង"));
+        setOptionButtonText(btnVoiceEngine, getVoiceEngineLabel(voiceEngine));
+
+        boolean showPhoneTts = TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine);
+        phoneTtsBox.setVisibility(showPhoneTts ? View.VISIBLE : View.GONE);
+        customRemindersBox.setVisibility(showPhoneTts ? View.VISIBLE : View.GONE);
+        batteryRemindersBox.setVisibility(showPhoneTts ? View.VISIBLE : View.GONE);
+
+        lblTtsLanguage.setText(s("TTS Language", "ភាសា TTS"));
+        setOptionButtonText(btnTtsLanguage, getTtsLanguageLabel(ttsLanguage));
+        btnOpenTtsSettings.setText(s("Open Phone TTS Settings", "បើកការកំណត់ TTS របស់ទូរសព្ទ"));
+
+        lblCustomReminders.setText(s("Custom TTS Reminders", "ការរំលឹកផ្ទាល់ខ្លួន (Custom TTS Reminders)"));
+        btnAddCustomReminder.setText(s("+ Add Custom Reminder", "+ បន្ថែម Reminder ផ្ទាល់ខ្លួន"));
+        rebuildCustomRemindersUI();
+
+        lblBatteryReminders.setText(s("Unlimited Battery Reminders", "ការជូនដំណឹងថ្មគ្មានកំណត់ (Battery Reminders)"));
+        btnAddBatteryReminder.setText(s("+ Add Battery Alert", "+ បន្ថែម Battery Alert"));
+        rebuildBatteryRemindersUI();
+
         lblVolumeStream.setText(s("Volume Type", "ប្រភេទកម្រិតសំឡេង"));
         setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
 
@@ -1095,16 +1638,16 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnVibrate, vibrateEnabled ? onWord : offWord);
 
         lblDateMode.setText(s("Date Announcement Mode", "របៀបប្រាប់ថ្ងៃខែ"));
-        String dateModeVal = dateFullMode
-                ? s("Full Date (Day, Date, Month, Year)", "អានថ្ងៃ ខែ ឆ្នាំពេញលេញ")
-                : s("Day + Date Number (Today is...)", "អានថ្ងៃ និងថ្ងៃទី");
-        setOptionButtonText(btnDateMode, dateModeVal);
+        setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
 
         lblCombineTimeDate.setText(s("Combine Time + Date", "ផ្សំម៉ោងជាមួយថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnCombineTimeDate, combineTimeDate ? onWord : offWord);
 
         lblDateScheduleHour.setText(s("24-Hour Date Schedule Hour", "ម៉ោងកំណត់ប្រាប់ថ្ងៃខែ (២៤ ម៉ោង)"));
         setOptionButtonText(btnDateScheduleHour, formatHourOption(dateScheduleHour));
+
+        lblDateScheduleMinute.setText(s("Date Schedule Minute", "នាទីកំណត់ប្រាប់ថ្ងៃខែ"));
+        setOptionButtonText(btnDateScheduleMinute, formatMinuteOption(dateScheduleMinute));
 
         lblDateScheduleTimes.setText(s("Date Announcements Per Day", "ចំនួនដងប្រាប់ថ្ងៃខែក្នុងមួយថ្ងៃ"));
         setOptionButtonText(btnDateScheduleTimes, getDateScheduleTimesLabel(dateScheduleTimesPerDay));
@@ -1213,6 +1756,42 @@ public class MainActivity extends BridgeActivity {
                 idx -> autoApplyAndSave()
         ));
 
+        btnVoiceEngine.setOnClickListener(v -> {
+            String[] opts = new String[]{
+                    getVoiceEngineLabel(TimeAudioPlayer.ENGINE_TIME_VOICE),
+                    getVoiceEngineLabel(TimeAudioPlayer.ENGINE_PHONE_TTS)
+            };
+            int cur = TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine) ? 1 : 0;
+            showDialogList(lblVoiceEngine.getText().toString(), opts, cur, idx -> {
+                voiceEngine = (idx == 1) ? TimeAudioPlayer.ENGINE_PHONE_TTS : TimeAudioPlayer.ENGINE_TIME_VOICE;
+                autoApplyAndSave();
+            });
+        });
+
+        btnTtsLanguage.setOnClickListener(v -> {
+            String[] opts = new String[]{
+                    getTtsLanguageLabel(TimeAudioPlayer.TTS_LANG_AUTO),
+                    getTtsLanguageLabel(TimeAudioPlayer.TTS_LANG_KM),
+                    getTtsLanguageLabel(TimeAudioPlayer.TTS_LANG_EN)
+            };
+            int cur = 0;
+            if (TimeAudioPlayer.TTS_LANG_KM.equals(ttsLanguage)) cur = 1;
+            else if (TimeAudioPlayer.TTS_LANG_EN.equals(ttsLanguage)) cur = 2;
+
+            showDialogList(lblTtsLanguage.getText().toString(), opts, cur, idx -> {
+                if (idx == 1) ttsLanguage = TimeAudioPlayer.TTS_LANG_KM;
+                else if (idx == 2) ttsLanguage = TimeAudioPlayer.TTS_LANG_EN;
+                else ttsLanguage = TimeAudioPlayer.TTS_LANG_AUTO;
+                autoApplyAndSave();
+            });
+        });
+
+        btnOpenTtsSettings.setOnClickListener(v -> openSystemTtsSettings());
+
+        btnAddCustomReminder.setOnClickListener(v -> showEditCustomReminderDialog(-1, null));
+
+        btnAddBatteryReminder.setOnClickListener(v -> showEditBatteryReminderDialog(-1, null));
+
         btnVolumeStream.setOnClickListener(v -> {
             String[] opts = new String[]{
                     getVolumeStreamLabel(TimeAudioPlayer.VOLUME_ALARM),
@@ -1242,11 +1821,19 @@ public class MainActivity extends BridgeActivity {
 
         btnDateMode.setOnClickListener(v -> {
             String[] opts = new String[]{
-                    s("Full Date (Day, Date, Month, Year)", "អានថ្ងៃ ខែ ឆ្នាំពេញលេញ"),
-                    s("Day + Date Number (Today is...)", "អានថ្ងៃ និងថ្ងៃទី")
+                    getDateModeLabel(TimeAudioPlayer.DATE_MODE_FULL),
+                    getDateModeLabel(TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH),
+                    getDateModeLabel(TimeAudioPlayer.DATE_MODE_DAY_DATE)
             };
-            showDialogList(lblDateMode.getText().toString(), opts, dateFullMode ? 0 : 1, idx -> {
-                dateFullMode = (idx == 0);
+            int cur = 0;
+            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH) cur = 1;
+            else if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE) cur = 2;
+
+            showDialogList(lblDateMode.getText().toString(), opts, cur, idx -> {
+                if (idx == 1) dateDisplayMode = TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH;
+                else if (idx == 2) dateDisplayMode = TimeAudioPlayer.DATE_MODE_DAY_DATE;
+                else dateDisplayMode = TimeAudioPlayer.DATE_MODE_FULL;
+                dateFullMode = (dateDisplayMode == TimeAudioPlayer.DATE_MODE_FULL);
                 autoApplyAndSave();
             });
         });
@@ -1266,6 +1853,17 @@ public class MainActivity extends BridgeActivity {
             }
             showDialogList(lblDateScheduleHour.getText().toString(), opts, dateScheduleHour, idx -> {
                 dateScheduleHour = idx;
+                autoApplyAndSave();
+            });
+        });
+
+        btnDateScheduleMinute.setOnClickListener(v -> {
+            String[] opts = new String[12];
+            for (int m = 0; m < 12; m++) {
+                opts[m] = formatMinuteOption(m * 5);
+            }
+            showDialogList(lblDateScheduleMinute.getText().toString(), opts, dateScheduleMinute / 5, idx -> {
+                dateScheduleMinute = idx * 5;
                 autoApplyAndSave();
             });
         });
@@ -1478,7 +2076,7 @@ public class MainActivity extends BridgeActivity {
         statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
         statusDisplayText.setText(s("Speaking...", "កំពុងប្រាប់ម៉ោង..."));
         if (chimeNum > 0) {
-            timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includeIntro, speechStyle, () ->
+            timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includeIntro, speechStyle, false, () ->
                     runOnUiThread(this::updateStatusText)
             );
         } else {
@@ -1494,7 +2092,7 @@ public class MainActivity extends BridgeActivity {
 
         statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
         statusDisplayText.setText(s("Speaking date...", "កំពុងប្រាប់ថ្ងៃខែឆ្នាំ..."));
-        timeAudioPlayer.speakCurrentDate(this, dateFullMode, () ->
+        timeAudioPlayer.speakCurrentDateWithMode(this, dateDisplayMode, () ->
                 runOnUiThread(this::updateStatusText)
         );
     }
@@ -1533,10 +2131,17 @@ public class MainActivity extends BridgeActivity {
     private void scheduleDateAnnouncementAlarm() {
         try {
             if (dateScheduleTimesPerDay > 0) {
-                ClockAlarmReceiver.scheduleNextDateAnnouncement(this, dateScheduleHour, dateScheduleTimesPerDay);
+                ClockAlarmReceiver.scheduleNextDateAnnouncement(this, dateScheduleHour, dateScheduleMinute, dateScheduleTimesPerDay);
             } else {
                 ClockAlarmReceiver.cancelDateAnnouncement(this);
             }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void scheduleCustomRemindersAlarm() {
+        try {
+            ClockAlarmReceiver.scheduleNextCustomTtsReminder(this);
         } catch (Throwable ignored) {
         }
     }
