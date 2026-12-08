@@ -8,18 +8,23 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 public class TimeAudioPlayer {
     private static final String TAG = "TimeAudioPlayer";
@@ -29,6 +34,21 @@ public class TimeAudioPlayer {
     public static final String KEY_VIBRATE_ENABLED = "vibrateEnabled";
     public static final String KEY_DATE_FULL_MODE = "dateFullMode";
     public static final String KEY_COMBINE_TIME_DATE = "combineTimeDate";
+
+    public static final String KEY_VOICE_ENGINE = "voiceEngine";
+    public static final String KEY_TTS_LANGUAGE = "ttsLanguage";
+    public static final String KEY_DATE_DISPLAY_MODE = "dateDisplayMode";
+
+    public static final String ENGINE_TIME_VOICE = "time_voice";
+    public static final String ENGINE_PHONE_TTS = "phone_tts";
+
+    public static final String TTS_LANG_AUTO = "auto";
+    public static final String TTS_LANG_KM = "km";
+    public static final String TTS_LANG_EN = "en";
+
+    public static final int DATE_MODE_FULL = 0;
+    public static final int DATE_MODE_DAY_DATE_MONTH = 1;
+    public static final int DATE_MODE_DAY_DATE = 2;
 
     public static final String VOLUME_ALARM = "alarm";
     public static final String VOLUME_SYSTEM = "system";
@@ -57,6 +77,8 @@ public class TimeAudioPlayer {
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
+    private static final long TTS_INIT_TIMEOUT_MS = 8000L;
+    private static final long TTS_SPEAK_TIMEOUT_MS = 25000L;
     private static final int VIBRATE_STRONG_AMPLITUDE = 255;
 
     public interface OnCompleteListener {
@@ -73,6 +95,8 @@ public class TimeAudioPlayer {
     private boolean hasAudioFocus = false;
     private MediaPlayer playerA;
     private MediaPlayer playerB;
+    private TextToSpeech ttsEngine;
+    private boolean ttsReady = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
 
@@ -109,6 +133,45 @@ public class TimeAudioPlayer {
         return this.context;
     }
 
+    public static String normalizeVoiceEngine(String raw) {
+        if (raw == null) {
+            return ENGINE_TIME_VOICE;
+        }
+        String v = raw.trim().toLowerCase(Locale.US);
+        if (ENGINE_PHONE_TTS.equals(v) || "tts".equals(v) || "phone_tts_engine".equals(v)) {
+            return ENGINE_PHONE_TTS;
+        }
+        return ENGINE_TIME_VOICE;
+    }
+
+    public static String normalizeTtsLanguage(String raw) {
+        if (raw == null) {
+            return TTS_LANG_AUTO;
+        }
+        String v = raw.trim().toLowerCase(Locale.US);
+        if (TTS_LANG_KM.equals(v) || "khmer".equals(v) || v.startsWith("km-")) {
+            return TTS_LANG_KM;
+        }
+        if (TTS_LANG_EN.equals(v) || "english".equals(v) || v.startsWith("en-")) {
+            return TTS_LANG_EN;
+        }
+        return TTS_LANG_AUTO;
+    }
+
+    public static int resolveDateDisplayMode(SharedPreferences prefs) {
+        if (prefs == null) {
+            return DATE_MODE_FULL;
+        }
+        if (prefs.contains(KEY_DATE_DISPLAY_MODE)) {
+            int mode = prefs.getInt(KEY_DATE_DISPLAY_MODE, DATE_MODE_FULL);
+            if (mode == DATE_MODE_DAY_DATE || mode == DATE_MODE_DAY_DATE_MONTH || mode == DATE_MODE_FULL) {
+                return mode;
+            }
+        }
+        boolean full = prefs.getBoolean(KEY_DATE_FULL_MODE, true);
+        return full ? DATE_MODE_FULL : DATE_MODE_DAY_DATE;
+    }
+
     public static String normalizeVolumeStream(String raw) {
         if (raw == null) {
             return VOLUME_MEDIA;
@@ -142,12 +205,16 @@ public class TimeAudioPlayer {
     }
 
     private boolean isFullDateMode(Context ctx) {
+        return resolveDateDisplayModeForContext(ctx) == DATE_MODE_FULL;
+    }
+
+    private int resolveDateDisplayModeForContext(Context ctx) {
         Context target = (ctx != null) ? ctx.getApplicationContext() : this.context;
         if (target == null) {
-            return true;
+            return DATE_MODE_FULL;
         }
         SharedPreferences prefs = target.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        return prefs.getBoolean(KEY_DATE_FULL_MODE, true);
+        return resolveDateDisplayMode(prefs);
     }
 
     private boolean isCombineTimeAndDate(Context ctx) {
@@ -405,6 +472,18 @@ public class TimeAudioPlayer {
             String speechStyle,
             OnCompleteListener listener
     ) {
+        playAlarmTwiceThenSpeakTime(ctx, alarmName, is24Hour, includeIntro, speechStyle, false, listener);
+    }
+
+    public void playAlarmTwiceThenSpeakTime(
+            Context ctx,
+            String alarmName,
+            boolean is24Hour,
+            boolean includeIntro,
+            String speechStyle,
+            boolean includeDate,
+            OnCompleteListener listener
+    ) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
             notifyComplete(listener);
@@ -418,6 +497,9 @@ public class TimeAudioPlayer {
             fullQueue.add(alarmPath);
         }
         fullQueue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
+        if (includeDate || isCombineTimeAndDate(resolved)) {
+            fullQueue.addAll(buildDateQueueForMode(Calendar.getInstance(), resolveDateDisplayModeForContext(resolved)));
+        }
 
         if (fullQueue.isEmpty()) {
             releasePlayersOnly();
@@ -442,7 +524,7 @@ public class TimeAudioPlayer {
         int token = ++playbackToken;
         List<String> queue = new ArrayList<>(buildTimeQueue(is24Hour, includeIntro, speechStyle));
         if (isCombineTimeAndDate(resolved)) {
-            queue.addAll(buildDateQueueRose(Calendar.getInstance(), isFullDateMode(resolved)));
+            queue.addAll(buildDateQueueForMode(Calendar.getInstance(), resolveDateDisplayModeForContext(resolved)));
         }
         if (queue.isEmpty()) {
             releasePlayersOnly();
@@ -454,10 +536,22 @@ public class TimeAudioPlayer {
     }
 
     public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
-        playChimeAndSpeakTime(ctx, chimeNum, is24Hour, includeIntro, STYLE_THE_TIME_IS, listener);
+        playChimeAndSpeakTime(ctx, chimeNum, is24Hour, includeIntro, STYLE_THE_TIME_IS, false, listener);
     }
 
     public void playChimeAndSpeakTime(Context ctx, int chimeNum, boolean is24Hour, boolean includeIntro, String speechStyle, OnCompleteListener listener) {
+        playChimeAndSpeakTime(ctx, chimeNum, is24Hour, includeIntro, speechStyle, false, listener);
+    }
+
+    public void playChimeAndSpeakTime(
+            Context ctx,
+            int chimeNum,
+            boolean is24Hour,
+            boolean includeIntro,
+            String speechStyle,
+            boolean includeDate,
+            OnCompleteListener listener
+    ) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
             notifyComplete(listener);
@@ -477,8 +571,8 @@ public class TimeAudioPlayer {
         }
 
         queue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
-        if (isCombineTimeAndDate(resolved)) {
-            queue.addAll(buildDateQueueRose(Calendar.getInstance(), isFullDateMode(resolved)));
+        if (includeDate || isCombineTimeAndDate(resolved)) {
+            queue.addAll(buildDateQueueForMode(Calendar.getInstance(), resolveDateDisplayModeForContext(resolved)));
         }
 
         if (queue.isEmpty()) {
@@ -493,6 +587,10 @@ public class TimeAudioPlayer {
     }
 
     public void speakCurrentDate(Context ctx, boolean fullDateMode, OnCompleteListener listener) {
+        speakCurrentDateWithMode(ctx, fullDateMode ? DATE_MODE_FULL : DATE_MODE_DAY_DATE, listener);
+    }
+
+    public void speakCurrentDateWithMode(Context ctx, int dateMode, OnCompleteListener listener) {
         Context resolved = resolveContext(ctx);
         if (resolved == null) {
             notifyComplete(listener);
@@ -500,7 +598,7 @@ public class TimeAudioPlayer {
         }
 
         int token = ++playbackToken;
-        List<String> queue = buildDateQueueRose(Calendar.getInstance(), fullDateMode);
+        List<String> queue = buildDateQueueForMode(Calendar.getInstance(), dateMode);
         if (queue.isEmpty()) {
             releasePlayersOnly();
             abandonFocusSafely();
@@ -508,6 +606,166 @@ public class TimeAudioPlayer {
             return;
         }
         playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
+    }
+
+    public void speakCustomReminderText(Context ctx, String message, String language, OnCompleteListener listener) {
+        Context resolved = resolveContext(ctx);
+        String cleanMsg = (message != null) ? message.trim() : "";
+        if (resolved == null || cleanMsg.isEmpty()) {
+            notifyComplete(listener);
+            return;
+        }
+
+        final int token = ++playbackToken;
+        final boolean[] finishedOnce = {false};
+        final Runnable[] timeoutHolder = {null};
+
+        final Runnable finishTts = () -> {
+            if (finishedOnce[0]) {
+                return;
+            }
+            finishedOnce[0] = true;
+            if (timeoutHolder[0] != null) {
+                mainHandler.removeCallbacks(timeoutHolder[0]);
+            }
+            releaseTtsOnly();
+            abandonFocusSafely();
+            notifyComplete(listener);
+        };
+
+        Runnable speakTimeout = finishTts;
+        timeoutHolder[0] = speakTimeout;
+
+        mainHandler.post(() -> {
+            if (token != playbackToken || finishedOnce[0]) {
+                finishTts.run();
+                return;
+            }
+
+            requestFocusForContext(resolved);
+            triggerStrongOneShotVibrateIfEnabled(resolved, VIBRATE_DURATION_DEFAULT_MS);
+            releaseTtsOnly();
+
+            final Runnable[] initTimeoutHolder = {null};
+            final Runnable onInitTimeout = () -> {
+                if (token == playbackToken && !finishedOnce[0]) {
+                    finishTts.run();
+                }
+            };
+            initTimeoutHolder[0] = onInitTimeout;
+            mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
+
+            try {
+                ttsReady = false;
+                ttsEngine = new TextToSpeech(resolved, status -> {
+                    if (initTimeoutHolder[0] != null) {
+                        mainHandler.removeCallbacks(initTimeoutHolder[0]);
+                    }
+                    if (token != playbackToken || finishedOnce[0]) {
+                        finishTts.run();
+                        return;
+                    }
+                    if (status != TextToSpeech.SUCCESS || ttsEngine == null) {
+                        finishTts.run();
+                        return;
+                    }
+
+                    ttsReady = true;
+                    configureTtsLocale(ttsEngine, resolved, language, cleanMsg);
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        ttsEngine.setAudioAttributes(buildAudioAttributesForContext(resolved));
+                    }
+
+                    ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String utteranceId) {
+                        }
+
+                        @Override
+                        public void onDone(String utteranceId) {
+                            mainHandler.post(finishTts);
+                        }
+
+                        @Override
+                        @SuppressWarnings("deprecation")
+                        public void onError(String utteranceId) {
+                            mainHandler.post(finishTts);
+                        }
+                    });
+
+                    mainHandler.postDelayed(finishTts, TTS_SPEAK_TIMEOUT_MS);
+
+                    String utteranceId = "rem_" + UUID.randomUUID();
+                    int speakRes;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        Bundle params = new Bundle();
+                        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+                        speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
+                    } else {
+                        @SuppressWarnings("deprecation")
+                        HashMap<String, String> map = new HashMap<>();
+                        map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
+                        speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, map);
+                    }
+
+                    if (speakRes != TextToSpeech.SUCCESS) {
+                        finishTts.run();
+                    }
+                });
+            } catch (Throwable t) {
+                if (initTimeoutHolder[0] != null) {
+                    mainHandler.removeCallbacks(initTimeoutHolder[0]);
+                }
+                Log.e(TAG, "Failed to initialize TextToSpeech", t);
+                finishTts.run();
+            }
+        });
+    }
+
+    private void configureTtsLocale(TextToSpeech tts, Context ctx, String rawLang, String text) {
+        if (tts == null) {
+            return;
+        }
+        String norm = normalizeTtsLanguage(rawLang);
+        if (TTS_LANG_AUTO.equals(norm)) {
+            if (containsKhmerCharacters(text)) {
+                norm = TTS_LANG_KM;
+            } else {
+                String sysLang = (ctx != null)
+                        ? ctx.getResources().getConfiguration().locale.getLanguage()
+                        : Locale.getDefault().getLanguage();
+                norm = (sysLang != null && sysLang.toLowerCase(Locale.US).startsWith("km"))
+                        ? TTS_LANG_KM
+                        : TTS_LANG_EN;
+            }
+        }
+
+        Locale targetLocale = TTS_LANG_KM.equals(norm)
+                ? new Locale("km", "KH")
+                : Locale.ENGLISH;
+
+        try {
+            int res = tts.setLanguage(targetLocale);
+            if ((res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED)
+                    && TTS_LANG_KM.equals(norm)) {
+                tts.setLanguage(new Locale("km"));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean containsKhmerCharacters(String text) {
+        if (text == null) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '\u1780' && c <= '\u17FF') {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<String> buildTimeQueue(boolean is24Hour, boolean includeIntro, String speechStyle) {
@@ -567,6 +825,10 @@ public class TimeAudioPlayer {
     }
 
     public List<String> buildDateQueueRose(Calendar cal, boolean fullDateMode) {
+        return buildDateQueueForMode(cal, fullDateMode ? DATE_MODE_FULL : DATE_MODE_DAY_DATE);
+    }
+
+    public List<String> buildDateQueueForMode(Calendar cal, int dateMode) {
         List<String> items = new ArrayList<>();
         if (cal == null) {
             cal = Calendar.getInstance();
@@ -576,7 +838,7 @@ public class TimeAudioPlayer {
         int dayOfMonth = cal.get(Calendar.DAY_OF_MONTH);
         String ordinalDayFile = getOrdinalDayFile(dayOfMonth);
 
-        if (!fullDateMode) {
+        if (dateMode == DATE_MODE_DAY_DATE) {
             items.add(VOICE_FOLDER + "/" + FILE_TODAY_IS);
             if (dayOfWeekFile != null) {
                 items.add(VOICE_FOLDER + "/" + dayOfWeekFile);
@@ -598,6 +860,10 @@ public class TimeAudioPlayer {
         String monthFile = getMonthFile(cal.get(Calendar.MONTH));
         if (monthFile != null) {
             items.add(VOICE_FOLDER + "/" + monthFile);
+        }
+
+        if (dateMode == DATE_MODE_DAY_DATE_MONTH) {
+            return items;
         }
 
         int year = cal.get(Calendar.YEAR);
@@ -973,10 +1239,26 @@ public class TimeAudioPlayer {
         playerB = null;
     }
 
+    private void releaseTtsOnly() {
+        ttsReady = false;
+        if (ttsEngine != null) {
+            try {
+                ttsEngine.stop();
+            } catch (Throwable ignored) {
+            }
+            try {
+                ttsEngine.shutdown();
+            } catch (Throwable ignored) {
+            }
+            ttsEngine = null;
+        }
+    }
+
     public void stop() {
         playbackToken++;
         mainHandler.removeCallbacksAndMessages(null);
         cancelVibratorSafely();
+        releaseTtsOnly();
         releasePlayersOnly();
         abandonFocusSafely();
     }
