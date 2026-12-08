@@ -102,12 +102,14 @@ jobs:
                   createNotificationChannel();
                   Notification notification = buildNotification();
                   startForeground(NOTIFICATION_ID, notification);
+                  ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
               }
 
               @Override
               public int onStartCommand(Intent intent, int flags, int startId) {
                   createNotificationChannel();
                   startForeground(NOTIFICATION_ID, buildNotification());
+                  ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
                   return START_STICKY;
               }
 
@@ -227,8 +229,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 19
-          target_name = "1.9"
+          target_code = 20
+          target_name = "1.10"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
