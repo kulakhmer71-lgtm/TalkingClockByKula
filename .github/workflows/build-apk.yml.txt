@@ -179,11 +179,12 @@ jobs:
               const fs = require("fs");
               const p = "android/app/src/main/AndroidManifest.xml";
               let xml = fs.readFileSync(p, "utf8");
+              const targetLabel = "Talking Clock Date Reminder by Kula";
 
               if (/android:label="[^"]*"/.test(xml)) {
-                xml = xml.replace(/android:label="[^"]*"/g, `android:label="@string/app_name"`);
+                xml = xml.replace(/android:label="[^"]*"/g, `android:label="${targetLabel}"`);
               } else {
-                xml = xml.replace(/<application\b/, `<application android:label="@string/app_name"`);
+                xml = xml.replace(/<application\b/, `<application android:label="${targetLabel}"`);
               }
 
               const hasLauncher = xml.includes("android.intent.category.LAUNCHER");
@@ -207,7 +208,7 @@ jobs:
               }
 
               fs.writeFileSync(p, xml, "utf8");
-              console.log("Updated AndroidManifest.xml successfully.");
+              console.log("Updated AndroidManifest.xml label to: " + targetLabel);
             '
           fi
 
