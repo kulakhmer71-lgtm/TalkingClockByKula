@@ -130,7 +130,7 @@ jobs:
                           ? new Notification.Builder(this, CHANNEL_ID)
                           : new Notification.Builder(this);
                   return builder
-                          .setContentTitle("Talking Clock Date Reminder by Kula")
+                          .setContentTitle("Talking Clock")
                           .setContentText("Running in background")
                           .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                           .build();
@@ -156,7 +156,7 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
-      - name: Configure English launcher app names and manifest label
+      - name: Configure localized launcher app names and manifest label
         run: |
           mkdir -p android/app/src/main/res/values
           mkdir -p android/app/src/main/res/values-km
@@ -164,8 +164,8 @@ jobs:
           cat << 'EOF' > android/app/src/main/res/values/strings.xml
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <string name="app_name">Talking Clock Date Reminder by Kula</string>
-              <string name="title_activity_main">Talking Clock Date Reminder by Kula</string>
+              <string name="app_name">Talking Clock Date by Kula</string>
+              <string name="title_activity_main">Talking Clock Date by Kula</string>
               <string name="package_name">com.app.talkingclock</string>
               <string name="custom_url_scheme">com.app.talkingclock</string>
           </resources>
@@ -174,8 +174,8 @@ jobs:
           cat << 'EOF' > android/app/src/main/res/values-km/strings.xml
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <string name="app_name">Talking Clock Date Reminder by Kula</string>
-              <string name="title_activity_main">Talking Clock Date Reminder by Kula</string>
+              <string name="app_name">&#4982;&#6042;&#6098;&#6047;&#6070;&#6047;&#6021;&#6098;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6016;&#6070;&#6047;&#6024;&#6098;&#6040;&#6070;&#6042;&#6076;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6024;&#6098;&#6040;&#6082;&#6098;&#6044;&#6070;&#6042;&#6026;&#6098;&#6035;&#6098; Kula</string>
+              <string name="title_activity_main">&#4982;&#6042;&#6098;&#6047;&#6070;&#6047;&#6021;&#6098;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6016;&#6070;&#6047;&#6024;&#6098;&#6040;&#6070;&#6042;&#6076;&#6047;&#6026;&#6098;&#6035;&#6098;&#6047;&#6098;&#6024;&#6098;&#6040;&#6082;&#6098;&#6044;&#6070;&#6042;&#6026;&#6098;&#6035;&#6098; Kula</string>
           </resources>
           EOF
 
@@ -227,8 +227,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 110
-          target_name = "1.10"
+          target_code = 19
+          target_name = "1.9"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -327,14 +327,21 @@ jobs:
           set +a
 
           APK_DIR="android/app/build/outputs/apk/release"
-          for apk in "$APK_DIR"/*.apk; do
-            [ -f "$apk" ] || continue
-            mv "$apk" "$APK_DIR/TalkingClockDateReminderByKula_version${VERSION_NAME}_release.apk"
-          done
+          ls -la "$APK_DIR"
+
+          if [ -f "$APK_DIR/app-release.apk" ]; then
+            mv "$APK_DIR/app-release.apk" "$APK_DIR/TalkingClockDateByKula_version${VERSION_NAME}_release.apk"
+          else
+            for apk in "$APK_DIR"/*.apk; do
+              [ -f "$apk" ] || continue
+              mv "$apk" "$APK_DIR/TalkingClockDateByKula_version${VERSION_NAME}_release.apk"
+              break
+            done
+          fi
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TalkingClockDateReminderByKula_Release
-          path: android/app/build/outputs/apk/release/TalkingClockDateReminderByKula_version*_release.apk
+          name: TalkingClockDateByKula_Release
+          path: android/app/build/outputs/apk/release/TalkingClockDateByKula_version*_release.apk
           if-no-files-found: error
