@@ -132,7 +132,7 @@ jobs:
                           ? new Notification.Builder(this, CHANNEL_ID)
                           : new Notification.Builder(this);
                   return builder
-                          .setContentTitle("Talking Clock")
+                          .setContentTitle("Talking Clock Date Reminder by Kula")
                           .setContentText("Running in background")
                           .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                           .build();
@@ -158,9 +158,40 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
-      - name: Configure app name and manifest label
+      - name: Set versionCode and versionName
+        id: version
         run: |
-          rm -rf android/app/src/main/res/values-km
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          gradle_path = Path("android/app/build.gradle")
+          content = gradle_path.read_text(encoding="utf-8")
+
+          target_code = 21
+          target_name = "1.11"
+
+          if re.search(r"\bversionCode\s+\d+", content):
+              content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
+          else:
+              content = re.sub(r"(defaultConfig\s*\{)", rf"\1\n        versionCode {target_code}", content, count=1)
+
+          if re.search(r'\bversionName\s+"[^"]+"', content):
+              content = re.sub(r'(\bversionName\s+")[^"]+(")', rf"\g<1>{target_name}\g<2>", content, count=1)
+          else:
+              content = re.sub(r"(defaultConfig\s*\{)", rf'\1\n        versionName "{target_name}"', content, count=1)
+
+          gradle_path.write_text(content, encoding="utf-8")
+
+          with open("/tmp/apk_version.env", "w", encoding="utf-8") as env_file:
+              env_file.write(f"VERSION_CODE={target_code}\nVERSION_NAME={target_name}\n")
+
+          print(f"Configured versionCode={target_code}, versionName={target_name}")
+          PY
+
+      - name: Force new app name with Reminder
+        run: |
+          rm -rf android/app/src/main/res/values-km*
           mkdir -p android/app/src/main/res/values
 
           cat << 'EOF' > android/app/src/main/res/values/strings.xml
@@ -173,18 +204,34 @@ jobs:
           </resources>
           EOF
 
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ]; then
-            node -e '
-              const fs = require("fs");
-              const p = "android/app/src/main/AndroidManifest.xml";
-              let xml = fs.readFileSync(p, "utf8");
-              const targetLabel = "Talking Clock Date Reminder by Kula";
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const finalAppName = "Talking Clock Date Reminder by Kula";
 
+            function updateStringsInDir(dir) {
+              if (!fs.existsSync(dir)) return;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  updateStringsInDir(full);
+                } else if (entry.name === "strings.xml") {
+                  let xml = fs.readFileSync(full, "utf8");
+                  xml = xml.replace(/(<string\s+name="app_name"[^>]*>)[\s\S]*?(<\/string>)/g, `$1${finalAppName}$2`);
+                  xml = xml.replace(/(<string\s+name="title_activity_main"[^>]*>)[\s\S]*?(<\/string>)/g, `$1${finalAppName}$2`);
+                  fs.writeFileSync(full, xml, "utf8");
+                }
+              }
+            }
+            updateStringsInDir("android/app/src/main/res");
+
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            if (fs.existsSync(manifestPath)) {
+              let xml = fs.readFileSync(manifestPath, "utf8");
               if (/android:label="[^"]*"/.test(xml)) {
-                xml = xml.replace(/android:label="[^"]*"/g, `android:label="${targetLabel}"`);
+                xml = xml.replace(/android:label="[^"]*"/g, `android:label="${finalAppName}"`);
               } else {
-                xml = xml.replace(/<application\b/, `<application android:label="${targetLabel}"`);
+                xml = xml.replace(/<application\b/, `<application android:label="${finalAppName}"`);
               }
 
               const hasLauncher = xml.includes("android.intent.category.LAUNCHER");
@@ -207,41 +254,10 @@ jobs:
                 );
               }
 
-              fs.writeFileSync(p, xml, "utf8");
-              console.log("Updated AndroidManifest.xml label to: " + targetLabel);
-            '
-          fi
-
-      - name: Set versionCode and versionName
-        id: version
-        run: |
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-
-          gradle_path = Path("android/app/build.gradle")
-          content = gradle_path.read_text(encoding="utf-8")
-
-          target_code = 20
-          target_name = "1.10"
-
-          if re.search(r"\bversionCode\s+\d+", content):
-              content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
-          else:
-              content = re.sub(r"(defaultConfig\s*\{)", rf"\1\n        versionCode {target_code}", content, count=1)
-
-          if re.search(r'\bversionName\s+"[^"]+"', content):
-              content = re.sub(r'(\bversionName\s+")[^"]+(")', rf"\g<1>{target_name}\g<2>", content, count=1)
-          else:
-              content = re.sub(r"(defaultConfig\s*\{)", rf'\1\n        versionName "{target_name}"', content, count=1)
-
-          gradle_path.write_text(content, encoding="utf-8")
-
-          with open("/tmp/apk_version.env", "w", encoding="utf-8") as env_file:
-              env_file.write(f"VERSION_CODE={target_code}\nVERSION_NAME={target_name}\n")
-
-          print(f"Configured versionCode={target_code}, versionName={target_name}")
-          PY
+              fs.writeFileSync(manifestPath, xml, "utf8");
+            }
+            console.log("Final app name applied:", finalAppName);
+          '
 
       - name: Decode release keystore and configure signing
         env:
@@ -325,11 +341,11 @@ jobs:
           ls -la "$APK_DIR"
 
           if [ -f "$APK_DIR/app-release.apk" ]; then
-            mv "$APK_DIR/app-release.apk" "$APK_DIR/TalkingClockDateByKula_version${VERSION_NAME}_release.apk"
+            mv "$APK_DIR/app-release.apk" "$APK_DIR/TalkingClockDateReminderByKula_version${VERSION_NAME}_release.apk"
           else
             for apk in "$APK_DIR"/*.apk; do
               [ -f "$apk" ] || continue
-              mv "$apk" "$APK_DIR/TalkingClockDateByKula_version${VERSION_NAME}_release.apk"
+              mv "$apk" "$APK_DIR/TalkingClockDateReminderByKula_version${VERSION_NAME}_release.apk"
               break
             done
           fi
@@ -337,6 +353,6 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TalkingClockDateByKula_Release
-          path: android/app/build/outputs/apk/release/TalkingClockDateByKula_version*_release.apk
+          name: TalkingClockDateReminderByKula_Release
+          path: android/app/build/outputs/apk/release/TalkingClockDateReminderByKula_version*_release.apk
           if-no-files-found: error
