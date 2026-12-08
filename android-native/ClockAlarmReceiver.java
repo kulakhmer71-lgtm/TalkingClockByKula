@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 public class ClockAlarmReceiver extends BroadcastReceiver {
@@ -72,6 +71,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static PowerManager.WakeLock activeAlarmWakeLock;
     private static BroadcastReceiver activeScreenReceiver;
     private static Context activeScreenReceiverContext;
+    private static BroadcastReceiver runtimeBatteryReceiver;
+    private static Context runtimeBatteryReceiverContext;
+    private static boolean isSpeakingBatteryAlert = false;
 
     public static class CustomTtsReminderItem {
         public final String id;
@@ -204,6 +206,57 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 || Intent.ACTION_USER_PRESENT.equals(action);
     }
 
+    public static void registerBatteryMonitorIfNeeded(Context context) {
+        if (context == null) {
+            return;
+        }
+        Context appCtx = context.getApplicationContext();
+        synchronized (ALARM_LOCK) {
+            if (runtimeBatteryReceiver != null) {
+                return;
+            }
+            BroadcastReceiver receiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (intent == null || !Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
+                        return;
+                    }
+                    SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    handleBatteryChanged(appCtx, prefs, intent);
+                }
+            };
+            IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            try {
+                Intent sticky = null;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    sticky = appCtx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    sticky = appCtx.registerReceiver(receiver, filter);
+                }
+                runtimeBatteryReceiver = receiver;
+                runtimeBatteryReceiverContext = appCtx;
+                if (sticky != null) {
+                    SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    handleBatteryChanged(appCtx, prefs, sticky);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    public static void unregisterBatteryMonitor() {
+        synchronized (ALARM_LOCK) {
+            if (runtimeBatteryReceiver != null && runtimeBatteryReceiverContext != null) {
+                try {
+                    runtimeBatteryReceiverContext.unregisterReceiver(runtimeBatteryReceiver);
+                } catch (Throwable ignored) {
+                }
+            }
+            runtimeBatteryReceiver = null;
+            runtimeBatteryReceiverContext = null;
+        }
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null) {
@@ -234,6 +287,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         if (interval > 0 || alarmEnabled || dateTimesPerDay > 0 || hasEnabledCustomReminders || hasEnabledBatteryReminders) {
             try {
                 TalkingClockForegroundService.startOrUpdate(appCtx);
+                if (hasEnabledBatteryReminders) {
+                    registerBatteryMonitorIfNeeded(appCtx);
+                }
             } catch (Throwable ignored) {
             }
         }
@@ -433,11 +489,31 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         prefs.edit().putStringSet(KEY_TRIGGERED_BATTERY_LEVELS, updatedTriggered).apply();
 
         if (!matching.isEmpty()) {
+            synchronized (ALARM_LOCK) {
+                if (isSpeakingBatteryAlert) {
+                    return;
+                }
+                isSpeakingBatteryAlert = true;
+            }
+
+            PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
+            PowerManager.WakeLock batWakeLock = null;
+            if (pm != null) {
+                batWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClock:BatteryAlertLock");
+                batWakeLock.acquire(45_000L);
+            }
+            final PowerManager.WakeLock finalWake = batWakeLock;
+
             List<CustomTtsReminderItem> asQueue = new ArrayList<>();
             for (BatteryReminderItem b : matching) {
                 asQueue.add(new CustomTtsReminderItem(b.id, 0, 0, b.message, b.language, true));
             }
-            speakCustomReminderQueueSequential(appCtx, asQueue, 0, null);
+            speakCustomReminderQueueSequential(appCtx, asQueue, 0, () -> {
+                synchronized (ALARM_LOCK) {
+                    isSpeakingBatteryAlert = false;
+                }
+                releaseWakeLock(finalWake);
+            });
         }
     }
 
