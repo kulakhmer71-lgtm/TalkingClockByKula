@@ -234,6 +234,17 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 || Intent.ACTION_USER_PRESENT.equals(action);
     }
 
+    private static boolean isPeriodicCoincidingWithAlarm(SharedPreferences prefs) {
+        if (prefs == null || !prefs.getBoolean(KEY_ALARM_ENABLED, false)) {
+            return false;
+        }
+        int[] alarmHm = resolveAlarmHourMinute(prefs);
+        Calendar now = Calendar.getInstance();
+        int curHour = now.get(Calendar.HOUR_OF_DAY);
+        int curMin = now.get(Calendar.MINUTE);
+        return curHour == alarmHm[0] && curMin == alarmHm[1];
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null) {
@@ -349,7 +360,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             int endHour = prefs.getInt(KEY_END_HOUR, 23);
 
             if (interval > 0) {
-                if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
+                if (isPeriodicCoincidingWithAlarm(prefs)) {
+                    releaseWakeLock(finalWakeLock);
+                } else if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
                     playTimeSequence(appCtx, chimeEnabled, () -> releaseWakeLock(finalWakeLock));
                 } else {
                     releaseWakeLock(finalWakeLock);
