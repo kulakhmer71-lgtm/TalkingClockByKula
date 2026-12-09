@@ -2,7 +2,9 @@ package com.app.talkingclock;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -14,6 +16,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -50,6 +54,8 @@ public class MainActivity extends BridgeActivity {
     private static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String TELEGRAM_URL = "https://t.me/Kulaorgan";
 
+    private static final float[] SPEECH_RATE_OPTIONS = {0.75f, 0.85f, 1.0f, 1.15f, 1.3f, 1.5f};
+
     private static final class PermissionHelper {
         private static final int REQ_RUNTIME_PERMISSIONS = 1001;
 
@@ -66,6 +72,75 @@ public class MainActivity extends BridgeActivity {
                             REQ_RUNTIME_PERMISSIONS
                     );
                 }
+            }
+        }
+
+        private static boolean hasNotificationPermission(Context ctx) {
+            if (ctx == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                return ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                        == PackageManager.PERMISSION_GRANTED;
+            }
+            return true;
+        }
+
+        private static boolean canScheduleExactAlarms(Context ctx) {
+            if (ctx == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                if (am != null) {
+                    return am.canScheduleExactAlarms();
+                }
+            }
+            return true;
+        }
+
+        private static boolean isBatteryUnrestricted(Context ctx) {
+            if (ctx == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    return pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+                }
+            }
+            return true;
+        }
+
+        private static void openExactAlarmSettings(Activity activity) {
+            if (activity == null) return;
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                    i.setData(Uri.parse("package:" + activity.getPackageName()));
+                    activity.startActivity(i);
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+            openAppDetailsSettings(activity);
+        }
+
+        private static void openBatterySettings(Activity activity) {
+            if (activity == null) return;
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    i.setData(Uri.parse("package:" + activity.getPackageName()));
+                    activity.startActivity(i);
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+            openAppDetailsSettings(activity);
+        }
+
+        private static void openAppDetailsSettings(Activity activity) {
+            if (activity == null) return;
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                i.setData(Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(i);
+            } catch (Throwable ignored) {
             }
         }
     }
@@ -109,6 +184,8 @@ public class MainActivity extends BridgeActivity {
     private Button btnSelectTtsEngine;
     private TextView lblTtsLanguage;
     private Button btnTtsLanguage;
+    private TextView lblTtsSpeechRate;
+    private Button btnTtsSpeechRate;
 
     private LinearLayout customRemindersBox;
     private TextView lblCustomReminders;
@@ -119,6 +196,9 @@ public class MainActivity extends BridgeActivity {
     private TextView lblBatteryReminders;
     private LinearLayout batteryRemindersListContainer;
     private Button btnAddBatteryReminder;
+
+    private TextView lblPermissionHelper;
+    private Button btnPermissionHelper;
 
     private TextView lblVolumeStream;
     private Button btnVolumeStream;
@@ -180,6 +260,7 @@ public class MainActivity extends BridgeActivity {
     private String voiceEngine = TimeAudioPlayer.ENGINE_TIME_VOICE;
     private String ttsEnginePackage = "";
     private String ttsLanguage = TimeAudioPlayer.TTS_LANG_AUTO;
+    private float ttsSpeechRate = TimeAudioPlayer.DEFAULT_SPEECH_RATE;
     private int dateDisplayMode = TimeAudioPlayer.DATE_MODE_FULL;
     private String volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
     private boolean vibrateEnabled = true;
@@ -302,10 +383,14 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnSelectTtsEngine, true);
         applyTextViewTypeface(lblTtsLanguage, true);
         applyTextViewTypeface(btnTtsLanguage, true);
+        applyTextViewTypeface(lblTtsSpeechRate, true);
+        applyTextViewTypeface(btnTtsSpeechRate, true);
         applyTextViewTypeface(lblCustomReminders, true);
         applyTextViewTypeface(btnAddCustomReminder, true);
         applyTextViewTypeface(lblBatteryReminders, true);
         applyTextViewTypeface(btnAddBatteryReminder, true);
+        applyTextViewTypeface(lblPermissionHelper, true);
+        applyTextViewTypeface(btnPermissionHelper, true);
         applyTextViewTypeface(lblVolumeStream, true);
         applyTextViewTypeface(btnVolumeStream, true);
         applyTextViewTypeface(lblVibrate, true);
@@ -387,6 +472,9 @@ public class MainActivity extends BridgeActivity {
                 speakDateBtn.setVisibility(View.VISIBLE);
             }
             ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
+            if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
+                applyLanguageAndValues();
+            }
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
             updateStatusText();
@@ -559,6 +647,80 @@ public class MainActivity extends BridgeActivity {
         return ttsEnginePackage.trim();
     }
 
+    private String getSpeechRateLabel(float rate) {
+        float clamped = TimeAudioPlayer.clampSpeechRate(rate);
+        if (Math.abs(clamped - 1.0f) < 0.01f) {
+            return s("1.0x (Normal)", "1.0x (ធម្មតា)");
+        }
+        return String.format(Locale.US, "%.2fx", clamped);
+    }
+
+    private void showSpeechRatePickerDialog() {
+        String[] opts = new String[SPEECH_RATE_OPTIONS.length];
+        int cur = 2;
+        float bestDiff = Float.MAX_VALUE;
+        for (int i = 0; i < SPEECH_RATE_OPTIONS.length; i++) {
+            opts[i] = getSpeechRateLabel(SPEECH_RATE_OPTIONS[i]);
+            float diff = Math.abs(ttsSpeechRate - SPEECH_RATE_OPTIONS[i]);
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                cur = i;
+            }
+        }
+        showDialogList(lblTtsSpeechRate.getText().toString(), opts, cur, idx -> {
+            ttsSpeechRate = SPEECH_RATE_OPTIONS[idx];
+            TimeAudioPlayer.setTtsSpeechRate(this, ttsSpeechRate);
+            autoApplyAndSave();
+        });
+    }
+
+    private String getPermissionHelperSummary() {
+        boolean notifOk = PermissionHelper.hasNotificationPermission(this);
+        boolean exactOk = PermissionHelper.canScheduleExactAlarms(this);
+        boolean batOk = PermissionHelper.isBatteryUnrestricted(this);
+
+        if (notifOk && exactOk && batOk) {
+            return s("All reminder permissions ready (Check / Open)", "សិទ្ធិ Reminder គ្រប់គ្រាន់ហើយ (ពិនិត្យ / បើក)");
+        }
+        return s("Action needed for stability (Tap to fix)", "ត្រូវការបើកសិទ្ធិបន្ថែមដើម្បីស្ថិរភាព (ចុចដើម្បីរៀបចំ)");
+    }
+
+    private void showPermissionHelperDialog() {
+        final boolean notifOk = PermissionHelper.hasNotificationPermission(this);
+        final boolean exactOk = PermissionHelper.canScheduleExactAlarms(this);
+        final boolean batOk = PermissionHelper.isBatteryUnrestricted(this);
+
+        String okStr = s("Allowed", "បានអនុញ្ញាត");
+        String needStr = s("Not Allowed", "មិនទាន់អនុញ្ញាត");
+
+        String msg = s("Notifications: ", "ការជូនដំណឹង (Notifications): ") + (notifOk ? okStr : needStr) + "\n"
+                + s("Alarms & reminders: ", "ម៉ោងរោទ៍ និងការរំលឹក (Alarms & reminders): ") + (exactOk ? okStr : needStr) + "\n"
+                + s("Unrestricted Battery: ", "ថ្មមិនជាប់កំណត់ (Unrestricted Battery): ") + (batOk ? okStr : needStr);
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle(s("Reminder & Battery Permission Helper", "ជំនួយការពិនិត្យសិទ្ធិ Reminder និង Battery"));
+        b.setMessage(msg);
+
+        if (!notifOk) {
+            b.setPositiveButton(s("Allow Notifications", "អនុញ្ញាត Notification"), (d, w) ->
+                    PermissionHelper.requestRuntimePermissionsIfNeeded(this));
+        } else if (!exactOk) {
+            b.setPositiveButton(s("Open Alarms & Reminders", "បើក Alarms & reminders"), (d, w) ->
+                    PermissionHelper.openExactAlarmSettings(this));
+        } else if (!batOk) {
+            b.setPositiveButton(s("Allow Unrestricted Battery", "បើក Unrestricted Battery"), (d, w) ->
+                    PermissionHelper.openBatterySettings(this));
+        } else {
+            b.setPositiveButton(s("App Settings", "ការកំណត់កម្មវិធី"), (d, w) ->
+                    PermissionHelper.openAppDetailsSettings(this));
+        }
+
+        b.setNeutralButton(s("Battery Settings", "កំណត់ថ្ម"), (d, w) ->
+                PermissionHelper.openBatterySettings(this));
+        b.setNegativeButton(s("Close", "បិទ"), null);
+        b.show();
+    }
+
     @Override
     public void onBackPressed() {
         if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
@@ -584,6 +746,9 @@ public class MainActivity extends BridgeActivity {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PermissionHelper.REQ_RUNTIME_PERMISSIONS) {
+            if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
+                applyLanguageAndValues();
+            }
             updateStatusText();
         }
     }
@@ -591,6 +756,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
+            applyLanguageAndValues();
+        }
         updateStatusText();
     }
 
@@ -633,1569 +801,4 @@ public class MainActivity extends BridgeActivity {
         return "chime1.mp3";
     }
 
-    private void loadPreferences() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        String sysLang = Locale.getDefault().getLanguage();
-        String defaultLang = (sysLang != null && sysLang.toLowerCase(Locale.US).startsWith("km")) ? "km" : "en";
-
-        language = prefs.getString("language", defaultLang);
-        if (!"km".equals(language) && !"en".equals(language)) {
-            language = "en";
-        }
-        timeFormat = prefs.getString("timeFormat", "12h");
-        if (!"24h".equals(timeFormat) && !"12h".equals(timeFormat)) {
-            timeFormat = "12h";
-        }
-        speechStyle = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
-        if (!TimeAudioPlayer.STYLE_THE_TIME_IS.equals(speechStyle) && !TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle)) {
-            speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
-        }
-
-        intervalMinutes = prefs.getInt("intervalMinutes", 60);
-        voiceEngine = TimeAudioPlayer.normalizeVoiceEngine(
-                prefs.getString(TimeAudioPlayer.KEY_VOICE_ENGINE, TimeAudioPlayer.ENGINE_TIME_VOICE)
-        );
-        ttsEnginePackage = prefs.getString(TimeAudioPlayer.KEY_TTS_ENGINE, "");
-        ttsLanguage = TimeAudioPlayer.normalizeTtsLanguage(
-                prefs.getString(TimeAudioPlayer.KEY_TTS_LANGUAGE, TimeAudioPlayer.TTS_LANG_AUTO)
-        );
-        dateDisplayMode = TimeAudioPlayer.resolveDateDisplayMode(prefs);
-        dateFullMode = (dateDisplayMode == TimeAudioPlayer.DATE_MODE_FULL);
-
-        volumeStream = TimeAudioPlayer.normalizeVolumeStream(
-                prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
-        );
-        vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
-        combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
-        dateScheduleHour = Math.max(0, Math.min(23, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, 8)));
-        dateScheduleMinute = Math.max(0, Math.min(55, (prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MINUTE, 0) / 5) * 5));
-        dateScheduleTimesPerDay = Math.max(0, Math.min(4, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
-        activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
-        startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
-        endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
-        chimeEnabled = prefs.getBoolean("chimeEnabled", true);
-        chimeSound = normalizeChimeSoundFile(prefs.getString("chimeSound", "chime1.mp3"));
-        alarmSound = prefs.getString("alarmSound", TimeAudioPlayer.ALARM_ROOSTER);
-        if (!TimeAudioPlayer.ALARM_ROOSTER.equals(alarmSound) && !TimeAudioPlayer.ALARM_BEEP.equals(alarmSound)) {
-            alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
-        }
-        alarmTime = prefs.getString("alarmTime", "07:00");
-        alarmEnabled = prefs.getBoolean("alarmEnabled", false);
-
-        customReminders = ClockAlarmReceiver.loadCustomReminders(prefs);
-        batteryReminders = ClockAlarmReceiver.loadBatteryReminders(prefs);
-    }
-
-    private void savePreferences() {
-        chimeSound = normalizeChimeSoundFile(chimeSound);
-        volumeStream = TimeAudioPlayer.normalizeVolumeStream(volumeStream);
-        voiceEngine = TimeAudioPlayer.normalizeVoiceEngine(voiceEngine);
-        ttsLanguage = TimeAudioPlayer.normalizeTtsLanguage(ttsLanguage);
-        dateFullMode = (dateDisplayMode == TimeAudioPlayer.DATE_MODE_FULL);
-
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        SharedPreferences.Editor ed = prefs.edit();
-        ed.putString("language", language);
-        ed.putString("timeFormat", timeFormat);
-        ed.putString("speechStyle", speechStyle);
-        ed.putInt("intervalMinutes", intervalMinutes);
-        ed.putString("voiceProfile", voiceProfile);
-        ed.putString(TimeAudioPlayer.KEY_VOICE_ENGINE, voiceEngine);
-        ed.putString(TimeAudioPlayer.KEY_TTS_ENGINE, ttsEnginePackage != null ? ttsEnginePackage : "");
-        ed.putString(TimeAudioPlayer.KEY_TTS_LANGUAGE, ttsLanguage);
-        ed.putInt(TimeAudioPlayer.KEY_DATE_DISPLAY_MODE, dateDisplayMode);
-        ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
-        ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
-        ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
-        ed.putBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, combineTimeDate);
-        ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, dateScheduleHour);
-        ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MINUTE, dateScheduleMinute);
-        ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, dateScheduleTimesPerDay);
-        ed.putBoolean("activeWindowEnabled", activeWindowEnabled);
-        ed.putInt("startHour", startHour);
-        ed.putInt("endHour", endHour);
-        ed.putBoolean("chimeEnabled", chimeEnabled);
-        ed.putString("chimeSound", chimeSound);
-        ed.putString("alarmSound", alarmSound);
-        ed.putString("alarmTime", alarmTime);
-        ed.putBoolean("alarmEnabled", alarmEnabled);
-        ed.apply();
-
-        ClockAlarmReceiver.saveCustomReminders(prefs, customReminders);
-        ClockAlarmReceiver.saveBatteryReminders(prefs, batteryReminders);
-    }
-
-    private void autoApplyAndSave() {
-        savePreferences();
-        applyLanguageAndValues();
-        updateClockUI();
-        bgExecutor.execute(this::syncBackgroundServicesAndAlarms);
-    }
-
-    private void buildNativeUI() {
-        int bgDark = Color.parseColor("#070C16");
-        int cardBg = Color.parseColor("#101A2E");
-        int borderCol = Color.parseColor("#243759");
-        int goldCol = Color.parseColor("#FACC15");
-        int cyanCol = Color.parseColor("#7DD3FC");
-        int btnBg = Color.parseColor("#172642");
-
-        rootContainer = new FrameLayout(this);
-        rootContainer.setBackgroundColor(bgDark);
-
-        mainScreen = new LinearLayout(this);
-        mainScreen.setOrientation(LinearLayout.VERTICAL);
-        mainScreen.setPadding(dp(16), dp(16), dp(16), dp(20));
-        mainScreen.setGravity(Gravity.FILL_HORIZONTAL);
-        mainScreen.setVisibility(View.VISIBLE);
-
-        LinearLayout topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(dp(14), dp(12), dp(14), dp(12));
-        topBar.setBackground(makeCardBg(cardBg, borderCol, 16));
-
-        appTitleText = new TextView(this);
-        appTitleText.setTextColor(Color.WHITE);
-        appTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        appTitleText.setTypeface(null, Typeface.BOLD);
-        appTitleText.setLineSpacing(dp(5), 1.2f);
-        topBar.addView(appTitleText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        openSettingsBtn = new Button(this);
-        openSettingsBtn.setAllCaps(false);
-        openSettingsBtn.setTextColor(goldCol);
-        openSettingsBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        openSettingsBtn.setTypeface(null, Typeface.BOLD);
-        openSettingsBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
-        openSettingsBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 12));
-        LinearLayout.LayoutParams openSetLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        openSetLp.leftMargin = dp(8);
-        topBar.addView(openSettingsBtn, openSetLp);
-
-        mainScreen.addView(topBar);
-
-        LinearLayout clockCard = new LinearLayout(this);
-        clockCard.setOrientation(LinearLayout.VERTICAL);
-        clockCard.setGravity(Gravity.CENTER);
-        clockCard.setPadding(dp(16), dp(22), dp(16), dp(22));
-        clockCard.setBackground(makeCardBg(cardBg, borderCol, 22));
-        LinearLayout.LayoutParams clockCardLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        clockCardLp.topMargin = dp(14);
-        clockCardLp.bottomMargin = dp(14);
-
-        timeDisplayText = new TextView(this);
-        timeDisplayText.setText("--:--:--");
-        timeDisplayText.setTextColor(Color.WHITE);
-        timeDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
-        timeDisplayText.setTypeface(Typeface.DEFAULT_BOLD);
-        timeDisplayText.setGravity(Gravity.CENTER);
-        clockCard.addView(timeDisplayText);
-
-        ampmDisplayText = new TextView(this);
-        ampmDisplayText.setText("AM");
-        ampmDisplayText.setTextColor(goldCol);
-        ampmDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        ampmDisplayText.setTypeface(null, Typeface.BOLD);
-        ampmDisplayText.setPadding(dp(16), dp(6), dp(16), dp(6));
-        ampmDisplayText.setBackground(makeCardBg(Color.parseColor("#262212"), Color.parseColor("#665618"), 20));
-        LinearLayout.LayoutParams ampmParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        ampmParams.topMargin = dp(10);
-        clockCard.addView(ampmDisplayText, ampmParams);
-
-        dateDisplayText = new TextView(this);
-        dateDisplayText.setTextColor(Color.WHITE);
-        dateDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        dateDisplayText.setTypeface(null, Typeface.BOLD);
-        dateDisplayText.setGravity(Gravity.CENTER);
-        dateDisplayText.setLineSpacing(dp(4), 1.2f);
-        LinearLayout.LayoutParams dateParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        dateParams.topMargin = dp(10);
-        clockCard.addView(dateDisplayText, dateParams);
-
-        statusDisplayText = new TextView(this);
-        statusDisplayText.setTextColor(cyanCol);
-        statusDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        statusDisplayText.setGravity(Gravity.CENTER);
-        statusDisplayText.setLineSpacing(dp(5), 1.2f);
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        statusParams.topMargin = dp(10);
-        clockCard.addView(statusDisplayText, statusParams);
-
-        mainScreen.addView(clockCard, clockCardLp);
-
-        speakNowBtn = new Button(this);
-        speakNowBtn.setAllCaps(false);
-        speakNowBtn.setTextColor(bgDark);
-        speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        speakNowBtn.setTypeface(null, Typeface.BOLD);
-        speakNowBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
-        speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 22));
-        speakNowBtn.setVisibility(View.VISIBLE);
-        mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
-        ));
-
-        speakDateBtn = new Button(this);
-        speakDateBtn.setAllCaps(false);
-        speakDateBtn.setTextColor(Color.WHITE);
-        speakDateBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        speakDateBtn.setTypeface(null, Typeface.BOLD);
-        speakDateBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
-        speakDateBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 18));
-        speakDateBtn.setVisibility(View.VISIBLE);
-        LinearLayout.LayoutParams speakDateLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
-        );
-        speakDateLp.topMargin = dp(10);
-        mainScreen.addView(speakDateBtn, speakDateLp);
-
-        rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-
-        settingsScreen = new ScrollView(this);
-        settingsScreen.setBackgroundColor(bgDark);
-        settingsScreen.setVisibility(View.GONE);
-
-        LinearLayout settingsBody = new LinearLayout(this);
-        settingsBody.setOrientation(LinearLayout.VERTICAL);
-        settingsBody.setPadding(dp(16), dp(16), dp(16), dp(36));
-
-        LinearLayout settingsHeader = new LinearLayout(this);
-        settingsHeader.setOrientation(LinearLayout.HORIZONTAL);
-        settingsHeader.setGravity(Gravity.CENTER_VERTICAL);
-        settingsHeader.setPadding(dp(4), dp(4), dp(4), dp(12));
-
-        settingsTitleText = new TextView(this);
-        settingsTitleText.setTextColor(goldCol);
-        settingsTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-        settingsTitleText.setTypeface(null, Typeface.BOLD);
-        settingsHeader.addView(settingsTitleText, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-        ));
-
-        backBtn = new Button(this);
-        backBtn.setAllCaps(false);
-        backBtn.setTextColor(goldCol);
-        backBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        backBtn.setTypeface(null, Typeface.BOLD);
-        backBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
-        backBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 12));
-        settingsHeader.addView(backBtn);
-
-        settingsBody.addView(settingsHeader);
-
-        SelectorField fLang = addSettingBox(settingsBody);
-        lblLanguage = fLang.label;
-        btnLanguage = fLang.button;
-
-        SelectorField fFmt = addSettingBox(settingsBody);
-        lblFormat = fFmt.label;
-        btnFormat = fFmt.button;
-
-        SelectorField fStyle = addSettingBox(settingsBody);
-        lblSpeechStyle = fStyle.label;
-        btnSpeechStyle = fStyle.button;
-
-        SelectorField fInt = addSettingBox(settingsBody);
-        lblInterval = fInt.label;
-        btnInterval = fInt.button;
-
-        SelectorField fVoice = addSettingBox(settingsBody);
-        lblVoice = fVoice.label;
-        btnVoice = fVoice.button;
-
-        SelectorField fEngine = addSettingBox(settingsBody);
-        lblVoiceEngine = fEngine.label;
-        btnVoiceEngine = fEngine.button;
-
-        phoneTtsBox = createGroupBox(settingsBody);
-        phoneTtsBox.setVisibility(View.GONE);
-
-        SelectorField fPickEngine = addSettingBox(phoneTtsBox);
-        lblSelectTtsEngine = fPickEngine.label;
-        btnSelectTtsEngine = fPickEngine.button;
-
-        SelectorField fTtsLang = addSettingBox(phoneTtsBox);
-        lblTtsLanguage = fTtsLang.label;
-        btnTtsLanguage = fTtsLang.button;
-
-        customRemindersBox = createGroupBox(settingsBody);
-        customRemindersBox.setVisibility(View.VISIBLE);
-        lblCustomReminders = new TextView(this);
-        lblCustomReminders.setTextColor(goldCol);
-        lblCustomReminders.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        lblCustomReminders.setTypeface(null, Typeface.BOLD);
-        lblCustomReminders.setPadding(dp(4), dp(4), dp(4), dp(6));
-        customRemindersBox.addView(lblCustomReminders);
-
-        customRemindersListContainer = new LinearLayout(this);
-        customRemindersListContainer.setOrientation(LinearLayout.VERTICAL);
-        customRemindersBox.addView(customRemindersListContainer);
-
-        btnAddCustomReminder = new Button(this);
-        btnAddCustomReminder.setAllCaps(false);
-        btnAddCustomReminder.setTextColor(bgDark);
-        btnAddCustomReminder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        btnAddCustomReminder.setTypeface(null, Typeface.BOLD);
-        btnAddCustomReminder.setPadding(dp(14), dp(12), dp(14), dp(12));
-        btnAddCustomReminder.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 12));
-        LinearLayout.LayoutParams addRemLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        addRemLp.topMargin = dp(8);
-        customRemindersBox.addView(btnAddCustomReminder, addRemLp);
-
-        batteryRemindersBox = createGroupBox(settingsBody);
-        batteryRemindersBox.setVisibility(View.VISIBLE);
-        lblBatteryReminders = new TextView(this);
-        lblBatteryReminders.setTextColor(goldCol);
-        lblBatteryReminders.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        lblBatteryReminders.setTypeface(null, Typeface.BOLD);
-        lblBatteryReminders.setPadding(dp(4), dp(4), dp(4), dp(6));
-        batteryRemindersBox.addView(lblBatteryReminders);
-
-        batteryRemindersListContainer = new LinearLayout(this);
-        batteryRemindersListContainer.setOrientation(LinearLayout.VERTICAL);
-        batteryRemindersBox.addView(batteryRemindersListContainer);
-
-        btnAddBatteryReminder = new Button(this);
-        btnAddBatteryReminder.setAllCaps(false);
-        btnAddBatteryReminder.setTextColor(bgDark);
-        btnAddBatteryReminder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        btnAddBatteryReminder.setTypeface(null, Typeface.BOLD);
-        btnAddBatteryReminder.setPadding(dp(14), dp(12), dp(14), dp(12));
-        btnAddBatteryReminder.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 12));
-        LinearLayout.LayoutParams addBatLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        addBatLp.topMargin = dp(8);
-        batteryRemindersBox.addView(btnAddBatteryReminder, addBatLp);
-
-        SelectorField fVolStream = addSettingBox(settingsBody);
-        lblVolumeStream = fVolStream.label;
-        btnVolumeStream = fVolStream.button;
-
-        SelectorField fVibrate = addSettingBox(settingsBody);
-        lblVibrate = fVibrate.label;
-        btnVibrate = fVibrate.button;
-
-        SelectorField fDateMode = addSettingBox(settingsBody);
-        lblDateMode = fDateMode.label;
-        btnDateMode = fDateMode.button;
-
-        SelectorField fCombine = addSettingBox(settingsBody);
-        lblCombineTimeDate = fCombine.label;
-        btnCombineTimeDate = fCombine.button;
-
-        SelectorField fDateHour = addSettingBox(settingsBody);
-        lblDateScheduleHour = fDateHour.label;
-        btnDateScheduleHour = fDateHour.button;
-
-        SelectorField fDateMin = addSettingBox(settingsBody);
-        lblDateScheduleMinute = fDateMin.label;
-        btnDateScheduleMinute = fDateMin.button;
-
-        SelectorField fDateTimes = addSettingBox(settingsBody);
-        lblDateScheduleTimes = fDateTimes.label;
-        btnDateScheduleTimes = fDateTimes.button;
-
-        SelectorField fWin = addSettingBox(settingsBody);
-        lblWindowMode = fWin.label;
-        btnWindowMode = fWin.button;
-
-        customHoursBox = new LinearLayout(this);
-        customHoursBox.setOrientation(LinearLayout.HORIZONTAL);
-        customHoursBox.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pairParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        pairParams.topMargin = dp(8);
-
-        LinearLayout startWrap = new LinearLayout(this);
-        startWrap.setOrientation(LinearLayout.VERTICAL);
-        SelectorField fStart = addSettingBox(startWrap);
-        lblStartHour = fStart.label;
-        btnStartHour = fStart.button;
-        LinearLayout.LayoutParams colLeftParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        colLeftParams.rightMargin = dp(5);
-        customHoursBox.addView(startWrap, colLeftParams);
-
-        LinearLayout endWrap = new LinearLayout(this);
-        endWrap.setOrientation(LinearLayout.VERTICAL);
-        SelectorField fEnd = addSettingBox(endWrap);
-        lblEndHour = fEnd.label;
-        btnEndHour = fEnd.button;
-        LinearLayout.LayoutParams colRightParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        colRightParams.leftMargin = dp(5);
-        customHoursBox.addView(endWrap, colRightParams);
-
-        settingsBody.addView(customHoursBox, pairParams);
-
-        SelectorField fPreChime = addSettingBox(settingsBody);
-        lblPreChime = fPreChime.label;
-        btnPreChime = fPreChime.button;
-
-        LinearLayout chimeGroupCard = createGroupBox(settingsBody);
-        SelectorField fChimeSound = addSettingBox(chimeGroupCard);
-        lblChimeSound = fChimeSound.label;
-        btnChimeSound = fChimeSound.button;
-
-        testChimeBtn = new Button(this);
-        testChimeBtn.setAllCaps(false);
-        testChimeBtn.setTextColor(Color.WHITE);
-        testChimeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        testChimeBtn.setTypeface(null, Typeface.BOLD);
-        testChimeBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
-        testChimeBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
-        LinearLayout.LayoutParams testChimeParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        testChimeParams.topMargin = dp(10);
-        chimeGroupCard.addView(testChimeBtn, testChimeParams);
-
-        LinearLayout alarmGroupCard = createGroupBox(settingsBody);
-        SelectorField fAlarmSound = addSettingBox(alarmGroupCard);
-        lblAlarmSound = fAlarmSound.label;
-        btnAlarmSound = fAlarmSound.button;
-
-        SelectorField fAlarmTime = addSettingBox(alarmGroupCard);
-        lblAlarmTime = fAlarmTime.label;
-        btnAlarmTime = fAlarmTime.button;
-
-        SelectorField fAlarmStatus = addSettingBox(alarmGroupCard);
-        lblAlarmStatus = fAlarmStatus.label;
-        btnAlarmStatus = fAlarmStatus.button;
-
-        testBeatBtn = new Button(this);
-        testBeatBtn.setAllCaps(false);
-        testBeatBtn.setTextColor(Color.WHITE);
-        testBeatBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        testBeatBtn.setTypeface(null, Typeface.BOLD);
-        testBeatBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
-        testBeatBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
-        LinearLayout.LayoutParams testBeatParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        testBeatParams.topMargin = dp(10);
-        alarmGroupCard.addView(testBeatBtn, testBeatParams);
-
-        SelectorField fTelegram = addSettingBox(settingsBody);
-        lblTelegram = fTelegram.label;
-        btnTelegram = fTelegram.button;
-
-        LinearLayout aboutCard = createGroupBox(settingsBody);
-        aboutCard.setPadding(dp(16), dp(14), dp(16), dp(16));
-
-        aboutSingleLineText = new TextView(this);
-        aboutSingleLineText.setTextColor(Color.parseColor("#E2E8F0"));
-        aboutSingleLineText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        aboutSingleLineText.setSingleLine(false);
-        aboutSingleLineText.setLineSpacing(dp(6), 1.25f);
-        aboutCard.addView(aboutSingleLineText, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
-
-        settingsScreen.addView(settingsBody);
-
-        rootContainer.addView(settingsScreen, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-
-        setContentView(rootContainer);
-        bindListeners();
-    }
-
-    private LinearLayout createGroupBox(LinearLayout parent) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(12), dp(8), dp(12), dp(12));
-        box.setBackground(makeCardBg(Color.parseColor("#0D1626"), Color.parseColor("#243759"), 16));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lp.topMargin = dp(10);
-        parent.addView(box, lp);
-        return box;
-    }
-
-    private static class SelectorField {
-        final TextView label;
-        final Button button;
-
-        SelectorField(TextView label, Button button) {
-            this.label = label;
-            this.button = button;
-        }
-    }
-
-    private SelectorField addSettingBox(LinearLayout parent) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(12), dp(10), dp(12), dp(12));
-        box.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 16));
-        LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        boxLp.topMargin = dp(8);
-
-        TextView tv = new TextView(this);
-        tv.setTextColor(Color.parseColor("#CBD5E1"));
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tv.setTypeface(null, Typeface.BOLD);
-        tv.setLineSpacing(dp(4), 1.2f);
-        LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        tvLp.bottomMargin = dp(6);
-        box.addView(tv, tvLp);
-
-        Button b = new Button(this);
-        b.setAllCaps(false);
-        b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        b.setTypeface(null, Typeface.BOLD);
-        b.setLineSpacing(dp(4), 1.2f);
-        b.setPadding(dp(14), dp(12), dp(14), dp(12));
-        b.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 12));
-        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        box.addView(b, bLp);
-
-        parent.addView(box, boxLp);
-        return new SelectorField(tv, b);
-    }
-
-    private void setOptionButtonText(Button btn, String valueText) {
-        btn.setText(valueText);
-        btn.setContentDescription(valueText);
-    }
-
-    private interface ChoiceCallback {
-        void onSelected(int index);
-    }
-
-    private void showDialogList(String title, String[] labels, int currentIndex, final ChoiceCallback cb) {
-        int safeIdx = Math.max(0, Math.min(labels.length - 1, currentIndex));
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle(title);
-        builder.setSingleChoiceItems(labels, safeIdx, (dialog, which) -> {
-            cb.onSelected(which);
-            dialog.dismiss();
-        });
-        builder.setNegativeButton(s("Close", "បិទ"), null);
-        builder.show();
-    }
-
-    private String formatHourOption(int h) {
-        int h12 = (h % 12 == 0) ? 12 : (h % 12);
-        String suf = (h >= 12) ? "PM" : "AM";
-        return String.format(Locale.US, "%02d:00 (%02d:00 %s)", h, h12, suf);
-    }
-
-    private String formatMinuteOption(int m) {
-        return isKm() ? (m + " នាទី") : String.format(Locale.US, "%02d min", m);
-    }
-
-    private String getDateScheduleTimesLabel(int times) {
-        if (times <= 0) {
-            return s("OFF", "បិទ");
-        }
-        return isKm()
-                ? (times + " ដងក្នុងមួយថ្ងៃ")
-                : (times == 1 ? "1 time per day" : (times + " times per day"));
-    }
-
-    private String getIntervalLabel(int mins) {
-        if (mins == 0) return s("OFF", "បិទ");
-        return isKm()
-                ? ("រៀងរាល់ " + mins + " នាទី")
-                : ("Every " + mins + " min");
-    }
-
-    private String getVoiceEngineLabel(String eng) {
-        if (TimeAudioPlayer.ENGINE_PHONE_TTS.equals(TimeAudioPlayer.normalizeVoiceEngine(eng))) {
-            return s("Phone TTS", "ម៉ាស៊ីន TTS ទូរសព្ទ (Phone TTS)");
-        }
-        return s("Time Voice", "សំឡេងថតទុក (Time Voice)");
-    }
-
-    private String getTtsLanguageLabel(String lang) {
-        String norm = TimeAudioPlayer.normalizeTtsLanguage(lang);
-        if (TimeAudioPlayer.TTS_LANG_KM.equals(norm)) {
-            return s("Khmer", "ខ្មែរ (Khmer)");
-        }
-        if (TimeAudioPlayer.TTS_LANG_EN.equals(norm)) {
-            return s("English", "អង់គ្លេស (English)");
-        }
-        return s("Auto (Khmer / English)", "ស្វ័យប្រវត្តិ (ខ្មែរ / អង់គ្លេស)");
-    }
-
-    private String getDateModeLabel(int mode) {
-        if (mode == TimeAudioPlayer.DATE_MODE_DAY_DATE) {
-            return s("Day + Date Number (Today is...)", "អានថ្ងៃ និងថ្ងៃទី");
-        }
-        if (mode == TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH) {
-            return s("Day + Date + Month (No Year)", "អានថ្ងៃ ថ្ងៃទី និងខែ (គ្មានឆ្នាំ)");
-        }
-        return s("Full Date (Day, Date, Month, Year)", "អានថ្ងៃ ខែ ឆ្នាំពេញលេញ");
-    }
-
-    private String getVolumeStreamLabel(String streamMode) {
-        String norm = TimeAudioPlayer.normalizeVolumeStream(streamMode);
-        if (TimeAudioPlayer.VOLUME_ALARM.equals(norm)) {
-            return s("Alarm", "ម៉ោងរោទ៍ (Alarm)");
-        }
-        if (TimeAudioPlayer.VOLUME_SYSTEM.equals(norm)) {
-            return s("System", "ប្រព័ន្ធ (System)");
-        }
-        return s("Media", "មេឌៀ (Media)");
-    }
-
-    private String getChimeLabel(String file) {
-        String norm = normalizeChimeSoundFile(file);
-        if ("chime2.mp3".equals(norm)) return s("Chime 2", "ជួង ២");
-        if ("chime3.mp3".equals(norm)) return s("Chime 3", "ជួង ៣");
-        return s("Chime 1", "ជួង ១");
-    }
-
-    private String getAlarmSoundLabel(String sound) {
-        if (TimeAudioPlayer.ALARM_BEEP.equals(sound)) {
-            return s("Beep", "សំឡេងប៊ីប");
-        }
-        return s("Rooster", "សំឡេងមាន់រងាវ");
-    }
-
-    private String getSpeechStyleLabel(String style) {
-        if (TimeAudioPlayer.STYLE_IT_IS.equals(style)) {
-            return "It is";
-        }
-        return "The time is";
-    }
-
-    private String formatCurrentDateForScreen(Calendar cal) {
-        int dayOfWeek = cal.get(Calendar.DAY_OF_WEEK);
-        int dayOfMonth = cal.get(Calendar.DAY_OF_MONTH);
-        int month = cal.get(Calendar.MONTH);
-        int year = cal.get(Calendar.YEAR);
-
-        if (isKm()) {
-            String[] kmDays = {
-                    "",
-                    "ថ្ងៃអាទិត្យ",
-                    "ថ្ងៃច័ន្ទ",
-                    "ថ្ងៃអង្គារ",
-                    "ថ្ងៃពុធ",
-                    "ថ្ងៃព្រហស្បតិ៍",
-                    "ថ្ងៃសុក្រ",
-                    "ថ្ងៃសៅរ៍"
-            };
-            String[] kmMonths = {
-                    "មករា", "កុម្ភៈ", "មីនា", "មេសា", "ឧសភា", "មិថុនា",
-                    "កក្កដា", "សីហា", "កញ្ញា", "តុលា", "វិច្ឆិកា", "ធ្នូ"
-            };
-            String dName = (dayOfWeek >= 1 && dayOfWeek <= 7) ? kmDays[dayOfWeek] : "";
-            String mName = (month >= 0 && month <= 11) ? kmMonths[month] : "";
-            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE) {
-                return dName + " ទី " + dayOfMonth;
-            }
-            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH) {
-                return dName + " ទី " + dayOfMonth + " ខែ" + mName;
-            }
-            return dName + " ទី " + dayOfMonth + " ខែ" + mName + " ឆ្នាំ " + year;
-        } else {
-            DateFormatSymbols dfs = new DateFormatSymbols(Locale.ENGLISH);
-            String[] weekdays = dfs.getWeekdays();
-            String[] months = dfs.getMonths();
-            String dName = (dayOfWeek >= 1 && dayOfWeek < weekdays.length) ? weekdays[dayOfWeek] : "";
-            String mName = (month >= 0 && month < months.length) ? months[month] : "";
-            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE) {
-                return dName + ", " + dayOfMonth;
-            }
-            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH) {
-                return dName + ", " + mName + " " + dayOfMonth;
-            }
-            return dName + ", " + mName + " " + dayOfMonth + ", " + year;
-        }
-    }
-
-    private void setAboutText() {
-        if (aboutSingleLineText == null) return;
-        String text = s(
-                APP_BRAND_NAME + ". Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time, date, custom reminders, and battery alerts clearly, smoothly, and independently with Phone TTS and Reminder support without clashing with other sounds or screen readers. Made in Cambodia, 2026. All rights reserved.",
-                APP_BRAND_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីជួយសម្រួល និងជួយមើលពេលវេលា កាលបរិច្ឆេទ ការរំលឹក និងការជូនដំណឹងប្រចាំថ្ងៃឱ្យអ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយបានបញ្ចូលមុខងារ Reminder និង Phone TTS បន្ថែម ព្រមទាំងរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។ ផលិតនៅកម្ពុជា ឆ្នាំ ២០២៦។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
-        );
-        aboutSingleLineText.setText(text);
-        aboutSingleLineText.setContentDescription(text);
-    }
-
-    private void rebuildCustomRemindersUI() {
-        if (customRemindersListContainer == null) return;
-        customRemindersListContainer.removeAllViews();
-
-        for (int i = 0; i < customReminders.size(); i++) {
-            final int index = i;
-            final ClockAlarmReceiver.CustomTtsReminderItem item = customReminders.get(i);
-
-            LinearLayout rowCard = new LinearLayout(this);
-            rowCard.setOrientation(LinearLayout.VERTICAL);
-            rowCard.setPadding(dp(12), dp(10), dp(12), dp(10));
-            rowCard.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 12));
-            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            rowLp.topMargin = dp(6);
-
-            String stateTxt = item.enabled ? s("ON", "បើក") : s("OFF", "បិទ");
-            String msgShow = item.message.trim().isEmpty()
-                    ? s("(Empty message)", "(មិនទាន់មានពាក្យ)")
-                    : item.message.trim();
-            String summary = String.format(Locale.US, "%02d:%02d [%s] — %s", item.hour, item.minute, stateTxt, msgShow);
-
-            TextView tv = new TextView(this);
-            tv.setText(summary);
-            tv.setTextColor(Color.WHITE);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            tv.setLineSpacing(dp(4), 1.2f);
-            applyTextViewTypeface(tv, true);
-            rowCard.addView(tv);
-
-            LinearLayout actionsRow = new LinearLayout(this);
-            actionsRow.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            actLp.topMargin = dp(8);
-
-            Button toggleBtn = new Button(this);
-            toggleBtn.setAllCaps(false);
-            toggleBtn.setText(item.enabled ? s("Turn OFF", "បិទ") : s("Turn ON", "បើក"));
-            toggleBtn.setTextColor(Color.WHITE);
-            toggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            toggleBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
-            applyTextViewTypeface(toggleBtn, true);
-            toggleBtn.setOnClickListener(v -> {
-                customReminders.set(index, new ClockAlarmReceiver.CustomTtsReminderItem(
-                        item.id, item.hour, item.minute, item.message, item.language, !item.enabled
-                ));
-                autoApplyAndSave();
-            });
-
-            Button editBtn = new Button(this);
-            editBtn.setAllCaps(false);
-            editBtn.setText(s("Edit", "កែ"));
-            editBtn.setTextColor(Color.parseColor("#FACC15"));
-            editBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            editBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
-            applyTextViewTypeface(editBtn, true);
-            LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            editLp.leftMargin = dp(6);
-            editLp.rightMargin = dp(6);
-            editBtn.setOnClickListener(v -> showEditCustomReminderDialog(index, item));
-
-            Button delBtn = new Button(this);
-            delBtn.setAllCaps(false);
-            delBtn.setText(s("Delete", "លុប"));
-            delBtn.setTextColor(Color.parseColor("#FCA5A5"));
-            delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            delBtn.setBackground(makeCardBg(Color.parseColor("#2A1520"), Color.parseColor("#7F1D1D"), 10));
-            applyTextViewTypeface(delBtn, true);
-            delBtn.setOnClickListener(v -> {
-                customReminders.remove(index);
-                autoApplyAndSave();
-            });
-
-            actionsRow.addView(toggleBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            actionsRow.addView(editBtn, editLp);
-            actionsRow.addView(delBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            rowCard.addView(actionsRow, actLp);
-            customRemindersListContainer.addView(rowCard, rowLp);
-        }
-    }
-
-    private void showEditCustomReminderDialog(int existingIndex, ClockAlarmReceiver.CustomTtsReminderItem existing) {
-        final int[] selHour = {existing != null ? existing.hour : 8};
-        final int[] selMin = {existing != null ? existing.minute : 0};
-        final boolean[] selEnabled = {existing != null ? existing.enabled : true};
-
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(16), dp(12), dp(16), dp(8));
-
-        final Button timePickBtn = new Button(this);
-        timePickBtn.setAllCaps(false);
-        timePickBtn.setTextColor(Color.WHITE);
-        timePickBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
-        Runnable refreshTimeBtn = () -> timePickBtn.setText(
-                s("Time: ", "ម៉ោង: ") + String.format(Locale.US, "%02d:%02d", selHour[0], selMin[0])
-        );
-        refreshTimeBtn.run();
-        timePickBtn.setOnClickListener(v -> {
-            String[] hOpts = new String[24];
-            for (int h = 0; h < 24; h++) hOpts[h] = formatHourOption(h);
-            showDialogList(s("Hour", "ម៉ោង"), hOpts, selHour[0], hIdx -> {
-                selHour[0] = hIdx;
-                refreshTimeBtn.run();
-                String[] mOpts = new String[12];
-                for (int m = 0; m < 12; m++) mOpts[m] = formatMinuteOption(m * 5);
-                showDialogList(s("Minute", "នាទី"), mOpts, selMin[0] / 5, mIdx -> {
-                    selMin[0] = mIdx * 5;
-                    refreshTimeBtn.run();
-                });
-            });
-        });
-        box.addView(timePickBtn);
-
-        final EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        input.setText(existing != null ? existing.message : "");
-        input.setHint(s("Custom message (Khmer or English)", "ពាក្យជូនដំណឹងផ្ទាល់ខ្លួន (ខ្មែរ ឬអង់គ្លេស)"));
-        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        inLp.topMargin = dp(10);
-        box.addView(input, inLp);
-
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle(existing != null ? s("Edit Reminder", "កែ Reminder") : s("Add Reminder", "បន្ថែម Reminder"));
-        b.setView(box);
-        b.setPositiveButton(s("Save", "រក្សាទុក"), (d, w) -> {
-            String msg = input.getText() != null ? input.getText().toString() : "";
-            String id = (existing != null && existing.id != null) ? existing.id : ("rem_" + UUID.randomUUID());
-            ClockAlarmReceiver.CustomTtsReminderItem updated = new ClockAlarmReceiver.CustomTtsReminderItem(
-                    id, selHour[0], selMin[0], msg, ttsLanguage, selEnabled[0]
-            );
-            if (existingIndex >= 0 && existingIndex < customReminders.size()) {
-                customReminders.set(existingIndex, updated);
-            } else {
-                customReminders.add(updated);
-            }
-            autoApplyAndSave();
-        });
-        b.setNegativeButton(s("Cancel", "បោះបង់"), null);
-        b.show();
-    }
-
-    private void rebuildBatteryRemindersUI() {
-        if (batteryRemindersListContainer == null) return;
-        batteryRemindersListContainer.removeAllViews();
-
-        for (int i = 0; i < batteryReminders.size(); i++) {
-            final int index = i;
-            final ClockAlarmReceiver.BatteryReminderItem item = batteryReminders.get(i);
-
-            LinearLayout rowCard = new LinearLayout(this);
-            rowCard.setOrientation(LinearLayout.VERTICAL);
-            rowCard.setPadding(dp(12), dp(10), dp(12), dp(10));
-            rowCard.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 12));
-            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            rowLp.topMargin = dp(6);
-
-            String stateTxt = item.enabled ? s("ON", "បើក") : s("OFF", "បិទ");
-            String msgShow = item.message.trim().isEmpty()
-                    ? s("(Empty message)", "(មិនទាន់មានពាក្យ)")
-                    : item.message.trim();
-            String summary = String.format(Locale.US, "%d%% [%s] — %s", item.percentage, stateTxt, msgShow);
-
-            TextView tv = new TextView(this);
-            tv.setText(summary);
-            tv.setTextColor(Color.WHITE);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            tv.setLineSpacing(dp(4), 1.2f);
-            applyTextViewTypeface(tv, true);
-            rowCard.addView(tv);
-
-            LinearLayout actionsRow = new LinearLayout(this);
-            actionsRow.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            actLp.topMargin = dp(8);
-
-            Button toggleBtn = new Button(this);
-            toggleBtn.setAllCaps(false);
-            toggleBtn.setText(item.enabled ? s("Turn OFF", "បិទ") : s("Turn ON", "បើក"));
-            toggleBtn.setTextColor(Color.WHITE);
-            toggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            toggleBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
-            applyTextViewTypeface(toggleBtn, true);
-            toggleBtn.setOnClickListener(v -> {
-                batteryReminders.set(index, new ClockAlarmReceiver.BatteryReminderItem(
-                        item.id, item.percentage, item.message, item.language, !item.enabled
-                ));
-                autoApplyAndSave();
-            });
-
-            Button editBtn = new Button(this);
-            editBtn.setAllCaps(false);
-            editBtn.setText(s("Edit", "កែ"));
-            editBtn.setTextColor(Color.parseColor("#FACC15"));
-            editBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            editBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
-            applyTextViewTypeface(editBtn, true);
-            LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            editLp.leftMargin = dp(6);
-            editLp.rightMargin = dp(6);
-            editBtn.setOnClickListener(v -> showEditBatteryReminderDialog(index, item));
-
-            Button delBtn = new Button(this);
-            delBtn.setAllCaps(false);
-            delBtn.setText(s("Delete", "លុប"));
-            delBtn.setTextColor(Color.parseColor("#FCA5A5"));
-            delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            delBtn.setBackground(makeCardBg(Color.parseColor("#2A1520"), Color.parseColor("#7F1D1D"), 10));
-            applyTextViewTypeface(delBtn, true);
-            delBtn.setOnClickListener(v -> {
-                batteryReminders.remove(index);
-                autoApplyAndSave();
-            });
-
-            actionsRow.addView(toggleBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            actionsRow.addView(editBtn, editLp);
-            actionsRow.addView(delBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            rowCard.addView(actionsRow, actLp);
-            batteryRemindersListContainer.addView(rowCard, rowLp);
-        }
-    }
-
-    private void showEditBatteryReminderDialog(int existingIndex, ClockAlarmReceiver.BatteryReminderItem existing) {
-        final int[] selPct = {existing != null ? existing.percentage : 20};
-        final boolean[] selEnabled = {existing != null ? existing.enabled : true};
-
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(16), dp(12), dp(16), dp(8));
-
-        final EditText pctInput = new EditText(this);
-        pctInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-        pctInput.setText(String.valueOf(selPct[0]));
-        pctInput.setHint(s("Battery percentage (1 - 100)", "ភាគរយថ្ម (១ - ១០០)"));
-        box.addView(pctInput);
-
-        final EditText msgInput = new EditText(this);
-        msgInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        msgInput.setText(existing != null ? existing.message : "");
-        msgInput.setHint(s("Battery alert message (Khmer or English)", "ពាក្យជូនដំណឹងថ្ម (ខ្មែរ ឬអង់គ្លេស)"));
-        LinearLayout.LayoutParams msgLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        msgLp.topMargin = dp(10);
-        box.addView(msgInput, msgLp);
-
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle(existing != null ? s("Edit Battery Alert", "កែ Battery Alert") : s("Add Battery Alert", "បន្ថែម Battery Alert"));
-        b.setView(box);
-        b.setPositiveButton(s("Save", "រក្សាទុក"), (d, w) -> {
-            int parsed = 20;
-            try {
-                String rawP = pctInput.getText() != null ? pctInput.getText().toString().trim() : "20";
-                parsed = Integer.parseInt(rawP);
-            } catch (NumberFormatException ignored) {
-            }
-            parsed = Math.max(1, Math.min(100, parsed));
-            String msg = msgInput.getText() != null ? msgInput.getText().toString() : "";
-            String id = (existing != null && existing.id != null) ? existing.id : ("bat_" + UUID.randomUUID());
-            ClockAlarmReceiver.BatteryReminderItem updated = new ClockAlarmReceiver.BatteryReminderItem(
-                    id, parsed, msg, ttsLanguage, selEnabled[0]
-            );
-            if (existingIndex >= 0 && existingIndex < batteryReminders.size()) {
-                batteryReminders.set(existingIndex, updated);
-            } else {
-                batteryReminders.add(updated);
-            }
-            autoApplyAndSave();
-        });
-        b.setNegativeButton(s("Cancel", "បោះបង់"), null);
-        b.show();
-    }
-
-    private void applyLanguageAndValues() {
-        refreshTypographyForCurrentLanguage();
-
-        String onWord = s("ON", "បើក");
-        String offWord = s("OFF", "បិទ");
-
-        appTitleText.setText(s(APP_BRAND_NAME, "នាឡិកាប្រាប់ម៉ោង និងថ្ងៃខែឆ្នាំ Kula"));
-        openSettingsBtn.setText(s("Settings", "ការកំណត់"));
-        backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
-        settingsTitleText.setText(s("Settings", "ការកំណត់"));
-        speakNowBtn.setText(s("ANNOUNCE TIME", "ប្រាប់ម៉ោងឥឡូវនេះ"));
-        speakDateBtn.setText(s("ANNOUNCE DATE", "ប្រាប់ថ្ងៃខែឆ្នាំ"));
-        testChimeBtn.setText(s("Test Chime", "សាកល្បងសំឡេងជួង"));
-        testBeatBtn.setText(s("Test Alarm", "សាកល្បងសំឡេងម៉ោងរោទ៍"));
-
-        lblLanguage.setText(s("Language", "ភាសា"));
-        setOptionButtonText(btnLanguage, isKm() ? "ខ្មែរ" : "English");
-
-        lblFormat.setText(s("Time Format", "ទម្រង់ម៉ោង"));
-        String fmtVal = "24h".equals(timeFormat)
-                ? s("24 Hours", "២៤ ម៉ោង")
-                : s("12 Hours (AM / PM)", "១២ ម៉ោង (AM / PM)");
-        setOptionButtonText(btnFormat, fmtVal);
-
-        lblSpeechStyle.setText(s("Speech Style", "ទម្រង់ប្រយោគអាន"));
-        setOptionButtonText(btnSpeechStyle, getSpeechStyleLabel(speechStyle));
-
-        lblInterval.setText(s("Announcement Interval", "រយៈពេលប្រាប់ម៉ោង"));
-        setOptionButtonText(btnInterval, getIntervalLabel(intervalMinutes));
-
-        lblVoice.setText(s("Voice", "សំឡេង"));
-        setOptionButtonText(btnVoice, "Rose");
-
-        lblVoiceEngine.setText(s("Voice Engine", "ប្រភេទម៉ាស៊ីនសំឡេង"));
-        setOptionButtonText(btnVoiceEngine, getVoiceEngineLabel(voiceEngine));
-
-        boolean showPhoneTts = TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine);
-        phoneTtsBox.setVisibility(showPhoneTts ? View.VISIBLE : View.GONE);
-
-        lblSelectTtsEngine.setText(s("Select TTS Engine", "ជ្រើសរើសម៉ាស៊ីន TTS"));
-        setOptionButtonText(btnSelectTtsEngine, getSelectedTtsEngineDisplayLabel());
-
-        lblTtsLanguage.setText(s("TTS Language", "ភាសា TTS"));
-        setOptionButtonText(btnTtsLanguage, getTtsLanguageLabel(ttsLanguage));
-
-        customRemindersBox.setVisibility(View.VISIBLE);
-        lblCustomReminders.setText(s("Custom TTS Reminders", "ការរំលឹកផ្ទាល់ខ្លួន (Custom TTS Reminders)"));
-        btnAddCustomReminder.setText(s("+ Add Custom Reminder", "+ បន្ថែម Reminder ផ្ទាល់ខ្លួន"));
-        rebuildCustomRemindersUI();
-
-        batteryRemindersBox.setVisibility(View.VISIBLE);
-        lblBatteryReminders.setText(s("Unlimited Battery Reminders", "ការជូនដំណឹងថ្មគ្មានកំណត់ (Battery Reminders)"));
-        btnAddBatteryReminder.setText(s("+ Add Battery Alert", "+ បន្ថែម Battery Alert"));
-        rebuildBatteryRemindersUI();
-
-        lblVolumeStream.setText(s("Volume Type", "ប្រភេទកម្រិតសំឡេង"));
-        setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
-
-        lblVibrate.setText(s("Vibrate", "រំញ័រ"));
-        setOptionButtonText(btnVibrate, vibrateEnabled ? onWord : offWord);
-
-        lblDateMode.setText(s("Date Announcement Mode", "របៀបប្រាប់ថ្ងៃខែ"));
-        setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
-
-        lblCombineTimeDate.setText(s("Combine Time + Date", "ផ្សំម៉ោងជាមួយថ្ងៃខែឆ្នាំ"));
-        setOptionButtonText(btnCombineTimeDate, combineTimeDate ? onWord : offWord);
-
-        lblDateScheduleHour.setText(s("24-Hour Date Schedule Hour", "ម៉ោងកំណត់ប្រាប់ថ្ងៃខែ (២៤ ម៉ោង)"));
-        setOptionButtonText(btnDateScheduleHour, formatHourOption(dateScheduleHour));
-
-        lblDateScheduleMinute.setText(s("Date Schedule Minute", "នាទីកំណត់ប្រាប់ថ្ងៃខែ"));
-        setOptionButtonText(btnDateScheduleMinute, formatMinuteOption(dateScheduleMinute));
-
-        lblDateScheduleTimes.setText(s("Date Announcements Per Day", "ចំនួនដងប្រាប់ថ្ងៃខែក្នុងមួយថ្ងៃ"));
-        setOptionButtonText(btnDateScheduleTimes, getDateScheduleTimesLabel(dateScheduleTimesPerDay));
-
-        lblWindowMode.setText(s("Active Window", "ម៉ោងដំណើរការ"));
-        String winVal = activeWindowEnabled
-                ? s("Custom Range", "កំណត់ម៉ោងផ្ទាល់")
-                : s("24 Hours", "២៤ ម៉ោង");
-        setOptionButtonText(btnWindowMode, winVal);
-
-        customHoursBox.setVisibility(activeWindowEnabled ? View.VISIBLE : View.GONE);
-        lblStartHour.setText(s("Start Hour", "ម៉ោងចាប់ផ្តើម"));
-        setOptionButtonText(btnStartHour, formatHourOption(startHour));
-        lblEndHour.setText(s("End Hour", "ម៉ោងបញ្ចប់"));
-        setOptionButtonText(btnEndHour, formatHourOption(endHour));
-
-        lblPreChime.setText(s("Pre-Chime", "សំឡេងជួងមុនប្រាប់ម៉ោង"));
-        setOptionButtonText(btnPreChime, chimeEnabled ? onWord : offWord);
-
-        lblChimeSound.setText(s("Chime Sound", "សំឡេងជួង"));
-        setOptionButtonText(btnChimeSound, getChimeLabel(chimeSound));
-
-        lblAlarmSound.setText(s("Alarm Sound", "សំឡេងម៉ោងរោទ៍"));
-        setOptionButtonText(btnAlarmSound, getAlarmSoundLabel(alarmSound));
-
-        lblAlarmTime.setText(s("Alarm Time", "ម៉ោងរោទ៍"));
-        setOptionButtonText(btnAlarmTime, alarmTime);
-
-        lblAlarmStatus.setText(s("Alarm", "ម៉ោងរោទ៍"));
-        setOptionButtonText(btnAlarmStatus, alarmEnabled ? onWord : offWord);
-
-        lblTelegram.setText(s("Contact (Telegram)", "ទំនាក់ទំនង Telegram"));
-        String tgVal = s("Open Telegram (@Kulaorgan)", "បើក Telegram (@Kulaorgan)");
-        btnTelegram.setText(tgVal);
-        btnTelegram.setContentDescription(tgVal);
-
-        setAboutText();
-        updateStatusText();
-    }
-
-    private void bindListeners() {
-        openSettingsBtn.setOnClickListener(v -> openSettingsView());
-
-        backBtn.setOnClickListener(v -> closeSettingsView());
-
-        btnTelegram.setOnClickListener(v -> openTelegramLink());
-
-        btnLanguage.setOnClickListener(v -> {
-            String[] opts = new String[]{"English", "ខ្មែរ"};
-            showDialogList(lblLanguage.getText().toString(), opts, isKm() ? 1 : 0, idx -> {
-                language = (idx == 1) ? "km" : "en";
-                autoApplyAndSave();
-            });
-        });
-
-        btnFormat.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    s("12 Hours (AM / PM)", "១២ ម៉ោង (AM / PM)"),
-                    s("24 Hours", "២៤ ម៉ោង")
-            };
-            showDialogList(lblFormat.getText().toString(), opts, "24h".equals(timeFormat) ? 1 : 0, idx -> {
-                timeFormat = (idx == 1) ? "24h" : "12h";
-                autoApplyAndSave();
-            });
-        });
-
-        btnSpeechStyle.setOnClickListener(v -> {
-            String[] opts = new String[]{"The time is", "It is"};
-            int cur = TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle) ? 1 : 0;
-
-            showDialogList(lblSpeechStyle.getText().toString(), opts, cur, idx -> {
-                speechStyle = (idx == 1) ? TimeAudioPlayer.STYLE_IT_IS : TimeAudioPlayer.STYLE_THE_TIME_IS;
-                autoApplyAndSave();
-            });
-        });
-
-        btnInterval.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getIntervalLabel(15),
-                    getIntervalLabel(30),
-                    getIntervalLabel(45),
-                    getIntervalLabel(60),
-                    getIntervalLabel(0)
-            };
-            int cur = 3;
-            if (intervalMinutes == 15) cur = 0;
-            else if (intervalMinutes == 30) cur = 1;
-            else if (intervalMinutes == 45) cur = 2;
-            else if (intervalMinutes == 60) cur = 3;
-            else if (intervalMinutes == 0) cur = 4;
-
-            showDialogList(lblInterval.getText().toString(), opts, cur, idx -> {
-                if (idx == 0) intervalMinutes = 15;
-                else if (idx == 1) intervalMinutes = 30;
-                else if (idx == 2) intervalMinutes = 45;
-                else if (idx == 3) intervalMinutes = 60;
-                else intervalMinutes = 0;
-                autoApplyAndSave();
-            });
-        });
-
-        btnVoice.setOnClickListener(v -> showDialogList(
-                lblVoice.getText().toString(),
-                new String[]{"Rose"},
-                0,
-                idx -> autoApplyAndSave()
-        ));
-
-        btnVoiceEngine.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getVoiceEngineLabel(TimeAudioPlayer.ENGINE_TIME_VOICE),
-                    getVoiceEngineLabel(TimeAudioPlayer.ENGINE_PHONE_TTS)
-            };
-            int cur = TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine) ? 1 : 0;
-            showDialogList(lblVoiceEngine.getText().toString(), opts, cur, idx -> {
-                voiceEngine = (idx == 1) ? TimeAudioPlayer.ENGINE_PHONE_TTS : TimeAudioPlayer.ENGINE_TIME_VOICE;
-                if (TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine)) {
-                    refreshInstalledTtsEnginesAsync();
-                }
-                autoApplyAndSave();
-            });
-        });
-
-        btnSelectTtsEngine.setOnClickListener(v -> showInstalledTtsEnginePickerDialog());
-
-        btnTtsLanguage.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getTtsLanguageLabel(TimeAudioPlayer.TTS_LANG_AUTO),
-                    getTtsLanguageLabel(TimeAudioPlayer.TTS_LANG_KM),
-                    getTtsLanguageLabel(TimeAudioPlayer.TTS_LANG_EN)
-            };
-            int cur = 0;
-            if (TimeAudioPlayer.TTS_LANG_KM.equals(ttsLanguage)) cur = 1;
-            else if (TimeAudioPlayer.TTS_LANG_EN.equals(ttsLanguage)) cur = 2;
-
-            showDialogList(lblTtsLanguage.getText().toString(), opts, cur, idx -> {
-                if (idx == 1) ttsLanguage = TimeAudioPlayer.TTS_LANG_KM;
-                else if (idx == 2) ttsLanguage = TimeAudioPlayer.TTS_LANG_EN;
-                else ttsLanguage = TimeAudioPlayer.TTS_LANG_AUTO;
-                autoApplyAndSave();
-            });
-        });
-
-        btnAddCustomReminder.setOnClickListener(v -> showEditCustomReminderDialog(-1, null));
-
-        btnAddBatteryReminder.setOnClickListener(v -> showEditBatteryReminderDialog(-1, null));
-
-        btnVolumeStream.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getVolumeStreamLabel(TimeAudioPlayer.VOLUME_ALARM),
-                    getVolumeStreamLabel(TimeAudioPlayer.VOLUME_SYSTEM),
-                    getVolumeStreamLabel(TimeAudioPlayer.VOLUME_MEDIA)
-            };
-            String norm = TimeAudioPlayer.normalizeVolumeStream(volumeStream);
-            int cur = 2;
-            if (TimeAudioPlayer.VOLUME_ALARM.equals(norm)) cur = 0;
-            else if (TimeAudioPlayer.VOLUME_SYSTEM.equals(norm)) cur = 1;
-
-            showDialogList(lblVolumeStream.getText().toString(), opts, cur, idx -> {
-                if (idx == 0) volumeStream = TimeAudioPlayer.VOLUME_ALARM;
-                else if (idx == 1) volumeStream = TimeAudioPlayer.VOLUME_SYSTEM;
-                else volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
-                autoApplyAndSave();
-            });
-        });
-
-        btnVibrate.setOnClickListener(v -> {
-            String[] opts = new String[]{s("ON", "បើក"), s("OFF", "បិទ")};
-            showDialogList(lblVibrate.getText().toString(), opts, vibrateEnabled ? 0 : 1, idx -> {
-                vibrateEnabled = (idx == 0);
-                autoApplyAndSave();
-            });
-        });
-
-        btnDateMode.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getDateModeLabel(TimeAudioPlayer.DATE_MODE_FULL),
-                    getDateModeLabel(TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH),
-                    getDateModeLabel(TimeAudioPlayer.DATE_MODE_DAY_DATE)
-            };
-            int cur = 0;
-            if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH) cur = 1;
-            else if (dateDisplayMode == TimeAudioPlayer.DATE_MODE_DAY_DATE) cur = 2;
-
-            showDialogList(lblDateMode.getText().toString(), opts, cur, idx -> {
-                if (idx == 1) dateDisplayMode = TimeAudioPlayer.DATE_MODE_DAY_DATE_MONTH;
-                else if (idx == 2) dateDisplayMode = TimeAudioPlayer.DATE_MODE_DAY_DATE;
-                else dateDisplayMode = TimeAudioPlayer.DATE_MODE_FULL;
-                dateFullMode = (dateDisplayMode == TimeAudioPlayer.DATE_MODE_FULL);
-                autoApplyAndSave();
-            });
-        });
-
-        btnCombineTimeDate.setOnClickListener(v -> {
-            String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
-            showDialogList(lblCombineTimeDate.getText().toString(), opts, combineTimeDate ? 1 : 0, idx -> {
-                combineTimeDate = (idx == 1);
-                autoApplyAndSave();
-            });
-        });
-
-        btnDateScheduleHour.setOnClickListener(v -> {
-            String[] opts = new String[24];
-            for (int h = 0; h < 24; h++) {
-                opts[h] = formatHourOption(h);
-            }
-            showDialogList(lblDateScheduleHour.getText().toString(), opts, dateScheduleHour, idx -> {
-                dateScheduleHour = idx;
-                autoApplyAndSave();
-            });
-        });
-
-        btnDateScheduleMinute.setOnClickListener(v -> {
-            String[] opts = new String[12];
-            for (int m = 0; m < 12; m++) {
-                opts[m] = formatMinuteOption(m * 5);
-            }
-            showDialogList(lblDateScheduleMinute.getText().toString(), opts, dateScheduleMinute / 5, idx -> {
-                dateScheduleMinute = idx * 5;
-                autoApplyAndSave();
-            });
-        });
-
-        btnDateScheduleTimes.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getDateScheduleTimesLabel(0),
-                    getDateScheduleTimesLabel(1),
-                    getDateScheduleTimesLabel(2),
-                    getDateScheduleTimesLabel(3),
-                    getDateScheduleTimesLabel(4)
-            };
-            int cur = Math.max(0, Math.min(4, dateScheduleTimesPerDay));
-            showDialogList(lblDateScheduleTimes.getText().toString(), opts, cur, idx -> {
-                dateScheduleTimesPerDay = idx;
-                autoApplyAndSave();
-            });
-        });
-
-        btnWindowMode.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    s("24 Hours", "២៤ ម៉ោង"),
-                    s("Custom Range", "កំណត់ម៉ោងផ្ទាល់")
-            };
-            showDialogList(lblWindowMode.getText().toString(), opts, activeWindowEnabled ? 1 : 0, idx -> {
-                activeWindowEnabled = (idx == 1);
-                autoApplyAndSave();
-            });
-        });
-
-        btnStartHour.setOnClickListener(v -> {
-            String[] opts = new String[24];
-            for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h);
-            showDialogList(lblStartHour.getText().toString(), opts, startHour, idx -> {
-                startHour = idx;
-                autoApplyAndSave();
-            });
-        });
-
-        btnEndHour.setOnClickListener(v -> {
-            String[] opts = new String[24];
-            for (int h = 0; h < 24; h++) opts[h] = formatHourOption(h);
-            showDialogList(lblEndHour.getText().toString(), opts, endHour, idx -> {
-                endHour = idx;
-                autoApplyAndSave();
-            });
-        });
-
-        btnPreChime.setOnClickListener(v -> {
-            String[] opts = new String[]{s("ON", "បើក"), s("OFF", "បិទ")};
-            showDialogList(lblPreChime.getText().toString(), opts, chimeEnabled ? 0 : 1, idx -> {
-                chimeEnabled = (idx == 0);
-                autoApplyAndSave();
-            });
-        });
-
-        btnChimeSound.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    s("Chime 1", "ជួង ១"),
-                    s("Chime 2", "ជួង ២"),
-                    s("Chime 3", "ជួង ៣")
-            };
-            String norm = normalizeChimeSoundFile(chimeSound);
-            int cur = 0;
-            if ("chime2.mp3".equals(norm)) cur = 1;
-            else if ("chime3.mp3".equals(norm)) cur = 2;
-
-            showDialogList(lblChimeSound.getText().toString(), opts, cur, idx -> {
-                chimeSound = (idx == 1) ? "chime2.mp3" : (idx == 2 ? "chime3.mp3" : "chime1.mp3");
-                autoApplyAndSave();
-            });
-        });
-
-        btnAlarmSound.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getAlarmSoundLabel(TimeAudioPlayer.ALARM_ROOSTER),
-                    getAlarmSoundLabel(TimeAudioPlayer.ALARM_BEEP)
-            };
-            int cur = TimeAudioPlayer.ALARM_BEEP.equals(alarmSound) ? 1 : 0;
-            showDialogList(lblAlarmSound.getText().toString(), opts, cur, idx -> {
-                alarmSound = (idx == 1) ? TimeAudioPlayer.ALARM_BEEP : TimeAudioPlayer.ALARM_ROOSTER;
-                autoApplyAndSave();
-            });
-        });
-
-        btnAlarmTime.setOnClickListener(v -> {
-            String[] opts = new String[288];
-            int cur = 84;
-            int k = 0;
-            for (int h = 0; h < 24; h++) {
-                for (int m = 0; m < 60; m += 5) {
-                    String val = String.format(Locale.US, "%02d:%02d", h, m);
-                    int h12 = (h % 12 == 0) ? 12 : (h % 12);
-                    String suf = (h >= 12) ? "PM" : "AM";
-                    opts[k] = String.format(Locale.US, "%d:%02d %s (%s)", h12, m, suf, val);
-                    if (val.equals(alarmTime)) cur = k;
-                    k++;
-                }
-            }
-            showDialogList(lblAlarmTime.getText().toString(), opts, cur, idx -> {
-                int ah = idx / 12;
-                int am = (idx % 12) * 5;
-                alarmTime = String.format(Locale.US, "%02d:%02d", ah, am);
-                autoApplyAndSave();
-            });
-        });
-
-        btnAlarmStatus.setOnClickListener(v -> {
-            String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
-            showDialogList(lblAlarmStatus.getText().toString(), opts, alarmEnabled ? 1 : 0, idx -> {
-                alarmEnabled = (idx == 1);
-                autoApplyAndSave();
-            });
-        });
-
-        speakNowBtn.setOnClickListener(v -> announceCurrentTime(chimeEnabled));
-
-        speakDateBtn.setOnClickListener(v -> announceCurrentDate());
-
-        testChimeBtn.setOnClickListener(v -> {
-            stopPlayback();
-            if (timeAudioPlayer != null) {
-                chimeSound = normalizeChimeSoundFile(chimeSound);
-                int chimeNum = extractChimeNumber(chimeSound);
-                updateStatusText();
-                timeAudioPlayer.playChime(this, chimeNum, () ->
-                        runOnUiThread(this::updateStatusText)
-                );
-            }
-        });
-
-        testBeatBtn.setOnClickListener(v -> {
-            stopPlayback();
-            if (timeAudioPlayer != null) {
-                String selectedAlarm = (alarmSound == null || alarmSound.trim().isEmpty())
-                        ? TimeAudioPlayer.ALARM_ROOSTER
-                        : alarmSound;
-                updateStatusText();
-                timeAudioPlayer.testAlarmSound(this, selectedAlarm, () ->
-                        runOnUiThread(this::updateStatusText)
-                );
-            }
-        });
-    }
-
-    private int extractChimeNumber(String soundFile) {
-        String norm = normalizeChimeSoundFile(soundFile);
-        if ("chime2.mp3".equals(norm)) return 2;
-        if ("chime3.mp3".equals(norm)) return 3;
-        return 1;
-    }
-
-    private void updateClockUI() {
-        Calendar now = Calendar.getInstance();
-        int rawH = now.get(Calendar.HOUR_OF_DAY);
-        int m = now.get(Calendar.MINUTE);
-        int s = now.get(Calendar.SECOND);
-
-        if ("12h".equals(timeFormat)) {
-            String ampm = (rawH >= 12) ? "PM" : "AM";
-            int h12 = (rawH % 12 == 0) ? 12 : (rawH % 12);
-            timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", h12, m, s));
-            ampmDisplayText.setText(ampm);
-        } else {
-            timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", rawH, m, s));
-            ampmDisplayText.setText("24H");
-        }
-
-        if (dateDisplayText != null) {
-            String formattedDate = formatCurrentDateForScreen(now);
-            dateDisplayText.setText(formattedDate);
-            dateDisplayText.setContentDescription(formattedDate);
-        }
-    }
-
-    private void updateStatusText() {
-        if (statusDisplayText == null) return;
-        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
-
-        String base = (intervalMinutes == 0)
-                ? s("Every: OFF", "ប្រាប់ម៉ោង: បិទ")
-                : (isKm()
-                ? ("ប្រាប់ម៉ោងរាល់ " + intervalMinutes + " នាទី")
-                : ("Every: " + intervalMinutes + " min"));
-
-        if (activeWindowEnabled) {
-            base = String.format(Locale.US, "%s (%02d:00-%02d:00)", base, startHour, endHour);
-        }
-
-        if (alarmEnabled) {
-            String alarmPart = s(
-                    "Alarm ON: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")",
-                    "ម៉ោងរោទ៍បើក: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")"
-            );
-            statusDisplayText.setText(alarmPart + " | " + base);
-        } else {
-            statusDisplayText.setText(base);
-        }
-    }
-
-    private void announceCurrentTime(boolean withChime) {
-        stopPlayback();
-        if (timeAudioPlayer == null) return;
-        chimeSound = normalizeChimeSoundFile(chimeSound);
-
-        boolean is24Hour = "24h".equals(timeFormat);
-        boolean includeIntro = true;
-        int chimeNum = (withChime && chimeEnabled) ? extractChimeNumber(chimeSound) : 0;
-
-        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
-        statusDisplayText.setText(s("Speaking...", "កំពុងប្រាប់ម៉ោង..."));
-        if (chimeNum > 0) {
-            timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includeIntro, speechStyle, false, () ->
-                    runOnUiThread(this::updateStatusText)
-            );
-        } else {
-            timeAudioPlayer.speakCurrentTime(this, is24Hour, includeIntro, speechStyle, () ->
-                    runOnUiThread(this::updateStatusText)
-            );
-        }
-    }
-
-    private void announceCurrentDate() {
-        stopPlayback();
-        if (timeAudioPlayer == null) return;
-
-        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
-        statusDisplayText.setText(s("Speaking date...", "កំពុងប្រាប់ថ្ងៃខែឆ្នាំ..."));
-        timeAudioPlayer.speakCurrentDateWithMode(this, dateDisplayMode, () ->
-                runOnUiThread(this::updateStatusText)
-        );
-    }
-
-    private void stopPlayback() {
-        if (timeAudioPlayer != null) {
-            timeAudioPlayer.stop();
-        }
-    }
-
-    private void schedulePeriodicAlarm() {
-        try {
-            if (intervalMinutes > 0) {
-                ClockAlarmReceiver.scheduleNextAlarm(this, intervalMinutes);
-            } else {
-                ClockAlarmReceiver.cancelAlarm(this);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private void scheduleCustomAlarm() {
-        try {
-            if (alarmEnabled && alarmTime != null && alarmTime.contains(":")) {
-                String[] parts = alarmTime.split(":");
-                int hour = Integer.parseInt(parts[0].trim());
-                int minute = Integer.parseInt(parts[1].trim());
-                ClockAlarmReceiver.scheduleCustomAlarm(this, hour, minute);
-            } else {
-                ClockAlarmReceiver.cancelCustomAlarm(this);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private void scheduleDateAnnouncementAlarm() {
-        try {
-            if (dateScheduleTimesPerDay > 0) {
-                ClockAlarmReceiver.scheduleNextDateAnnouncement(this, dateScheduleHour, dateScheduleMinute, dateScheduleTimesPerDay);
-            } else {
-                ClockAlarmReceiver.cancelDateAnnouncement(this);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private void scheduleCustomRemindersAlarm() {
-        try {
-            ClockAlarmReceiver.scheduleNextCustomTtsReminder(this);
-        } catch (Throwable ignored) {
-        }
-    }
-}
+    private void loadPreferences()
