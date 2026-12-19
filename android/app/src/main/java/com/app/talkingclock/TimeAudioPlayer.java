@@ -530,8 +530,10 @@ public class TimeAudioPlayer {
      * policy. This does not force a physical route; the OS/device still owns it.
      */
     private AudioAttributes buildPhoneTtsAudioAttributes() {
+        // Mark app-generated speech as accessibility output so it can coexist
+        // with TalkBack instead of taking the normal media audio route.
         return new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build();
     }
@@ -1108,7 +1110,7 @@ public class TimeAudioPlayer {
                 mainHandler.removeCallbacks(timeoutHolder[0]);
             }
             releaseTtsOnly();
-            abandonFocusSafely();
+            // Phone TTS does not request audio focus; leave TalkBack/audio state untouched.
             if (onDone != null) {
                 mainHandler.post(onDone);
             }
@@ -1122,7 +1124,8 @@ public class TimeAudioPlayer {
                 return;
             }
 
-            requestFocusForContext(resolved);
+            // Do not request audio focus for phone TTS: the clock announcement
+            // should be allowed to speak while TalkBack is speaking.
             if (vibrateMs > 0L) {
                 triggerStrongOneShotVibrateIfEnabled(resolved, vibrateMs);
             }
