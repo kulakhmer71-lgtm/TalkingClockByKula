@@ -645,10 +645,14 @@ public class MainActivity extends BridgeActivity {
 
     private String getSpeechRateLabel(float rate) {
         float clamped = TimeAudioPlayer.clampSpeechRate(rate);
-        if (Math.abs(clamped - 1.0f) < 0.01f) {
-            return s("1.0x (Normal)", "1.0x (ធម្មតា)");
+        int percent = Math.round(clamped * 100.0f);
+        if (percent == 100) {
+            return s("100% (Normal)", "100% (ធម្មតា)");
         }
-        return String.format(Locale.US, "%.2fx", clamped);
+        if (percent < 100) {
+            return s(percent + "% (Slower)", percent + "% (ថយល្បឿន)");
+        }
+        return s(percent + "% (Faster)", percent + "% (បង្កើនល្បឿន)");
     }
 
     private void showSpeechRatePickerDialog() {
@@ -1452,9 +1456,6 @@ public class MainActivity extends BridgeActivity {
         if (TimeAudioPlayer.VOLUME_ALARM.equals(norm)) {
             return s("Alarm", "ម៉ោងរោទ៍ (Alarm)");
         }
-        if (TimeAudioPlayer.VOLUME_SYSTEM.equals(norm)) {
-            return s("System", "ប្រព័ន្ធ (System)");
-        }
         return s("Media", "មេឌៀ (Media)");
     }
 
@@ -2055,18 +2056,15 @@ public class MainActivity extends BridgeActivity {
         btnVolumeStream.setOnClickListener(v -> {
             String[] opts = new String[]{
                     getVolumeStreamLabel(TimeAudioPlayer.VOLUME_ALARM),
-                    getVolumeStreamLabel(TimeAudioPlayer.VOLUME_SYSTEM),
                     getVolumeStreamLabel(TimeAudioPlayer.VOLUME_MEDIA)
             };
             String norm = TimeAudioPlayer.normalizeVolumeStream(volumeStream);
-            int cur = 2;
-            if (TimeAudioPlayer.VOLUME_ALARM.equals(norm)) cur = 0;
-            else if (TimeAudioPlayer.VOLUME_SYSTEM.equals(norm)) cur = 1;
+            int cur = TimeAudioPlayer.VOLUME_ALARM.equals(norm) ? 0 : 1;
 
             showDialogList(lblVolumeStream.getText().toString(), opts, cur, idx -> {
-                if (idx == 0) volumeStream = TimeAudioPlayer.VOLUME_ALARM;
-                else if (idx == 1) volumeStream = TimeAudioPlayer.VOLUME_SYSTEM;
-                else volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
+                volumeStream = (idx == 0)
+                        ? TimeAudioPlayer.VOLUME_ALARM
+                        : TimeAudioPlayer.VOLUME_MEDIA;
                 autoApplyAndSave();
             });
         });
