@@ -83,6 +83,18 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
+      - name: Verify custom alarm and chime sources
+        run: |
+          grep -q "KEY_CUSTOM_ALARMS_JSON" android-native/ClockAlarmReceiver.java
+          grep -q "scheduleAllCustomAlarms" android-native/ClockAlarmReceiver.java
+          grep -q "parseChimeNumber" android-native/ClockAlarmReceiver.java
+          grep -q "chime2.mp3" android-native/ClockAlarmReceiver.java
+          grep -q "showCustomAlarmDialog" android-native/MainActivity.java
+          grep -q "dayBits" android-native/MainActivity.java
+          test -s android/app/src/main/assets/audio/chimes/chime1.mp3
+          test -s android/app/src/main/assets/audio/chimes/chime2.mp3
+          test -s android/app/src/main/assets/audio/chimes/chime3.mp3
+
       - name: Set versionCode and versionName
         id: version
         run: |
