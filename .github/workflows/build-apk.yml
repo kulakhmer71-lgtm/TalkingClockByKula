@@ -266,11 +266,11 @@ jobs:
           ls -la "$APK_DIR"
 
           if [ -f "$APK_DIR/app-release.apk" ]; then
-            mv "$APK_DIR/app-release.apk" "$APK_DIR/Talking Clock Date Reminder by Kula_v${VERSION_NAME}.apk"
+            mv "$APK_DIR/app-release.apk" "$APK_DIR/Talking Clock Date Reminder by Kula_v${VERSION_NAME}_release.apk"
           else
             for apk in "$APK_DIR"/*.apk; do
               [ -f "$apk" ] || continue
-              mv "$apk" "$APK_DIR/Talking Clock Date Reminder by Kula_v${VERSION_NAME}.apk"
+              mv "$apk" "$APK_DIR/Talking Clock Date Reminder by Kula_v${VERSION_NAME}_release.apk"
               break
             done
           fi
