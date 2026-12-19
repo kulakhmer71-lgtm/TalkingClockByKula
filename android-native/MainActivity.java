@@ -154,6 +154,7 @@ public class MainActivity extends BridgeActivity {
     private TextView timeDisplayText;
     private TextView ampmDisplayText;
     private TextView dateDisplayText;
+    private String lastDisplayedDateKey;
     private TextView statusDisplayText;
     private Button speakNowBtn;
     private Button speakDateBtn;
@@ -2295,9 +2296,17 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (dateDisplayText != null) {
-            String formattedDate = formatCurrentDateForScreen(now);
-            dateDisplayText.setText(formattedDate);
-            dateDisplayText.setContentDescription(formattedDate);
+            String dateKey = now.get(Calendar.YEAR)
+                    + "-" + now.get(Calendar.DAY_OF_YEAR)
+                    + "-" + language
+                    + "-" + dateDisplayMode
+                    + "-" + dateFullMode;
+            if (!dateKey.equals(lastDisplayedDateKey)) {
+                String formattedDate = formatCurrentDateForScreen(now);
+                dateDisplayText.setText(formattedDate);
+                dateDisplayText.setContentDescription(formattedDate);
+                lastDisplayedDateKey = dateKey;
+            }
         }
     }
 
