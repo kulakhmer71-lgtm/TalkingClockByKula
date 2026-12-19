@@ -533,6 +533,19 @@ public class TimeAudioPlayer {
         return builder.build();
     }
 
+    /**
+     * System TTS engines can route alarm/sonification usages to a single
+     * handset speaker on some devices. Request the normal media speech route
+     * for phone TTS so Android can use the device's regular stereo speaker
+     * policy. This does not force a physical route; the OS/device still owns it.
+     */
+    private AudioAttributes buildPhoneTtsAudioAttributes() {
+        return new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
+    }
+
     private void requestFocusForContext(Context ctx) {
         Context target = resolveContext(ctx);
         if (target == null || audioManager == null || hasAudioFocus) {
@@ -1178,7 +1191,7 @@ public class TimeAudioPlayer {
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    ttsEngine.setAudioAttributes(buildAudioAttributesForContext(resolved));
+                    ttsEngine.setAudioAttributes(buildPhoneTtsAudioAttributes());
                 }
 
                 ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
