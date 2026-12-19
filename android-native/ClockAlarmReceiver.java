@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -43,6 +44,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String KEY_ALARM_TIME = "alarmTime";
     public static final String KEY_ALARM_HOUR = "alarmHour";
     public static final String KEY_ALARM_MINUTE = "alarmMinute";
+    public static final String KEY_CUSTOM_ALARMS_JSON = "customAlarmsJson";
+    public static final String EXTRA_CUSTOM_ALARM_ID = "customAlarmId";
 
     public static final String KEY_DATE_SCHEDULE_HOUR = "dateScheduleHour";
     public static final String KEY_DATE_SCHEDULE_MINUTE = "dateScheduleMinute";
@@ -59,6 +62,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     private static final int REQ_PERIODIC = 1001;
     private static final int REQ_CUSTOM_ALARM = 1002;
+    private static final int REQ_CUSTOM_ALARM_BASE = 2000;
     private static final int REQ_SCHEDULED_DATE = 1003;
     private static final int REQ_CUSTOM_TTS_REMINDER = 1004;
     private static final int REQ_SHOW_APP = 1099;
@@ -78,6 +82,158 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static BroadcastReceiver dynamicBatteryReceiver;
     private static Context dynamicBatteryReceiverContext;
     private static TimeAudioPlayer activeBatteryAlertPlayer;
+
+    public static class CustomAlarmItem {
+        public final String id;
+        public final int hour;
+        public final int minute;
+        public final int daysMask;
+        public final boolean enabled;
+
+        public CustomAlarmItem(String id, int hour, int minute, int daysMask, boolean enabled) {
+            this.id = (id == null || id.trim().isEmpty()) ? java.util.UUID.randomUUID().toString() : id.trim();
+            this.hour = Math.max(0, Math.min(23, hour));
+            this.minute = Math.max(0, Math.min(59, minute));
+            this.daysMask = daysMask & 0x7F;
+            this.enabled = enabled;
+        }
+    }
+
+    public static List<CustomAlarmItem> loadCustomAlarms(SharedPreferences prefs) {
+        List<CustomAlarmItem> out = new ArrayList<>();
+        if (prefs == null) return out;
+        if (!prefs.contains(KEY_CUSTOM_ALARMS_JSON)) {
+            if (prefs.getBoolean(KEY_ALARM_ENABLED, false)) {
+                int[] hm = resolveAlarmHourMinute(prefs);
+                out.add(new CustomAlarmItem("legacy_alarm", hm[0], hm[1], 0x7F, true));
+            }
+            return out;
+        }
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(KEY_CUSTOM_ALARMS_JSON, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                out.add(new CustomAlarmItem(
+                        o.optString("id", "alarm_" + i),
+                        o.optInt("hour", 7),
+                        o.optInt("minute", 0),
+                        o.optInt("daysMask", 0x7F),
+                        o.optBoolean("enabled", true)
+                ));
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    public static void saveCustomAlarms(Context context, SharedPreferences prefs, List<CustomAlarmItem> items) {
+        if (context == null || prefs == null) return;
+        for (CustomAlarmItem old : loadCustomAlarms(prefs)) {
+            cancelCustomAlarmById(context, old.id);
+        }
+        JSONArray arr = new JSONArray();
+        if (items != null) {
+            for (CustomAlarmItem item : items) {
+                if (item == null) continue;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("id", item.id);
+                    o.put("hour", item.hour);
+                    o.put("minute", item.minute);
+                    o.put("daysMask", item.daysMask);
+                    o.put("enabled", item.enabled);
+                    arr.put(o);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        prefs.edit().putString(KEY_CUSTOM_ALARMS_JSON, arr.toString())
+                .putBoolean(KEY_ALARM_ENABLED, false).apply();
+        scheduleAllCustomAlarms(context);
+    }
+
+    public static boolean hasEnabledCustomAlarms(SharedPreferences prefs) {
+        for (CustomAlarmItem item : loadCustomAlarms(prefs)) {
+            if (item != null && item.enabled && item.daysMask != 0) return true;
+        }
+        return false;
+    }
+
+    public static void scheduleAllCustomAlarms(Context context) {
+        if (context == null) return;
+        Context appCtx = context.getApplicationContext();
+        SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        for (CustomAlarmItem item : loadCustomAlarms(prefs)) {
+            if (item != null && item.enabled && item.daysMask != 0) {
+                scheduleNextCustomAlarm(appCtx, item);
+            } else if (item != null) {
+                cancelCustomAlarmById(appCtx, item.id);
+            }
+        }
+        cancelCustomAlarm(appCtx);
+    }
+
+    private static int requestCodeForCustomAlarm(String id) {
+        return REQ_CUSTOM_ALARM_BASE + (id == null ? 0 : (id.hashCode() & 0x3FFFFFFF));
+    }
+
+    private static PendingIntent customAlarmPendingIntent(Context appCtx, String id) {
+        Intent intent = new Intent(appCtx, ClockAlarmReceiver.class);
+        intent.setAction(ACTION_CUSTOM_ALARM);
+        intent.setData(Uri.parse("talkingclock://custom-alarm/" + Uri.encode(id)));
+        intent.putExtra(EXTRA_CUSTOM_ALARM_ID, id);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getBroadcast(appCtx, requestCodeForCustomAlarm(id), intent, flags);
+    }
+
+    private static void cancelCustomAlarmById(Context context, String id) {
+        if (context == null || id == null || id.trim().isEmpty()) return;
+        Context appCtx = context.getApplicationContext();
+        AlarmManager am = (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = customAlarmPendingIntent(appCtx, id);
+        am.cancel(pi);
+        pi.cancel();
+    }
+
+    private static boolean isCustomAlarmDueNow(CustomAlarmItem item) {
+        if (item == null || !item.enabled) return false;
+        Calendar now = Calendar.getInstance();
+        int bit = 1 << (now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY);
+        return (item.daysMask & bit) != 0
+                && now.get(Calendar.HOUR_OF_DAY) == item.hour
+                && now.get(Calendar.MINUTE) == item.minute;
+    }
+
+    private static void scheduleNextCustomAlarm(Context context, CustomAlarmItem item) {
+        if (context == null || item == null) return;
+        Context appCtx = context.getApplicationContext();
+        AlarmManager am = (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = customAlarmPendingIntent(appCtx, item.id);
+        am.cancel(pi);
+        if (!item.enabled || item.daysMask == 0) return;
+
+        long nowMs = System.currentTimeMillis();
+        Calendar now = Calendar.getInstance();
+        Calendar candidate = (Calendar) now.clone();
+        for (int offset = 0; offset <= 7; offset++) {
+            candidate.setTimeInMillis(now.getTimeInMillis());
+            candidate.add(Calendar.DAY_OF_YEAR, offset);
+            int bit = 1 << (candidate.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY);
+            if ((item.daysMask & bit) == 0) continue;
+            candidate.set(Calendar.HOUR_OF_DAY, item.hour);
+            candidate.set(Calendar.MINUTE, item.minute);
+            candidate.set(Calendar.SECOND, 0);
+            candidate.set(Calendar.MILLISECOND, 0);
+            if (candidate.getTimeInMillis() > nowMs + 500L) {
+                scheduleTrigger(appCtx, am, candidate.getTimeInMillis(), pi);
+                return;
+            }
+        }
+    }
 
     public static class CustomTtsReminderItem {
         public final String id;
@@ -317,10 +473,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 if (interval > 0) {
                     scheduleNextAlarm(appCtx, interval);
                 }
-                if (alarmEnabled) {
-                    int[] hm = resolveAlarmHourMinute(prefs);
-                    scheduleCustomAlarm(appCtx, hm[0], hm[1]);
-                }
+                scheduleAllCustomAlarms(appCtx);
                 if (dateTimesPerDay > 0) {
                     scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay);
                 } else {
@@ -370,7 +523,26 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
 
             if (ACTION_CUSTOM_ALARM.equals(action)) {
-                if (alarmEnabled) {
+                String customId = (intent != null) ? intent.getStringExtra(EXTRA_CUSTOM_ALARM_ID) : null;
+                if (customId != null && !customId.trim().isEmpty()) {
+                    CustomAlarmItem matched = null;
+                    for (CustomAlarmItem item : loadCustomAlarms(prefs)) {
+                        if (item != null && customId.equals(item.id)) {
+                            matched = item;
+                            break;
+                        }
+                    }
+                    if (matched != null && matched.enabled) {
+                        scheduleNextCustomAlarm(appCtx, matched);
+                        if (isCustomAlarmDueNow(matched)) {
+                            runOneMinuteCustomAlarm(appCtx, finalWakeLock);
+                        } else {
+                            releaseWakeLock(finalWakeLock);
+                        }
+                    } else {
+                        releaseWakeLock(finalWakeLock);
+                    }
+                } else if (alarmEnabled) {
                     int[] hm = resolveAlarmHourMinute(prefs);
                     scheduleCustomAlarm(appCtx, hm[0], hm[1]);
                     runOneMinuteCustomAlarm(appCtx, finalWakeLock);
