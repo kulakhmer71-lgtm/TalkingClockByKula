@@ -3,8 +3,9 @@ const path = require("path");
 
 const pkgName = "com.app.talkingclock";
 const appDisplayName = "Talking Clock by kula";
-const appVersionCode = 5;
-const appVersionName = "1.4";
+// Keep these defaults aligned with the release workflow in .github/workflows/build-apk.yml.
+const appVersionCode = 20;
+const appVersionName = "1.10";
 
 function findFilesByName(dir, targetName, results = []) {
   if (!fs.existsSync(dir)) return results;
@@ -85,26 +86,32 @@ if (fs.existsSync(manifestPath)) {
     '<uses-permission android:name="android.permission.USE_EXACT_ALARM" />'
   ].join("\n    ");
 
+  // Add each required permission independently; never duplicate the whole block.
   for (const perm of permissions.split("\n    ")) {
-    if (!manifest.includes(perm)) {
+    const match = perm.match(/android:name="([^"]+)"/);
+    if (match && !manifest.includes(\`android:name="\${match[1]}"\`)) {
       manifest = manifest.replace(
-        /(<uses-permission[^>]*>)/,
-        `${permissions}\n    $1`
+        /(<application\b)/,
+        \`\${perm}\\n\\n    $1\`
       );
     }
   }
 
-  const receivers = `
+  // The main manifest normally already declares this receiver. If it does not,
+  // add a valid receiver with the boot/update actions needed to restore alarms.
+  if (!manifest.includes(\`\${pkgName}.ClockAlarmReceiver\`)) {
+    const receiver = \`
         <receiver
-            android:name="${pkgName}.ClockAlarmReceiver"
+            android:name="\${pkgName}.ClockAlarmReceiver"
             android:enabled="true"
-            android:exported="false" />
-
-ceiver>
-`;
-
-  if (!manifest.includes("ClockAlarmReceiver")) {
-    manifest = manifest.replace("</application>", `${receivers}\n    </application>`);
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+\`;
+    manifest = manifest.replace("</application>", \`\${receiver}\\n    </application>\`);
   }
 
   fs.writeFileSync(manifestPath, manifest, "utf8");
@@ -118,15 +125,17 @@ if (fs.existsSync(appGradlePath)) {
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${appVersionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${appVersionName}"`);
 
-  // Restrict native-library packaging to Android ARM devices; exclude x86 emulator ABIs.
-  if (!/abiFilters\s+['"]armeabi-v7a['"]/.test(gradle)) {
-    gradle = gradle.replace(
-      /(defaultConfig\s*\{)/,
-      `$1\n        ndk { abiFilters "armeabi-v7a", "arm64-v8a" }`
-    );
+  // Keep both Android ARM ABIs in sync, even if a partial ndk block already exists.
+  const armAbiConfig = 'ndk { abiFilters "armeabi-v7a", "arm64-v8a" }';
+  if (/ndk\s*\{[^}]*abiFilters[^}]*\}/s.test(gradle)) {
+    gradle = gradle.replace(/ndk\s*\{[^}]*abiFilters[^}]*\}/s, armAbiConfig);
+  } else if (/ndk\s*\{[^}]*\}/s.test(gradle)) {
+    gradle = gradle.replace(/ndk\s*\{[^}]*\}/s, armAbiConfig);
+  } else {
+    gradle = gradle.replace(/(defaultConfig\s*\{)/, \`$1\\n        \${armAbiConfig}\`);
   }
-  if (!gradle.includes('abiFilters "armeabi-v7a", "arm64-v8a"')) {
-    throw new Error("Could not enforce ARM-only ABI filters in android/app/build.gradle");
+  if (!gradle.includes(armAbiConfig)) {
+    throw new Error("Could not enforce ARM32 and ARM64 ABI filters in android/app/build.gradle");
   }
 
   fs.writeFileSync(appGradlePath, gradle, "utf8");
