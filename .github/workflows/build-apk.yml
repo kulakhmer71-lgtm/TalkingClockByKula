@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix/temporary-audio-service-phone-tts
 
 jobs:
   build-apk:
