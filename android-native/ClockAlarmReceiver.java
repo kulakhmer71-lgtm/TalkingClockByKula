@@ -438,7 +438,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        int interval = prefs.getInt(KEY_INTERVAL, 60);
+        int interval = prefs.getInt(KEY_INTERVAL, 0);
         boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
         int dateTimesPerDay = Math.max(0, Math.min(4, prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
         int dateStartHour = Math.max(0, Math.min(23, prefs.getInt(KEY_DATE_SCHEDULE_HOUR, 8)));
@@ -736,7 +736,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             if (!item.enabled || item.message.trim().isEmpty()) {
                 continue;
             }
-            String key = String.valueOf(item.percentage);
+            String key = (item.id != null && !item.id.trim().isEmpty())\n                    ? item.id.trim() : String.valueOf(item.percentage);
             boolean reached = (pct <= item.percentage);
             if (reached && !updatedTriggered.contains(key)) {
                 updatedTriggered.add(key);
