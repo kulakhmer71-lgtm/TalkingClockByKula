@@ -279,5 +279,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Talking Clock Date Reminder by Kula v1.11
-          path: android/app/build/outputs/apk/release/Talking Clock Date Reminder by Kula_v*.apk
+          path: android/app/build/outputs/apk/release/Talking_Clock_Date_Reminder_by_Kula_v*_release.apk
           if-no-files-found: error
