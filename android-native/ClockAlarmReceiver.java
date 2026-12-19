@@ -296,15 +296,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             scheduleNextAlarm(appCtx, interval);
         }
 
-        if (interval > 0 || alarmEnabled || dateTimesPerDay > 0 || hasEnabledCustomReminders || hasEnabledBatteryReminders) {
-            try {
-                TalkingClockForegroundService.startOrUpdate(appCtx);
-            } catch (Throwable ignored) {
-            }
-        }
-
+        // Do not keep a foreground service alive while the clock is idle.
+        // Start it only for the short period in which audio is actually playing.
         if (isScreenStopAction(action)) {
             stopActiveCustomAlarm();
+            TalkingClockForegroundService.stopService(appCtx);
             return;
         }
 
@@ -344,9 +340,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
                     int chimeNum = chimeEnabled ? parseChimeNumber(chimeSound) : 0;
 
+                    startPlaybackService(appCtx);
                     TimeAudioPlayer combinedPlayer = new TimeAudioPlayer(appCtx);
                     combinedPlayer.playChimeAndSpeakTime(appCtx, chimeNum, is24h, true, speechStyle, true, () -> {
                         combinedPlayer.release();
+                        stopPlaybackService(appCtx);
                         releaseWakeLock(finalWakeLock);
                     });
                 } else {
@@ -359,7 +357,15 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             if (ACTION_CUSTOM_TTS_REMINDER.equals(action)) {
                 scheduleNextCustomTtsReminder(appCtx);
                 List<CustomTtsReminderItem> dueItems = collectDueCustomRemindersNow(prefs);
-                speakCustomReminderQueueSequential(appCtx, dueItems, 0, () -> releaseWakeLock(finalWakeLock));
+                if (dueItems.isEmpty()) {
+                    releaseWakeLock(finalWakeLock);
+                } else {
+                    startPlaybackService(appCtx);
+                    speakCustomReminderQueueSequential(appCtx, dueItems, 0, () -> {
+                        stopPlaybackService(appCtx);
+                        releaseWakeLock(finalWakeLock);
+                    });
+                }
                 return;
             }
 
@@ -383,7 +389,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 if (isPeriodicCoincidingWithAlarm(prefs)) {
                     releaseWakeLock(finalWakeLock);
                 } else if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
-                    playTimeSequence(appCtx, chimeEnabled, () -> releaseWakeLock(finalWakeLock));
+                    startPlaybackService(appCtx);
+                    playTimeSequence(appCtx, chimeEnabled, () -> {
+                        stopPlaybackService(appCtx);
+                        releaseWakeLock(finalWakeLock);
+                    });
                 } else {
                     releaseWakeLock(finalWakeLock);
                 }
@@ -398,7 +408,22 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 } catch (Throwable ignored2) {
                 }
             }
+            stopPlaybackService(appCtx);
             releaseWakeLock(finalWakeLock);
+        }
+    }
+
+    private static void startPlaybackService(Context context) {
+        try {
+            TalkingClockForegroundService.startOrUpdate(context);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void stopPlaybackService(Context context) {
+        try {
+            TalkingClockForegroundService.stopService(context);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -540,7 +565,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             for (BatteryReminderItem b : matching) {
                 asQueue.add(new CustomTtsReminderItem(b.id, 0, 0, b.message, b.language, true));
             }
-            speakCustomReminderQueueSequential(appCtx, asQueue, 0, null);
+            startPlaybackService(appCtx);
+            speakCustomReminderQueueSequential(appCtx, asQueue, 0, () -> stopPlaybackService(appCtx));
         }
     }
 
@@ -724,7 +750,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     private static void stopActiveCustomAlarm() {
+        Context serviceContext;
         synchronized (ALARM_LOCK) {
+            serviceContext = activeScreenReceiverContext;
             if (activeAlarmHandler != null) {
                 activeAlarmHandler.removeCallbacksAndMessages(null);
                 activeAlarmHandler = null;
@@ -749,6 +777,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 releaseWakeLock(activeAlarmWakeLock);
                 activeAlarmWakeLock = null;
             }
+        }
+        if (serviceContext != null) {
+            stopPlaybackService(serviceContext);
         }
     }
 
@@ -789,6 +820,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     private static void runOneMinuteCustomAlarm(Context appCtx, PowerManager.WakeLock wakeLock) {
         stopActiveCustomAlarm();
+        startPlaybackService(appCtx);
 
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         final boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
@@ -808,6 +840,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             activeAlarmHandler = handler;
             activeAlarmPlayer = player;
             activeAlarmWakeLock = wakeLock;
+            activeScreenReceiverContext = appCtx;
         }
 
         registerScreenStopReceiver(appCtx);

@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix/temporary-audio-service-phone-tts # isolated verification build
 
 jobs:
   build-apk:

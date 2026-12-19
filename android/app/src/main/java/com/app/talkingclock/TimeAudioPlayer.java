@@ -1155,7 +1155,10 @@ public class TimeAudioPlayer {
                     return;
                 }
 
-                configureTtsLocale(ttsEngine, resolved, language, cleanMsg);
+                if (!configureTtsLocale(ttsEngine, resolved, language, cleanMsg)) {
+                    finishTts.run();
+                    return;
+                }
 
                 try {
                     ttsEngine.setSpeechRate(speechRate);
@@ -1237,27 +1240,38 @@ public class TimeAudioPlayer {
         });
     }
 
-    private void configureTtsLocale(TextToSpeech tts, Context ctx, String rawLang, String text) {
+    private boolean configureTtsLocale(TextToSpeech tts, Context ctx, String rawLang, String text) {
         if (tts == null) {
-            return;
+            return false;
         }
         String norm = resolveEffectiveTtsLang(ctx, rawLang, text);
+        Locale[] candidates = TTS_LANG_KM.equals(norm)
+                ? new Locale[]{new Locale("km", "KH"), new Locale("km"), Locale.forLanguageTag("km-KH")}
+                : new Locale[]{Locale.ENGLISH};
 
-        Locale targetLocale = TTS_LANG_KM.equals(norm)
-                ? new Locale("km", "KH")
-                : Locale.ENGLISH;
-
-        try {
-            int res = tts.setLanguage(targetLocale);
-            if ((res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED)
-                    && TTS_LANG_KM.equals(norm)) {
-                int resKm = tts.setLanguage(new Locale("km"));
-                if (resKm == TextToSpeech.LANG_MISSING_DATA || resKm == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    tts.setLanguage(Locale.forLanguageTag("km-KH"));
+        for (Locale candidate : candidates) {
+            try {
+                int availability = tts.isLanguageAvailable(candidate);
+                if (availability == TextToSpeech.LANG_MISSING_DATA
+                        || availability == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    continue;
                 }
+                int result = tts.setLanguage(candidate);
+                if (result != TextToSpeech.LANG_MISSING_DATA
+                        && result != TextToSpeech.LANG_NOT_SUPPORTED) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
             }
-        } catch (Throwable ignored) {
         }
+
+        reportDiagnostic(
+                TTS_LANG_KM.equals(norm)
+                        ? "Phone TTS does not have Khmer voice data installed or supported"
+                        : "Phone TTS does not support the selected English voice",
+                true
+        );
+        return false;
     }
 
     private boolean containsKhmerCharacters(String text) {
