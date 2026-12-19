@@ -373,7 +373,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 if (alarmEnabled) {
                     int[] hm = resolveAlarmHourMinute(prefs);
                     scheduleCustomAlarm(appCtx, hm[0], hm[1]);
-                    startPlaybackService(appCtx);
                     runOneMinuteCustomAlarm(appCtx, finalWakeLock);
                 } else {
                     releaseWakeLock(finalWakeLock);
@@ -820,6 +819,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     private static void runOneMinuteCustomAlarm(Context appCtx, PowerManager.WakeLock wakeLock) {
         stopActiveCustomAlarm();
+        startPlaybackService(appCtx);
 
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         final boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
