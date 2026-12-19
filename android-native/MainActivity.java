@@ -511,6 +511,8 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void syncBackgroundServicesAndAlarms() {
+        // Keep battery monitoring aligned with the user's saved reminder settings.
+        ClockAlarmReceiver.ensureBatteryMonitoringRegistered(getApplicationContext());
         schedulePeriodicAlarm();
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
