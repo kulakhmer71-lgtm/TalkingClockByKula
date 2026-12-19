@@ -469,6 +469,17 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         final PowerManager.WakeLock finalWakeLock = wakeLock;
 
         try {
+            if (Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+                if (interval > 0) scheduleNextAlarm(appCtx, interval);
+                scheduleAllCustomAlarms(appCtx);
+                if (dateTimesPerDay > 0) {
+                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay);
+                }
+                scheduleNextCustomTtsReminder(appCtx);
+                releaseWakeLock(finalWakeLock);
+                return;
+            }
+
             if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
                 if (interval > 0) {
                     scheduleNextAlarm(appCtx, interval);
@@ -562,7 +573,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     releaseWakeLock(finalWakeLock);
                 } else if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
                     startPlaybackService(appCtx);
-                    playTimeSequence(appCtx, chimeEnabled, () -> {
+                    String selectedChimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
+                    playTimeSequence(appCtx, chimeEnabled, selectedChimeSound, () -> {
                         stopPlaybackService(appCtx);
                         releaseWakeLock(finalWakeLock);
                     });
@@ -1195,12 +1207,20 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             if (listener != null) listener.onComplete();
             return;
         }
+        SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        playTimeSequence(context, withChime, prefs.getString(KEY_CHIME_SOUND, "chime1.mp3"), listener);
+    }
+
+    public static void playTimeSequence(Context context, boolean withChime, String selectedChimeSound, TimeAudioPlayer.OnCompleteListener listener) {
+        if (context == null) {
+            if (listener != null) listener.onComplete();
+            return;
+        }
         Context appCtx = context.getApplicationContext();
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
         String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
-        String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
-        int chimeNum = withChime ? parseChimeNumber(chimeSound) : 0;
+        int chimeNum = withChime ? parseChimeNumber(selectedChimeSound) : 0;
 
         PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wakeLock = null;
