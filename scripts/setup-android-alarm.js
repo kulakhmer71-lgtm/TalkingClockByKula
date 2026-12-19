@@ -119,10 +119,10 @@ if (fs.existsSync(appGradlePath)) {
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${appVersionName}"`);
 
   // Restrict native-library packaging to Android ARM devices; exclude x86 emulator ABIs.
-  if (!/abiFilters\\s+['"]armeabi-v7a['"]/.test(gradle)) {
+  if (!/abiFilters\s+['"]armeabi-v7a['"]/.test(gradle)) {
     gradle = gradle.replace(
-      /(defaultConfig\\s*\\{)/,
-      `$1\\n        ndk { abiFilters "armeabi-v7a", "arm64-v8a" }`
+      /(defaultConfig\s*\{)/,
+      `$1\n        ndk { abiFilters "armeabi-v7a", "arm64-v8a" }`
     );
   }
   if (!gradle.includes('abiFilters "armeabi-v7a", "arm64-v8a"')) {
