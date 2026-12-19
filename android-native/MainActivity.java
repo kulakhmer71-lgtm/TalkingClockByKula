@@ -2265,19 +2265,31 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void updateClockUI() {
+        // Views may not be attached yet during early lifecycle callbacks.
+        // Guard each optional view independently to avoid a startup crash.
+        if (timeDisplayText == null && ampmDisplayText == null && dateDisplayText == null) {
+            return;
+        }
+
         Calendar now = Calendar.getInstance();
         int rawH = now.get(Calendar.HOUR_OF_DAY);
         int m = now.get(Calendar.MINUTE);
-        int s = now.get(Calendar.SECOND);
+        int second = now.get(Calendar.SECOND);
 
-        if ("12h".equals(timeFormat)) {
-            String ampm = (rawH >= 12) ? "PM" : "AM";
-            int h12 = (rawH % 12 == 0) ? 12 : (rawH % 12);
-            timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", h12, m, s));
-            ampmDisplayText.setText(ampm);
-        } else {
-            timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", rawH, m, s));
-            ampmDisplayText.setText("24H");
+        if (timeDisplayText != null) {
+            if ("12h".equals(timeFormat)) {
+                int h12 = (rawH % 12 == 0) ? 12 : (rawH % 12);
+                timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", h12, m, second));
+            } else {
+                timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", rawH, m, second));
+            }
+        }
+
+        if (ampmDisplayText != null) {
+            String ampmLabel = "12h".equals(timeFormat)
+                    ? ((rawH >= 12) ? "PM" : "AM")
+                    : "24H";
+            ampmDisplayText.setText(ampmLabel);
         }
 
         if (dateDisplayText != null) {
