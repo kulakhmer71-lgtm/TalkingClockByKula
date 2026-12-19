@@ -119,6 +119,7 @@ public class TimeAudioPlayer {
     private MediaPlayer playerB;
     private TextToSpeech ttsEngine;
     private TextToSpeech probeTtsEngine;
+    private volatile OnDiagnosticListener diagnosticListener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
 
@@ -143,6 +144,20 @@ public class TimeAudioPlayer {
     }
 
     public void setDiagnosticListener(OnDiagnosticListener listener) {
+        diagnosticListener = listener;
+    }
+
+    private void reportDiagnostic(String message, boolean isError) {
+        OnDiagnosticListener listener = diagnosticListener;
+        if (listener == null || message == null || message.trim().isEmpty()) {
+            return;
+        }
+        mainHandler.post(() -> {
+            OnDiagnosticListener currentListener = diagnosticListener;
+            if (currentListener != null) {
+                currentListener.onDiagnostic(message, isError);
+            }
+        });
     }
 
     private Context resolveContext(Context ctx) {
@@ -1122,6 +1137,7 @@ public class TimeAudioPlayer {
                     return;
                 }
                 if (status != TextToSpeech.SUCCESS || ttsEngine == null) {
+                    reportDiagnostic("Text-to-speech engine initialization failed (status=" + status + ")", true);
                     if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
                         defaultEngineFallbackAttempted[0] = true;
                         try {
@@ -1163,6 +1179,7 @@ public class TimeAudioPlayer {
                     @Override
                     @SuppressWarnings("deprecation")
                     public void onError(String utteranceId) {
+                        reportDiagnostic("Text-to-speech playback failed", true);
                         mainHandler.post(finishTts);
                     }
                 });
@@ -1187,6 +1204,7 @@ public class TimeAudioPlayer {
                 }
 
                 if (speakRes != TextToSpeech.SUCCESS) {
+                    reportDiagnostic("Text-to-speech request was rejected (status=" + speakRes + ")", true);
                     finishTts.run();
                 }
                 }
@@ -1200,6 +1218,7 @@ public class TimeAudioPlayer {
                 }
             } catch (Throwable t) {
                 Log.e(TAG, "Failed to initialize selected TextToSpeech engine", t);
+                reportDiagnostic("Failed to initialize selected text-to-speech engine: " + t.getClass().getSimpleName(), true);
                 if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
                     defaultEngineFallbackAttempted[0] = true;
                     try {
@@ -1577,7 +1596,9 @@ public class TimeAudioPlayer {
                 active.setOnCompletionListener(player -> advanceNext.run());
 
                 active.setOnErrorListener((player, what, extra) -> {
-                    Log.e(TAG, "MP error (" + what + "/" + extra + ") on " + currentPath);
+                    String error = "MP error (" + what + "/" + extra + ") on " + currentPath;
+                    Log.e(TAG, error);
+                    reportDiagnostic(error, true);
                     advanceNext.run();
                     return true;
                 });
@@ -1606,6 +1627,7 @@ public class TimeAudioPlayer {
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
                     Log.e(TAG, "Failed to play asset: " + currentPath, e);
+                    reportDiagnostic("Failed to play audio asset " + currentPath + ": " + e.getClass().getSimpleName(), true);
                     advanceNext.run();
                 }
             }
@@ -1668,6 +1690,7 @@ public class TimeAudioPlayer {
                 mp.setOnErrorListener((player, what, extra) -> {
                     String err = "MP error (" + what + "/" + extra + ")";
                     Log.e(TAG, err + " on " + assetPath);
+                    reportDiagnostic(err + " on " + assetPath, true);
                     if (completedOnce[0]) return true;
                     completedOnce[0] = true;
                     releasePlayersOnly();
@@ -1685,6 +1708,7 @@ public class TimeAudioPlayer {
             } catch (IOException | RuntimeException e) {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
                 Log.e(TAG, "Failed to play asset: " + assetPath + " -> " + err, e);
+                reportDiagnostic("Failed to play audio asset " + assetPath + ": " + err, true);
                 releasePlayersOnly();
                 abandonFocusSafely();
                 if (token == null || token == playbackToken) {
