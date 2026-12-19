@@ -13,6 +13,10 @@ import android.os.IBinder;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
+/**
+ * Short-lived foreground service used only while a reminder/alarm is playing.
+ * Scheduling is owned by AlarmManager; this service is never kept alive while idle.
+ */
 public class TalkingClockForegroundService extends Service {
 
     public static final String CHANNEL_ID = "talking_clock_foreground_channel";
@@ -20,37 +24,45 @@ public class TalkingClockForegroundService extends Service {
 
     public static void startOrUpdate(Context context) {
         if (context == null) return;
-        Intent intent = new Intent(context.getApplicationContext(), TalkingClockForegroundService.class);
+        Context appContext = context.getApplicationContext();
+        Intent intent = new Intent(appContext, TalkingClockForegroundService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.getApplicationContext().startForegroundService(intent);
+            appContext.startForegroundService(intent);
         } else {
-            context.getApplicationContext().startService(intent);
+            appContext.startService(intent);
         }
     }
 
     public static void stopService(Context context) {
         if (context == null) return;
-        Intent intent = new Intent(context.getApplicationContext(), TalkingClockForegroundService.class);
-        context.getApplicationContext().stopService(intent);
+        Context appContext = context.getApplicationContext();
+        appContext.stopService(new Intent(appContext, TalkingClockForegroundService.class));
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
+        // Promote immediately: Android requires this shortly after startForegroundService().
         startForeground(NOTIFICATION_ID, buildNotification());
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        Notification notification = buildNotification();
-        startForeground(NOTIFICATION_ID, notification);
-        return START_STICKY;
+        // Refresh the notification for this playback session. Do not resurrect an
+        // abandoned service after process death; AlarmManager will deliver the next event.
+        startForeground(NOTIFICATION_ID, buildNotification());
+        return START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
-        stopForeground(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } else {
+            //noinspection deprecation
+            stopForeground(true);
+        }
         super.onDestroy();
     }
 
@@ -64,10 +76,10 @@ public class TalkingClockForegroundService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "Talking Clock Service",
+                    "Talking Clock playback",
                     NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Keeps Talking Clock running in the background");
+            channel.setDescription("Shown only while Talking Clock is playing a reminder or alarm.");
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) {
                 manager.createNotificationChannel(channel);
@@ -92,11 +104,13 @@ public class TalkingClockForegroundService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Talking Clock Active")
-                .setContentText("Running in background")
+                .setContentTitle("Talking Clock is speaking")
+                .setContentText("Temporary service active during reminder playback")
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentIntent(pendingIntent)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
                 .build();
     }
 }
