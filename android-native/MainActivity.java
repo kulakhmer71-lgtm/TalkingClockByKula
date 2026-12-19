@@ -2548,6 +2548,9 @@ public class MainActivity extends BridgeActivity {
             }
             dialog.dismiss();
             autoApplyAndSave();
+            if (saved.enabled && !PermissionHelper.canScheduleExactAlarms(this)) {
+                showPermissionHelperDialog();
+            }
         }));
         dialog.show();
     }
