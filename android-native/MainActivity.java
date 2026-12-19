@@ -255,7 +255,7 @@ public class MainActivity extends BridgeActivity {
     private String language = "en";
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
-    private int intervalMinutes = 60;
+    private int intervalMinutes = 0;
     private final String voiceProfile = "rose";
     private String voiceEngine = TimeAudioPlayer.ENGINE_TIME_VOICE;
     private String ttsEnginePackage = "";
@@ -471,6 +471,14 @@ public class MainActivity extends BridgeActivity {
                 speakDateBtn.setVisibility(View.VISIBLE);
             }
             ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
+            // Re-sync saved schedules when returning from Android Settings, so alarms
+            // begin only after the user has manually granted exact-alarm access.
+            bgExecutor.execute(() -> {
+                try {
+                    syncBackgroundServicesAndAlarms();
+                } catch (Throwable ignored) {
+                }
+            });
             if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
                 applyLanguageAndValues();
             }
@@ -819,7 +827,7 @@ public class MainActivity extends BridgeActivity {
             speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
         }
 
-        intervalMinutes = prefs.getInt("intervalMinutes", 60);
+        intervalMinutes = prefs.getInt("intervalMinutes", 0);
         voiceEngine = TimeAudioPlayer.normalizeVoiceEngine(
                 prefs.getString(TimeAudioPlayer.KEY_VOICE_ENGINE, TimeAudioPlayer.ENGINE_TIME_VOICE)
         );
@@ -1986,7 +1994,7 @@ public class MainActivity extends BridgeActivity {
                     getIntervalLabel(60),
                     getIntervalLabel(0)
             };
-            int cur = 3;
+            int cur = 4;
             if (intervalMinutes == 15) cur = 0;
             else if (intervalMinutes == 30) cur = 1;
             else if (intervalMinutes == 45) cur = 2;
