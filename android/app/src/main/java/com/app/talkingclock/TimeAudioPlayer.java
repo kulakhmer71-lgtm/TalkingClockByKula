@@ -63,7 +63,6 @@ public class TimeAudioPlayer {
     public static final int DATE_MODE_DAY_DATE = 2;
 
     public static final String VOLUME_ALARM = "alarm";
-    public static final String VOLUME_SYSTEM = "system";
     public static final String VOLUME_MEDIA = "media";
 
     public static final String ALARM_ROOSTER = "rooster";
@@ -256,9 +255,6 @@ public class TimeAudioPlayer {
         String v = raw.trim().toLowerCase(Locale.US);
         if (VOLUME_ALARM.equals(v)) {
             return VOLUME_ALARM;
-        }
-        if (VOLUME_SYSTEM.equals(v)) {
-            return VOLUME_SYSTEM;
         }
         return VOLUME_MEDIA;
     }
@@ -505,9 +501,6 @@ public class TimeAudioPlayer {
         if (VOLUME_ALARM.equals(norm)) {
             return AudioManager.STREAM_ALARM;
         }
-        if (VOLUME_SYSTEM.equals(norm)) {
-            return AudioManager.STREAM_SYSTEM;
-        }
         return AudioManager.STREAM_MUSIC;
     }
 
@@ -515,9 +508,6 @@ public class TimeAudioPlayer {
         String norm = normalizeVolumeStream(streamMode);
         if (VOLUME_ALARM.equals(norm)) {
             return AudioAttributes.USAGE_ALARM;
-        }
-        if (VOLUME_SYSTEM.equals(norm)) {
-            return AudioAttributes.USAGE_ASSISTANCE_SONIFICATION;
         }
         return AudioAttributes.USAGE_MEDIA;
     }
