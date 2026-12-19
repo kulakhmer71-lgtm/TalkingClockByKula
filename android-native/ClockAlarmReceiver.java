@@ -736,7 +736,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             if (!item.enabled || item.message.trim().isEmpty()) {
                 continue;
             }
-            String key = (item.id != null && !item.id.trim().isEmpty())\n                    ? item.id.trim() : String.valueOf(item.percentage);
+            String key = (item.id != null && !item.id.trim().isEmpty())
+                    ? item.id.trim() : String.valueOf(item.percentage);
             boolean reached = (pct <= item.percentage);
             if (reached && !updatedTriggered.contains(key)) {
                 updatedTriggered.add(key);
