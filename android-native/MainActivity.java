@@ -24,6 +24,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -241,11 +242,9 @@ public class MainActivity extends BridgeActivity {
     private TextView lblAlarmSound;
     private Button btnAlarmSound;
 
-    private TextView lblAlarmTime;
-    private Button btnAlarmTime;
-
-    private TextView lblAlarmStatus;
-    private Button btnAlarmStatus;
+    private TextView lblCustomAlarms;
+    private LinearLayout customAlarmsListContainer;
+    private Button btnAddCustomAlarm;
     private Button testBeatBtn;
 
     private TextView lblTelegram;
@@ -278,6 +277,7 @@ public class MainActivity extends BridgeActivity {
     private String alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
     private String alarmTime = "07:00";
     private boolean alarmEnabled = false;
+    private List<ClockAlarmReceiver.CustomAlarmItem> customAlarms = new ArrayList<>();
 
     private List<ClockAlarmReceiver.CustomTtsReminderItem> customReminders = new ArrayList<>();
     private List<ClockAlarmReceiver.BatteryReminderItem> batteryReminders = new ArrayList<>();
@@ -419,10 +419,8 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(testChimeBtn, true);
         applyTextViewTypeface(lblAlarmSound, true);
         applyTextViewTypeface(btnAlarmSound, true);
-        applyTextViewTypeface(lblAlarmTime, true);
-        applyTextViewTypeface(btnAlarmTime, true);
-        applyTextViewTypeface(lblAlarmStatus, true);
-        applyTextViewTypeface(btnAlarmStatus, true);
+        applyTextViewTypeface(lblCustomAlarms, true);
+        applyTextViewTypeface(btnAddCustomAlarm, true);
         applyTextViewTypeface(testBeatBtn, true);
         applyTextViewTypeface(lblTelegram, true);
         applyTextViewTypeface(btnTelegram, true);
@@ -848,6 +846,7 @@ public class MainActivity extends BridgeActivity {
         }
         alarmTime = prefs.getString("alarmTime", "07:00");
         alarmEnabled = prefs.getBoolean("alarmEnabled", false);
+        customAlarms = ClockAlarmReceiver.loadCustomAlarms(prefs);
 
         customReminders = ClockAlarmReceiver.loadCustomReminders(prefs);
         batteryReminders = ClockAlarmReceiver.loadBatteryReminders(prefs);
@@ -890,6 +889,7 @@ public class MainActivity extends BridgeActivity {
         ed.putBoolean("alarmEnabled", alarmEnabled);
         ed.apply();
 
+        ClockAlarmReceiver.saveCustomAlarms(this, prefs, customAlarms);
         ClockAlarmReceiver.saveCustomReminders(prefs, customReminders);
         ClockAlarmReceiver.saveBatteryReminders(prefs, batteryReminders);
     }
@@ -1247,13 +1247,29 @@ public class MainActivity extends BridgeActivity {
         lblAlarmSound = fAlarmSound.label;
         btnAlarmSound = fAlarmSound.button;
 
-        SelectorField fAlarmTime = addSettingBox(alarmGroupCard);
-        lblAlarmTime = fAlarmTime.label;
-        btnAlarmTime = fAlarmTime.button;
+        lblCustomAlarms = new TextView(this);
+        lblCustomAlarms.setTextColor(goldCol);
+        lblCustomAlarms.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        lblCustomAlarms.setTypeface(null, Typeface.BOLD);
+        lblCustomAlarms.setPadding(dp(4), dp(8), dp(4), dp(6));
+        alarmGroupCard.addView(lblCustomAlarms);
 
-        SelectorField fAlarmStatus = addSettingBox(alarmGroupCard);
-        lblAlarmStatus = fAlarmStatus.label;
-        btnAlarmStatus = fAlarmStatus.button;
+        customAlarmsListContainer = new LinearLayout(this);
+        customAlarmsListContainer.setOrientation(LinearLayout.VERTICAL);
+        alarmGroupCard.addView(customAlarmsListContainer);
+
+        btnAddCustomAlarm = new Button(this);
+        btnAddCustomAlarm.setAllCaps(false);
+        btnAddCustomAlarm.setTextColor(bgDark);
+        btnAddCustomAlarm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        btnAddCustomAlarm.setTypeface(null, Typeface.BOLD);
+        btnAddCustomAlarm.setPadding(dp(14), dp(12), dp(14), dp(12));
+        btnAddCustomAlarm.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 12));
+        LinearLayout.LayoutParams addAlarmLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        addAlarmLp.topMargin = dp(8);
+        alarmGroupCard.addView(btnAddCustomAlarm, addAlarmLp);
 
         testBeatBtn = new Button(this);
         testBeatBtn.setAllCaps(false);
@@ -1912,11 +1928,9 @@ public class MainActivity extends BridgeActivity {
         lblAlarmSound.setText(s("Alarm Sound", "សំឡេងម៉ោងរោទ៍"));
         setOptionButtonText(btnAlarmSound, getAlarmSoundLabel(alarmSound));
 
-        lblAlarmTime.setText(s("Alarm Time", "ម៉ោងរោទ៍"));
-        setOptionButtonText(btnAlarmTime, alarmTime);
-
-        lblAlarmStatus.setText(s("Alarm", "ម៉ោងរោទ៍"));
-        setOptionButtonText(btnAlarmStatus, alarmEnabled ? onWord : offWord);
+        lblCustomAlarms.setText(s("Daily / Weekly Alarm Schedules", "កាលវិភាគម៉ោងរោទ៍ប្រចាំសប្តាហ៍"));
+        btnAddCustomAlarm.setText(s("+ Add alarm time", "+ បន្ថែមម៉ោងរោទ៍"));
+        renderCustomAlarmsList();
 
         lblTelegram.setText(s("Contact (Telegram)", "ទំនាក់ទំនង Telegram"));
         String tgVal = s("Open Telegram (@Kulaorgan)", "បើក Telegram (@Kulaorgan)");
@@ -2195,35 +2209,7 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        btnAlarmTime.setOnClickListener(v -> {
-            String[] opts = new String[288];
-            int cur = 84;
-            int k = 0;
-            for (int h = 0; h < 24; h++) {
-                for (int m = 0; m < 60; m += 5) {
-                    String val = String.format(Locale.US, "%02d:%02d", h, m);
-                    int h12 = (h % 12 == 0) ? 12 : (h % 12);
-                    String suf = (h >= 12) ? "PM" : "AM";
-                    opts[k] = String.format(Locale.US, "%d:%02d %s (%s)", h12, m, suf, val);
-                    if (val.equals(alarmTime)) cur = k;
-                    k++;
-                }
-            }
-            showDialogList(lblAlarmTime.getText().toString(), opts, cur, idx -> {
-                int ah = idx / 12;
-                int am = (idx % 12) * 5;
-                alarmTime = String.format(Locale.US, "%02d:%02d", ah, am);
-                autoApplyAndSave();
-            });
-        });
-
-        btnAlarmStatus.setOnClickListener(v -> {
-            String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
-            showDialogList(lblAlarmStatus.getText().toString(), opts, alarmEnabled ? 1 : 0, idx -> {
-                alarmEnabled = (idx == 1);
-                autoApplyAndSave();
-            });
-        });
+        btnAddCustomAlarm.setOnClickListener(v -> showCustomAlarmDialog(null));
 
         speakNowBtn.setOnClickListener(v -> announceCurrentTime(chimeEnabled));
 
@@ -2319,10 +2305,14 @@ public class MainActivity extends BridgeActivity {
             base = String.format(Locale.US, "%s (%02d:00-%02d:00)", base, startHour, endHour);
         }
 
-        if (alarmEnabled) {
+        int enabledAlarmCount = 0;
+        for (ClockAlarmReceiver.CustomAlarmItem item : customAlarms) {
+            if (item != null && item.enabled && item.daysMask != 0) enabledAlarmCount++;
+        }
+        if (enabledAlarmCount > 0) {
             String alarmPart = s(
-                    "Alarm ON: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")",
-                    "ម៉ោងរោទ៍បើក: " + alarmTime + " (" + getAlarmSoundLabel(alarmSound) + ")"
+                    enabledAlarmCount + " alarm schedule(s) ON",
+                    "បើកកាលវិភាគម៉ោងរោទ៍ " + enabledAlarmCount + " កាលវិភាគ"
             );
             statusDisplayText.setText(alarmPart + " | " + base);
         } else {
@@ -2371,6 +2361,197 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private String getCustomAlarmDaysLabel(int daysMask) {
+        String[] en = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+        String[] km = {"អាទិត្យ", "ចន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍"};
+        List<String> selected = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            if ((daysMask & (1 << i)) != 0) selected.add(isKm() ? km[i] : en[i]);
+        }
+        if (selected.size() == 7) return s("Every day", "រាល់ថ្ងៃ");
+        if (selected.isEmpty()) return s("No days", "មិនបានជ្រើសថ្ងៃ");
+        return android.text.TextUtils.join(", ", selected);
+    }
+
+    private void renderCustomAlarmsList() {
+        if (customAlarmsListContainer == null) return;
+        customAlarmsListContainer.removeAllViews();
+        if (customAlarms.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(s("No alarm times yet. Add one below.", "មិនទាន់មានម៉ោងរោទ៍ទេ។ សូមចុចបន្ថែមខាងក្រោម។"));
+            empty.setTextColor(Color.LTGRAY);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            empty.setPadding(dp(4), dp(8), dp(4), dp(8));
+            customAlarmsListContainer.addView(empty);
+            return;
+        }
+        for (int i = 0; i < customAlarms.size(); i++) {
+            final int index = i;
+            ClockAlarmReceiver.CustomAlarmItem item = customAlarms.get(i);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(4), dp(7), dp(4), dp(7));
+
+            TextView detail = new TextView(this);
+            String time = String.format(Locale.US, "%02d:%02d", item.hour, item.minute);
+            detail.setText(time + "\n" + getCustomAlarmDaysLabel(item.daysMask));
+            detail.setTextColor(Color.WHITE);
+            detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            detail.setContentDescription(time + ", " + getCustomAlarmDaysLabel(item.daysMask));
+            detail.setGravity(Gravity.CENTER_VERTICAL);
+            detail.setOnClickListener(v -> showCustomAlarmDialog(customAlarms.get(index)));
+            row.addView(detail, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            Button toggle = new Button(this);
+            toggle.setAllCaps(false);
+            toggle.setText(item.enabled ? s("ON", "បើក") : s("OFF", "បិទ"));
+            toggle.setContentDescription(s("Toggle alarm", "បើក ឬ បិទម៉ោងរោទ៍"));
+            toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            toggle.setPadding(dp(5), dp(4), dp(5), dp(4));
+            toggle.setOnClickListener(v -> {
+                ClockAlarmReceiver.CustomAlarmItem current = customAlarms.get(index);
+                customAlarms.set(index, new ClockAlarmReceiver.CustomAlarmItem(
+                        current.id, current.hour, current.minute, current.daysMask, !current.enabled
+                ));
+                autoApplyAndSave();
+            });
+            row.addView(toggle);
+
+            Button delete = new Button(this);
+            delete.setAllCaps(false);
+            delete.setText(s("Delete", "លុប"));
+            delete.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            delete.setPadding(dp(5), dp(4), dp(5), dp(4));
+            delete.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    .setMessage(s("Delete this alarm schedule?", "តើអ្នកចង់លុបកាលវិភាគម៉ោងរោទ៍នេះមែនទេ?"))
+                    .setNegativeButton(s("Cancel", "បោះបង់"), null)
+                    .setPositiveButton(s("Delete", "លុប"), (dialog, which) -> {
+                        customAlarms.remove(index);
+                        autoApplyAndSave();
+                    }).show());
+            row.addView(delete);
+            customAlarmsListContainer.addView(row);
+            View divider = new View(this);
+            divider.setBackgroundColor(Color.parseColor("#334155"));
+            customAlarmsListContainer.addView(divider, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+            ));
+        }
+    }
+
+    private void showCustomAlarmDialog(ClockAlarmReceiver.CustomAlarmItem existing) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(8), dp(20), dp(4));
+
+        TextView timeLabel = new TextView(this);
+        timeLabel.setText(s("Enter hour (0-23) and minute (0-59)", "បញ្ចូលម៉ោង (0-23) និងនាទី (0-59)"));
+        timeLabel.setTextColor(Color.WHITE);
+        panel.addView(timeLabel);
+
+        LinearLayout timeRow = new LinearLayout(this);
+        timeRow.setOrientation(LinearLayout.HORIZONTAL);
+        EditText hourInput = new EditText(this);
+        hourInput.setSingleLine(true);
+        hourInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        hourInput.setHint(s("Hour", "ម៉ោង"));
+        hourInput.setText(existing == null ? "7" : String.valueOf(existing.hour));
+        hourInput.setContentDescription(s("Hour, 0 to 23", "ម៉ោង ពី 0 ដល់ 23"));
+        timeRow.addView(hourInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        EditText minuteInput = new EditText(this);
+        minuteInput.setSingleLine(true);
+        minuteInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        minuteInput.setHint(s("Minute", "នាទី"));
+        minuteInput.setText(existing == null ? "0" : String.valueOf(existing.minute));
+        minuteInput.setContentDescription(s("Minute, 0 to 59", "នាទី ពី 0 ដល់ 59"));
+        LinearLayout.LayoutParams minuteLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        minuteLp.leftMargin = dp(12);
+        timeRow.addView(minuteInput, minuteLp);
+        panel.addView(timeRow);
+
+        TextView daysLabel = new TextView(this);
+        daysLabel.setText(s("Repeat on these days", "ជ្រើសរើសថ្ងៃដែលត្រូវរោ"));
+        daysLabel.setTextColor(Color.WHITE);
+        daysLabel.setPadding(0, dp(12), 0, dp(4));
+        panel.addView(daysLabel);
+
+        String[] dayNames = isKm()
+                ? new String[]{"អាទិត្យ", "ចន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍"}
+                : new String[]{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+        CheckBox[] dayChecks = new CheckBox[7];
+        for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
+            LinearLayout dayRow = new LinearLayout(this);
+            dayRow.setOrientation(LinearLayout.HORIZONTAL);
+            for (int col = 0; col < 4; col++) {
+                int day = rowIndex * 4 + col;
+                if (day >= 7) break;
+                CheckBox check = new CheckBox(this);
+                dayChecks[day] = check;
+                check.setText(dayNames[day]);
+                check.setTextColor(Color.WHITE);
+                check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                check.setChecked(existing == null ? true : (existing.daysMask & (1 << day)) != 0);
+                dayRow.addView(check, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            }
+            panel.addView(dayRow);
+        }
+
+        CheckBox enabledCheck = new CheckBox(this);
+        enabledCheck.setText(s("Enable this alarm", "បើកម៉ោងរោទ៍នេះ"));
+        enabledCheck.setTextColor(Color.WHITE);
+        enabledCheck.setChecked(existing == null || existing.enabled);
+        panel.addView(enabledCheck);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(existing == null ? s("Add alarm schedule", "បន្ថែមកាលវិភាគម៉ោងរោទ៍")
+                        : s("Edit alarm schedule", "កែសម្រួលកាលវិភាគម៉ោងរោទ៍"))
+                .setView(panel)
+                .setNegativeButton(s("Cancel", "បោះបង់"), null)
+                .setPositiveButton(s("Save", "រក្សាទុក"), null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            int hour;
+            int minute;
+            try {
+                hour = Integer.parseInt(hourInput.getText().toString().trim());
+                minute = Integer.parseInt(minuteInput.getText().toString().trim());
+            } catch (Throwable ex) {
+                Toast.makeText(this, s("Enter a valid hour and minute.", "សូមបញ្ចូលម៉ោង និងនាទីឱ្យត្រឹមត្រូវ។"), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+                Toast.makeText(this, s("Hour must be 0-23 and minute 0-59.", "ម៉ោងត្រូវនៅចន្លោះ 0-23 និងនាទី 0-59។"), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            int daysMask = 0;
+            for (int day = 0; day < 7; day++) {
+                if (dayChecks[day].isChecked()) daysMask |= (1 << day);
+            }
+            if (daysMask == 0) {
+                Toast.makeText(this, s("Select at least one day.", "សូមជ្រើសរើសយ៉ាងហោចណាស់មួយថ្ងៃ។"), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String id = existing == null ? UUID.randomUUID().toString() : existing.id;
+            ClockAlarmReceiver.CustomAlarmItem saved = new ClockAlarmReceiver.CustomAlarmItem(
+                    id, hour, minute, daysMask, enabledCheck.isChecked()
+            );
+            if (existing == null) customAlarms.add(saved);
+            else {
+                for (int i = 0; i < customAlarms.size(); i++) {
+                    if (existing.id.equals(customAlarms.get(i).id)) {
+                        customAlarms.set(i, saved);
+                        break;
+                    }
+                }
+            }
+            dialog.dismiss();
+            autoApplyAndSave();
+        }));
+        dialog.show();
+    }
+
     private void schedulePeriodicAlarm() {
         try {
             if (intervalMinutes > 0) {
@@ -2384,14 +2565,7 @@ public class MainActivity extends BridgeActivity {
 
     private void scheduleCustomAlarm() {
         try {
-            if (alarmEnabled && alarmTime != null && alarmTime.contains(":")) {
-                String[] parts = alarmTime.split(":");
-                int hour = Integer.parseInt(parts[0].trim());
-                int minute = Integer.parseInt(parts[1].trim());
-                ClockAlarmReceiver.scheduleCustomAlarm(this, hour, minute);
-            } else {
-                ClockAlarmReceiver.cancelCustomAlarm(this);
-            }
+            ClockAlarmReceiver.scheduleAllCustomAlarms(this);
         } catch (Throwable ignored) {
         }
     }
