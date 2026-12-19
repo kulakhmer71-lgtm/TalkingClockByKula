@@ -118,6 +118,17 @@ if (fs.existsSync(appGradlePath)) {
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${appVersionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${appVersionName}"`);
 
+  // Restrict native-library packaging to Android ARM devices; exclude x86 emulator ABIs.
+  if (!/abiFilters\\s+['"]armeabi-v7a['"]/.test(gradle)) {
+    gradle = gradle.replace(
+      /(defaultConfig\\s*\\{)/,
+      `$1\\n        ndk { abiFilters "armeabi-v7a", "arm64-v8a" }`
+    );
+  }
+  if (!gradle.includes('abiFilters "armeabi-v7a", "arm64-v8a"')) {
+    throw new Error("Could not enforce ARM-only ABI filters in android/app/build.gradle");
+  }
+
   fs.writeFileSync(appGradlePath, gradle, "utf8");
   console.log(`Updated build.gradle: versionCode=${appVersionCode}, versionName=${appVersionName}`);
 }
