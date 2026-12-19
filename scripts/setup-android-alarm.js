@@ -89,20 +89,20 @@ if (fs.existsSync(manifestPath)) {
   // Add each required permission independently; never duplicate the whole block.
   for (const perm of permissions.split("\n    ")) {
     const match = perm.match(/android:name="([^"]+)"/);
-    if (match && !manifest.includes(\`android:name="\${match[1]}"\`)) {
+    if (match && !manifest.includes(`android:name="${match[1]}"`)) {
       manifest = manifest.replace(
         /(<application\b)/,
-        \`\${perm}\\n\\n    $1\`
+        `${perm}\n\n    $1`
       );
     }
   }
 
   // The main manifest normally already declares this receiver. If it does not,
   // add a valid receiver with the boot/update actions needed to restore alarms.
-  if (!manifest.includes(\`\${pkgName}.ClockAlarmReceiver\`)) {
-    const receiver = \`
+  if (!manifest.includes(`${pkgName}.ClockAlarmReceiver`)) {
+    const receiver = `
         <receiver
-            android:name="\${pkgName}.ClockAlarmReceiver"
+            android:name="${pkgName}.ClockAlarmReceiver"
             android:enabled="true"
             android:exported="false">
             <intent-filter>
@@ -110,8 +110,8 @@ if (fs.existsSync(manifestPath)) {
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-\`;
-    manifest = manifest.replace("</application>", \`\${receiver}\\n    </application>\`);
+`;
+    manifest = manifest.replace("</application>", `${receiver}\n    </application>`);
   }
 
   fs.writeFileSync(manifestPath, manifest, "utf8");
@@ -132,7 +132,7 @@ if (fs.existsSync(appGradlePath)) {
   } else if (/ndk\s*\{[^}]*\}/s.test(gradle)) {
     gradle = gradle.replace(/ndk\s*\{[^}]*\}/s, armAbiConfig);
   } else {
-    gradle = gradle.replace(/(defaultConfig\s*\{)/, \`$1\\n        \${armAbiConfig}\`);
+    gradle = gradle.replace(/(defaultConfig\s*\{)/, `$1\n        ${armAbiConfig}`);
   }
   if (!gradle.includes(armAbiConfig)) {
     throw new Error("Could not enforce ARM32 and ARM64 ABI filters in android/app/build.gradle");
