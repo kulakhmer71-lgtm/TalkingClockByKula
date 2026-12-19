@@ -974,20 +974,32 @@ public class TimeAudioPlayer {
             } else {
                 int h12 = rawHour % 12;
                 if (h12 == 0) h12 = 12;
-                String period;
-                if (rawHour < 12) {
+                // Khmer 12-hour speech: say the hour and minutes first,
+                // then place the time-of-day label at the end.
+                // 00:xx = midnight; 01:xx-05:xx = hour only;
+                // 06:xx-10:xx = morning; 11:xx-12:xx = noon;
+                // 13:xx-16:xx = afternoon; 17:xx-18:xx = evening;
+                // 19:xx-23:xx = night.
+                String period = "";
+                if (rawHour == 0) {
+                    period = "អធ្រាត្រ";
+                } else if (rawHour >= 6 && rawHour <= 10) {
                     period = "ព្រឹក";
-                } else if (rawHour < 17) {
+                } else if (rawHour == 11 || rawHour == 12) {
+                    period = "ថ្ងៃត្រង់";
+                } else if (rawHour >= 13 && rawHour <= 16) {
                     period = "រសៀល";
-                } else if (rawHour < 20) {
+                } else if (rawHour >= 17 && rawHour <= 18) {
                     period = "ល្ងាច";
-                } else {
+                } else if (rawHour >= 19) {
                     period = "យប់";
                 }
-                if (minute == 0) {
-                    return prefix + h12 + " " + period + " គត់";
+
+                String time = h12 + (minute == 0 ? "" : " និង " + minute + " នាទី");
+                if (!period.isEmpty()) {
+                    time += " " + period;
                 }
-                return prefix + h12 + " " + period + " " + minute + " នាទី";
+                return prefix + time;
             }
         } else {
             String prefix = "";
