@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -59,12 +60,14 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String ACTION_CUSTOM_ALARM = "com.app.talkingclock.ACTION_CUSTOM_ALARM";
     public static final String ACTION_SCHEDULED_DATE = "com.app.talkingclock.ACTION_SCHEDULED_DATE";
     public static final String ACTION_CUSTOM_TTS_REMINDER = "com.app.talkingclock.ACTION_CUSTOM_TTS_REMINDER";
+    public static final String ACTION_BATTERY_CHECK = "com.app.talkingclock.ACTION_BATTERY_CHECK";
 
     private static final int REQ_PERIODIC = 1001;
     private static final int REQ_CUSTOM_ALARM = 1002;
     private static final int REQ_CUSTOM_ALARM_BASE = 2000;
     private static final int REQ_SCHEDULED_DATE = 1003;
     private static final int REQ_CUSTOM_TTS_REMINDER = 1004;
+    private static final int REQ_BATTERY_CHECK = 1005;
     private static final int REQ_SHOW_APP = 1099;
 
     private static final long ONE_MINUTE_MS = 60_000L;
@@ -375,9 +378,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 }
                 dynamicBatteryReceiver = null;
                 dynamicBatteryReceiverContext = null;
+                cancelBatteryCheck(appCtx);
                 return;
             }
 
+            scheduleBatteryCheck(appCtx);
             if (dynamicBatteryReceiver != null) {
                 return;
             }
@@ -435,6 +440,19 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
             handleBatteryChanged(appCtx, prefs, intent);
+            return;
+        }
+
+        if (ACTION_BATTERY_CHECK.equals(action)) {
+            if (hasEnabledBatteryReminders(prefs)) {
+                Intent stickyBattery = appCtx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (stickyBattery != null) {
+                    handleBatteryChanged(appCtx, prefs, stickyBattery);
+                }
+                scheduleBatteryCheck(appCtx);
+            } else {
+                cancelBatteryCheck(appCtx);
+            }
             return;
         }
 
@@ -620,6 +638,44 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
         }
         return false;
+    }
+
+    // ACTION_BATTERY_CHANGED is only delivered to a dynamic receiver while the process lives.
+    // This inexact wakeup alarm provides a process-independent fallback check.
+    private static void scheduleBatteryCheck(Context context) {
+        if (context == null) return;
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent intent = new Intent(context, ClockAlarmReceiver.class);
+        intent.setAction(ACTION_BATTERY_CHECK);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = PendingIntent.getBroadcast(context, REQ_BATTERY_CHECK, intent, flags);
+        long triggerAt = SystemClock.elapsedRealtime() + 15L * 60L * 1000L;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+            } else {
+                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
+            }
+        } catch (SecurityException ignored) {
+            // Best-effort battery check; never interrupt other alarms.
+        }
+    }
+
+    private static void cancelBatteryCheck(Context context) {
+        if (context == null) return;
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent intent = new Intent(context, ClockAlarmReceiver.class);
+        intent.setAction(ACTION_BATTERY_CHECK);
+        int flags = PendingIntent.FLAG_NO_CREATE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = PendingIntent.getBroadcast(context, REQ_BATTERY_CHECK, intent, flags);
+        if (pi != null) {
+            am.cancel(pi);
+            pi.cancel();
+        }
     }
 
     private static boolean hasEnabledBatteryReminders(SharedPreferences prefs) {
