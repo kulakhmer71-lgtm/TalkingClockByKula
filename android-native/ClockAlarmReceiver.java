@@ -66,6 +66,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static final long ONE_MINUTE_MS = 60_000L;
     private static final long CYCLE_INTERVAL_MS = 12_000L;
 
+    private static final Object CUSTOM_REMINDER_LOCK = new Object();
     private static final Object ALARM_LOCK = new Object();
     private static Handler activeAlarmHandler;
     private static TimeAudioPlayer activeAlarmPlayer;
@@ -420,13 +421,49 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     private static List<CustomTtsReminderItem> collectDueCustomRemindersNow(SharedPreferences prefs) {
-        Calendar now = Calendar.getInstance();
-        int curH = now.get(Calendar.HOUR_OF_DAY);
-        int curM = now.get(Calendar.MINUTE);
         List<CustomTtsReminderItem> due = new ArrayList<>();
-        for (CustomTtsReminderItem item : loadCustomReminders(prefs)) {
-            if (item.enabled && !item.message.trim().isEmpty() && item.hour == curH && item.minute == curM) {
+        if (prefs == null) {
+            return due;
+        }
+
+        Calendar now = Calendar.getInstance();
+        int currentMinuteOfDay = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        String todayKey = now.get(Calendar.YEAR) + "_" + now.get(Calendar.DAY_OF_YEAR);
+
+        // Alarm delivery can be delayed by Android. Collect all reminders due
+        // earlier today, not only those matching the exact current minute.
+        // Persist each reminder's daily claim before speaking so duplicate
+        // broadcasts cannot announce the same reminder twice.
+        synchronized (CUSTOM_REMINDER_LOCK) {
+            SharedPreferences.Editor editor = prefs.edit();
+            Set<String> claimedKeys = new HashSet<>();
+            for (CustomTtsReminderItem item : loadCustomReminders(prefs)) {
+                if (item == null || !item.enabled || item.message.trim().isEmpty()) {
+                    continue;
+                }
+
+                int reminderMinuteOfDay = item.hour * 60 + item.minute;
+                if (reminderMinuteOfDay > currentMinuteOfDay) {
+                    continue;
+                }
+
+                String reminderId = (item.id != null && !item.id.trim().isEmpty())
+                        ? item.id.trim() : ("rem_" + reminderMinuteOfDay);
+                String lastFiredKey = "customReminderLastFired_" + reminderId;
+                if (claimedKeys.contains(lastFiredKey)
+                        || todayKey.equals(prefs.getString(lastFiredKey, ""))) {
+                    continue;
+                }
+
+                claimedKeys.add(lastFiredKey);
+                editor.putString(lastFiredKey, todayKey);
                 due.add(item);
+            }
+
+            if (!due.isEmpty() && !editor.commit()) {
+                // If the daily de-duplication state cannot be persisted, do
+                // not risk repeatedly speaking the same reminders.
+                return new ArrayList<>();
             }
         }
         return due;
