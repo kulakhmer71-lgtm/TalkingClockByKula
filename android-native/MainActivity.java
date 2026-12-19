@@ -2362,11 +2362,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String getCustomAlarmDaysLabel(int daysMask) {
-        String[] en = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-        String[] km = {"អាទិត្យ", "ចន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍"};
+        String[] en = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+        String[] km = {"ចន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍", "អាទិត្យ"};
+        int[] dayBits = {1, 2, 3, 4, 5, 6, 0};
         List<String> selected = new ArrayList<>();
         for (int i = 0; i < 7; i++) {
-            if ((daysMask & (1 << i)) != 0) selected.add(isKm() ? km[i] : en[i]);
+            if ((daysMask & (1 << dayBits[i])) != 0) selected.add(isKm() ? km[i] : en[i]);
         }
         if (selected.size() == 7) return s("Every day", "រាល់ថ្ងៃ");
         if (selected.isEmpty()) return s("No days", "មិនបានជ្រើសថ្ងៃ");
@@ -2478,8 +2479,9 @@ public class MainActivity extends BridgeActivity {
         panel.addView(daysLabel);
 
         String[] dayNames = isKm()
-                ? new String[]{"អាទិត្យ", "ចន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍"}
-                : new String[]{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+                ? new String[]{"ចន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍", "អាទិត្យ"}
+                : new String[]{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
+        int[] dayBits = {1, 2, 3, 4, 5, 6, 0};
         CheckBox[] dayChecks = new CheckBox[7];
         for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
             LinearLayout dayRow = new LinearLayout(this);
@@ -2492,7 +2494,7 @@ public class MainActivity extends BridgeActivity {
                 check.setText(dayNames[day]);
                 check.setTextColor(Color.WHITE);
                 check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                check.setChecked(existing == null ? true : (existing.daysMask & (1 << day)) != 0);
+                check.setChecked(existing == null ? true : (existing.daysMask & (1 << dayBits[day])) != 0);
                 dayRow.addView(check, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
             panel.addView(dayRow);
@@ -2527,7 +2529,7 @@ public class MainActivity extends BridgeActivity {
             }
             int daysMask = 0;
             for (int day = 0; day < 7; day++) {
-                if (dayChecks[day].isChecked()) daysMask |= (1 << day);
+                if (dayChecks[day].isChecked()) daysMask |= (1 << dayBits[day]);
             }
             if (daysMask == 0) {
                 Toast.makeText(this, s("Select at least one day.", "សូមជ្រើសរើសយ៉ាងហោចណាស់មួយថ្ងៃ។"), Toast.LENGTH_SHORT).show();
