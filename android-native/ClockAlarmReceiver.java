@@ -201,16 +201,34 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static void ensureBatteryMonitoringRegistered(Context context) {
         if (context == null) return;
         Context appCtx = context.getApplicationContext();
+        SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+
         synchronized (BATTERY_LOCK) {
+            // Do not keep receiving battery broadcasts when the user has no active
+            // battery reminders. This avoids needless work while the app is idle.
+            if (!hasEnabledBatteryReminders(prefs)) {
+                if (dynamicBatteryReceiver != null && dynamicBatteryReceiverContext != null) {
+                    try {
+                        dynamicBatteryReceiverContext.unregisterReceiver(dynamicBatteryReceiver);
+                    } catch (IllegalArgumentException ignored) {
+                    } catch (Throwable ignored) {
+                    }
+                }
+                dynamicBatteryReceiver = null;
+                dynamicBatteryReceiverContext = null;
+                return;
+            }
+
             if (dynamicBatteryReceiver != null) {
                 return;
             }
+
             BroadcastReceiver br = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context ctx, Intent intent) {
                     if (intent != null && Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
-                        SharedPreferences p = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-                        handleBatteryChanged(appCtx, p, intent);
+                        SharedPreferences currentPrefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                        handleBatteryChanged(appCtx, currentPrefs, intent);
                     }
                 }
             };
@@ -220,10 +238,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 dynamicBatteryReceiver = br;
                 dynamicBatteryReceiverContext = appCtx;
                 if (sticky != null) {
-                    SharedPreferences p = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-                    handleBatteryChanged(appCtx, p, sticky);
+                    handleBatteryChanged(appCtx, prefs, sticky);
                 }
             } catch (Throwable ignored) {
+                dynamicBatteryReceiver = null;
+                dynamicBatteryReceiverContext = null;
             }
         }
     }
