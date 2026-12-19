@@ -202,9 +202,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         if (item == null || !item.enabled) return false;
         Calendar now = Calendar.getInstance();
         int bit = 1 << (now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY);
+        int currentMinute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int scheduledMinute = item.hour * 60 + item.minute;
+        int delayMinutes = currentMinute - scheduledMinute;
         return (item.daysMask & bit) != 0
-                && now.get(Calendar.HOUR_OF_DAY) == item.hour
-                && now.get(Calendar.MINUTE) == item.minute;
+                && delayMinutes >= 0 && delayMinutes <= 5;
     }
 
     private static void scheduleNextCustomAlarm(Context context, CustomAlarmItem item) {
