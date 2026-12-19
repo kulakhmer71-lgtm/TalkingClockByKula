@@ -565,7 +565,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             for (BatteryReminderItem b : matching) {
                 asQueue.add(new CustomTtsReminderItem(b.id, 0, 0, b.message, b.language, true));
             }
-            speakCustomReminderQueueSequential(appCtx, asQueue, 0, null);
+            startPlaybackService(appCtx);
+            speakCustomReminderQueueSequential(appCtx, asQueue, 0, () -> stopPlaybackService(appCtx));
         }
     }
 
