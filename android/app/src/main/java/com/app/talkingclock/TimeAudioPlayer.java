@@ -1109,8 +1109,11 @@ public class TimeAudioPlayer {
 
             final String selectedEnginePkg = getConfiguredTtsEnginePackage(resolved);
             final float speechRate = getTtsSpeechRate(resolved);
+            final boolean[] defaultEngineFallbackAttempted = {false};
 
-            TextToSpeech.OnInitListener initListener = status -> {
+            TextToSpeech.OnInitListener initListener = new TextToSpeech.OnInitListener() {
+                @Override
+                public void onInit(int status) {
                 if (initTimeoutHolder[0] != null) {
                     mainHandler.removeCallbacks(initTimeoutHolder[0]);
                 }
@@ -1119,6 +1122,19 @@ public class TimeAudioPlayer {
                     return;
                 }
                 if (status != TextToSpeech.SUCCESS || ttsEngine == null) {
+                    if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
+                        defaultEngineFallbackAttempted[0] = true;
+                        try {
+                            if (ttsEngine != null) {
+                                ttsEngine.shutdown();
+                            }
+                            ttsEngine = new TextToSpeech(resolved, this);
+                            mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
+                            return;
+                        } catch (Throwable fallbackError) {
+                            Log.e(TAG, "Failed to initialize default TTS fallback", fallbackError);
+                        }
+                    }
                     finishTts.run();
                     return;
                 }
@@ -1173,6 +1189,7 @@ public class TimeAudioPlayer {
                 if (speakRes != TextToSpeech.SUCCESS) {
                     finishTts.run();
                 }
+                }
             };
 
             try {
@@ -1182,10 +1199,20 @@ public class TimeAudioPlayer {
                     ttsEngine = new TextToSpeech(resolved, initListener);
                 }
             } catch (Throwable t) {
+                Log.e(TAG, "Failed to initialize selected TextToSpeech engine", t);
+                if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
+                    defaultEngineFallbackAttempted[0] = true;
+                    try {
+                        ttsEngine = new TextToSpeech(resolved, initListener);
+                        mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
+                        return;
+                    } catch (Throwable fallbackError) {
+                        Log.e(TAG, "Failed to initialize default TTS fallback", fallbackError);
+                    }
+                }
                 if (initTimeoutHolder[0] != null) {
                     mainHandler.removeCallbacks(initTimeoutHolder[0]);
                 }
-                Log.e(TAG, "Failed to initialize TextToSpeech", t);
                 finishTts.run();
             }
         });
