@@ -1077,18 +1077,13 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     private static int parseChimeNumber(String chimeSound) {
-        if (chimeSound == null) {
-            return 1;
-        }
-        String digits = chimeSound.replaceAll("[^0-9]", "");
-        if (digits.isEmpty()) {
-            return 1;
-        }
-        try {
-            return Integer.parseInt(digits);
-        } catch (NumberFormatException e) {
-            return 1;
-        }
+        if (chimeSound == null) return 1;
+        String normalized = chimeSound.trim().toLowerCase(java.util.Locale.US);
+        // Do not parse every digit in the filename: the ".mp3" extension
+        // contains another digit and previously turned chime2.mp3 into 23.
+        if ("chime2.mp3".equals(normalized) || "2".equals(normalized)) return 2;
+        if ("chime3.mp3".equals(normalized) || "3".equals(normalized)) return 3;
+        return 1;
     }
 
     public static void scheduleNextAlarm(Context context, int intervalMinutes) {
