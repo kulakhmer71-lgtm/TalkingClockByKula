@@ -899,15 +899,27 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     private static void scheduleTrigger(Context appCtx, AlarmManager am, long triggerAt, PendingIntent pi) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            PendingIntent showPi = buildShowAppPendingIntent(appCtx);
-            am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-        } else {
-            am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+        if (appCtx == null || am == null || pi == null) {
+            return;
+        }
+        // Exact-alarm access is a user-controlled special app access on Android 12+.
+        // Never attempt to schedule (or trigger a SecurityException) until the user enables it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                PendingIntent showPi = buildShowAppPendingIntent(appCtx);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } catch (SecurityException ignored) {
+            // Permission may be revoked between the check and the scheduling call.
         }
     }
 
