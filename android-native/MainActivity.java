@@ -475,12 +475,10 @@ public class MainActivity extends BridgeActivity {
         if (isFinishing()) return;
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         boolean setupDone = prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false);
-        boolean notificationMissing = !PermissionHelper.hasNotificationPermission(this);
-        boolean exactAlarmMissing = !PermissionHelper.canScheduleExactAlarms(this);
 
-        // Re-check required permissions on every launch. If the user previously
-        // skipped Exact Alarm, offer the setup again instead of silently stopping.
-        if (setupDone && !notificationMissing && !exactAlarmMissing) return;
+        // Run the automatic permission walkthrough only once. If the user skips
+        // a permission, the status remains visible in the manual Permission Helper.
+        if (setupDone) return;
 
         if (notificationMissing) {
             new AlertDialog.Builder(this)
@@ -544,12 +542,13 @@ public class MainActivity extends BridgeActivity {
         if (prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false)) return;
         int state = prefs.getInt(PREF_PERMISSION_SETUP_STATE, 0);
         if (state == 3) {
-            // Android Settings has returned. Re-check the actual grant; if it is
-            // still missing, show the Exact Alarm step again rather than ending setup.
+            // Android Settings has returned. Continue only if granted.
+            // If skipped, complete this one-time walkthrough; the user can retry
+            // later from the manual Permission Helper button.
             if (PermissionHelper.canScheduleExactAlarms(this)) {
                 showBatteryPermissionStep();
             } else {
-                showExactAlarmPermissionStep();
+                finishPermissionSetup();
             }
         } else if (state == 5) {
             // Battery exemption is optional; finish after the user returns.
