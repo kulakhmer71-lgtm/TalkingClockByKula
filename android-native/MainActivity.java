@@ -49,7 +49,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends BridgeActivity {
 
-    public static final String APP_VERSION_NAME = "1.16";
+    public static final String APP_VERSION_NAME = "1.18";
     public static final String APP_BRAND_NAME = "Talking Clock Date Reminder by Kula";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
@@ -524,30 +524,14 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void syncBackgroundServicesAndAlarms() {
-        // Keep battery monitoring aligned with the user's saved reminder settings.
+        // AlarmManager owns future scheduling and continues to work while the app UI
+        // is closed. The foreground service must run only during actual audio playback.
+        // Background ON/OFF never controls whether saved alarms and reminders are scheduled.
         ClockAlarmReceiver.ensureBatteryMonitoringRegistered(getApplicationContext());
         schedulePeriodicAlarm();
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
         scheduleCustomRemindersAlarm();
-        // Keep scheduled playback protected by a foreground service regardless of
-        // the Background toggle. OFF must never disable alarms, reminders or TTS.
-        // Stop the service only when the user has no active scheduled features.
-        try {
-            boolean hasActiveSchedule = intervalMinutes > 0
-                    || alarmEnabled
-                    || dateScheduleTimesPerDay > 0
-                    || hasEnabledCustomReminderItems()
-                    || hasEnabledBatteryReminderItems()
-                    || ClockAlarmReceiver.hasEnabledCustomAlarms(
-                            getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE));
-            if (hasActiveSchedule) {
-                TalkingClockForegroundService.startOrUpdate(this);
-            } else {
-                TalkingClockForegroundService.stopService(this);
-            }
-        } catch (Throwable ignored) {
-        }
     }
 
     private void openSettingsView() {
