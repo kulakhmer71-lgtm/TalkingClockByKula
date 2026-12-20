@@ -1006,7 +1006,7 @@ public class TimeAudioPlayer {
                 if (!period.isEmpty()) {
                     time += " " + period;
                 }
-                return prefix + time;
+                return prefix + (prefix.isEmpty() ? "ម៉ោង " : " ម៉ោង ") + time;
             }
         } else {
             String prefix = "";
