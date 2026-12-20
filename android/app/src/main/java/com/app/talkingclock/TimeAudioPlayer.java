@@ -524,18 +524,13 @@ public class TimeAudioPlayer {
     }
 
     /**
-     * System TTS engines can route alarm/sonification usages to a single
-     * handset speaker on some devices. Request the normal media speech route
-     * for phone TTS so Android can use the device's regular stereo speaker
-     * policy. This does not force a physical route; the OS/device still owns it.
+     * Route Phone TTS through the same user-selected volume stream as the
+     * app's other announcements. Never classify app-generated clock speech
+     * as accessibility output: it must remain audible when TalkBack is off
+     * and must follow Alarm or Media volume independently of Accessibility.
      */
     private AudioAttributes buildPhoneTtsAudioAttributes() {
-        // Mark app-generated speech as accessibility output so it can coexist
-        // with TalkBack instead of taking the normal media audio route.
-        return new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build();
+        return buildAudioAttributesForContext(this.context);
     }
 
     private void requestFocusForContext(Context ctx) {
