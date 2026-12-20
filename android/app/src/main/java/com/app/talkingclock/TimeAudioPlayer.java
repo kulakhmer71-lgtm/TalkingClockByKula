@@ -754,6 +754,24 @@ public class TimeAudioPlayer {
         playQueueSeamless(resolved, fullQueue, -1, 0L, VIBRATE_DURATION_ALARM_MS, token, () -> notifyComplete(listener));
     }
 
+    public void playAlarmTone(Context ctx, String alarmName, OnCompleteListener listener) {
+        Context resolved = resolveContext(ctx);
+        if (resolved == null) {
+            notifyComplete(listener);
+            return;
+        }
+        String alarmPath = resolveAlarmAssetPath(alarmName);
+        if (alarmPath == null) {
+            notifyComplete(listener);
+            return;
+        }
+        int token = ++playbackToken;
+        List<String> queue = new ArrayList<>();
+        queue.add(alarmPath);
+        playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_ALARM_MS,
+                token, () -> notifyComplete(listener));
+    }
+
     public void speakCurrentTime(Context ctx, boolean is24Hour, boolean includeIntro, OnCompleteListener listener) {
         speakCurrentTime(ctx, is24Hour, includeIntro, STYLE_THE_TIME_IS, listener);
     }
