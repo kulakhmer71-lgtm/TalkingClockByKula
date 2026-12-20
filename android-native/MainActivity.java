@@ -618,10 +618,22 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void syncBackgroundServicesAndAlarms() {
-        // AlarmManager owns future scheduling and continues to work while the app UI
-        // is closed. The foreground service must run only during actual audio playback.
-        // Background ON/OFF never controls whether saved alarms and reminders are scheduled.
-        ClockAlarmReceiver.ensureBatteryMonitoringRegistered(getApplicationContext());
+        Context appContext = getApplicationContext();
+        if (!backgroundEnabled) {
+            // Background OFF disables future background triggers without keeping an idle service alive.
+            ClockAlarmReceiver.cancelAlarm(appContext);
+            ClockAlarmReceiver.cancelCustomAlarm(appContext);
+            ClockAlarmReceiver.cancelDateAnnouncement(appContext);
+            ClockAlarmReceiver.cancelCustomTtsReminder(appContext);
+            for (ClockAlarmReceiver.CustomAlarmItem item : ClockAlarmReceiver.loadCustomAlarms(
+                    appContext.getSharedPreferences(PREFS_NAME, MODE_PRIVATE))) {
+                if (item != null) ClockAlarmReceiver.cancelCustomAlarmByIdForBackground(appContext, item.id);
+            }
+            ClockAlarmReceiver.ensureBatteryMonitoringRegistered(appContext);
+            return;
+        }
+        // AlarmManager owns future scheduling; the foreground service runs only during playback.
+        ClockAlarmReceiver.ensureBatteryMonitoringRegistered(appContext);
         schedulePeriodicAlarm();
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
@@ -2234,8 +2246,8 @@ public class MainActivity extends BridgeActivity {
             backgroundEnabled = !backgroundEnabled;
             autoApplyAndSave();
             Toast.makeText(this, backgroundEnabled
-                    ? s("Background mode ON. All scheduled features remain active.", "បានបើក Background។ មុខងារតាមកាលវិភាគទាំងអស់នៅដំណើរការ។")
-                    : s("Background mode OFF. Alarms, scheduled speech and reminders remain active.", "បានបិទ Background។ ម៉ោងរោទ៍ ការប្រកាសតាមម៉ោង និងការរំលឹកនៅដំណើរការដដែល។"), Toast.LENGTH_LONG).show();
+                    ? s("Background mode ON. Scheduled announcements and reminders are enabled.", "បានបើក Background។ ការប្រកាស និងការរំលឹកតាមកាលវិភាគត្រូវបានបើក។")
+                    : s("Background mode OFF. Scheduled announcements and reminders are paused.", "បានបិទ Background។ ការប្រកាស និងការរំលឹកតាមកាលវិភាគត្រូវបានផ្អាក។"), Toast.LENGTH_LONG).show();
         });
 
         btnVolumeStream.setOnClickListener(v -> {
