@@ -49,7 +49,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends BridgeActivity {
 
-    public static final String APP_VERSION_NAME = "1.22";
+    public static final String APP_VERSION_NAME = "1.23";
     public static final String APP_BRAND_NAME = "Talking Clock Date Reminder by Kula";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
@@ -620,17 +620,15 @@ public class MainActivity extends BridgeActivity {
     private void syncBackgroundServicesAndAlarms() {
         Context appContext = getApplicationContext();
         if (!backgroundEnabled) {
-            // Background OFF disables future background triggers without keeping an idle service alive.
-            ClockAlarmReceiver.cancelAlarm(appContext);
-            ClockAlarmReceiver.cancelCustomAlarm(appContext);
-            ClockAlarmReceiver.cancelDateAnnouncement(appContext);
-            ClockAlarmReceiver.cancelCustomTtsReminder(appContext);
-            for (ClockAlarmReceiver.CustomAlarmItem item : ClockAlarmReceiver.loadCustomAlarms(
-                    appContext.getSharedPreferences(PREFS_NAME, MODE_PRIVATE))) {
-                if (item != null) ClockAlarmReceiver.cancelCustomAlarmByIdForBackground(appContext, item.id);
-            }
-            ClockAlarmReceiver.ensureBatteryMonitoringRegistered(appContext);
+            // Background OFF stops the persistent idle service only.
+            // Keep all user-configured AlarmManager schedules active; the receiver
+            // starts a short-lived playback foreground service only when audio is due.
             TalkingClockForegroundService.setBackgroundMode(appContext, false);
+            ClockAlarmReceiver.ensureBatteryMonitoringRegistered(appContext);
+            schedulePeriodicAlarm();
+            scheduleCustomAlarm();
+            scheduleDateAnnouncementAlarm();
+            scheduleCustomRemindersAlarm();
             return;
         }
         // Keep the user-enabled background foreground service alive independently of audio playback.
