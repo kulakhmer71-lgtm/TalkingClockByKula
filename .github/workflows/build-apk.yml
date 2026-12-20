@@ -83,6 +83,13 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
+      - name: Verify injected native alarm sources
+        run: |
+          test -s android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
+          grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
+          grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/app/talkingclock/MainActivity.java
+          echo "Background toggle key is present in both compiled Java sources."
+
       - name: Verify custom alarm and chime sources
         run: |
           grep -q "KEY_CUSTOM_ALARMS_JSON" android-native/ClockAlarmReceiver.java
