@@ -29,6 +29,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String PREFS_NAME = "TalkingClockPrefs";
 
     public static final String KEY_INTERVAL = "intervalMinutes";
+    public static final String KEY_BACKGROUND_ENABLED = "backgroundEnabled";
     public static final String KEY_CHIME = "chimeEnabled";
     public static final String KEY_CHIME_SOUND = "chimeSound";
     public static final String KEY_TIME_FORMAT = "timeFormat";
@@ -476,7 +477,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         // Start it only for the short period in which audio is actually playing.
         if (isScreenStopAction(action)) {
             stopActiveCustomAlarm();
-            TalkingClockForegroundService.stopService(appCtx);
+            stopPlaybackService(appCtx);
             return;
         }
 
@@ -626,6 +627,12 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     private static void stopPlaybackService(Context context) {
         try {
+            if (context == null) return;
+            SharedPreferences prefs = context.getApplicationContext()
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            // ON means keep the foreground service alive between scheduled events.
+            // OFF stops it after playback, but never cancels AlarmManager schedules.
+            if (prefs.getBoolean(KEY_BACKGROUND_ENABLED, true)) return;
             TalkingClockForegroundService.stopService(context);
         } catch (Throwable ignored) {
         }
