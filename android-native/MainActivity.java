@@ -445,7 +445,7 @@ public class MainActivity extends BridgeActivity {
         updateClockUI();
 
         timeAudioPlayer = new TimeAudioPlayer(this);
-        PermissionHelper.requestRuntimePermissionsIfNeeded(this);
+        new Handler(Looper.getMainLooper()).postDelayed(this::startPermissionSetupIfNeeded, 500);
         ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
 
         bgExecutor.execute(() -> {
@@ -456,10 +456,99 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private static final String PREF_PERMISSION_SETUP_DONE = "permission_setup_done";
+    private static final String PREF_PERMISSION_SETUP_STATE = "permission_setup_state";
+
+    private void finishPermissionSetup() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putBoolean(PREF_PERMISSION_SETUP_DONE, true)
+                .putInt(PREF_PERMISSION_SETUP_STATE, 6)
+                .apply();
+    }
+
+    private void startPermissionSetupIfNeeded() {
+        if (isFinishing()) return;
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false)) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !PermissionHelper.hasNotificationPermission(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle(s("Allow notifications", "អនុញ្ញាតការជូនដំណឹង"))
+                    .setMessage(s("Talking Clock uses notifications to keep alarm and reminder information visible. Allow this permission?",
+                            "Talking Clock ប្រើការជូនដំណឹង ដើម្បីបង្ហាញព័ត៌មាន Alarm និង Reminder។ តើអ្នកអនុញ្ញាតទេ?"))
+                    .setPositiveButton(s("Allow", "អនុញ្ញាត"), (d, w) ->
+                            PermissionHelper.requestRuntimePermissionsIfNeeded(this))
+                    .setNegativeButton(s("Don't allow", "កុំអនុញ្ញាត"), (d, w) -> finishPermissionSetup())
+                    .setOnCancelListener(d -> finishPermissionSetup())
+                    .show();
+            return;
+        }
+        showExactAlarmPermissionStep();
+    }
+
+    private void showExactAlarmPermissionStep() {
+        if (isFinishing()) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || PermissionHelper.canScheduleExactAlarms(this)) {
+            showBatteryPermissionStep();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(s("Allow alarms and reminders", "អនុញ្ញាតម៉ោងរោទ៍ និងការរំលឹក"))
+                .setMessage(s("Exact alarm access helps scheduled announcements and reminders run at the selected time. Android will open its permission settings.",
+                        "សិទ្ធិ Exact Alarm ជួយឱ្យការប្រកាសម៉ោង និង Reminder ដំណើរការតាមពេលដែលបានកំណត់។ Android នឹងបើកទំព័រកំណត់សិទ្ធិ។"))
+                .setPositiveButton(s("Allow", "អនុញ្ញាត"), (d, w) -> {
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                            .putInt(PREF_PERMISSION_SETUP_STATE, 3).apply();
+                    PermissionHelper.openExactAlarmSettings(this);
+                })
+                .setNegativeButton(s("Don't allow", "កុំអនុញ្ញាត"), (d, w) -> finishPermissionSetup())
+                .setOnCancelListener(d -> finishPermissionSetup())
+                .show();
+    }
+
+    private void showBatteryPermissionStep() {
+        if (isFinishing()) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || PermissionHelper.isBatteryUnrestricted(this)) {
+            finishPermissionSetup();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(s("Allow unrestricted battery use", "អនុញ្ញាតការប្រើប្រាស់ថ្មដោយមិនកំណត់"))
+                .setMessage(s("This optional Android setting can reduce delays to background reminders. You can choose not to allow it; the app will not ask again automatically.",
+                        "ការកំណត់ Android ជាជម្រើសនេះអាចជួយកាត់បន្ថយការពន្យារពេល Reminder នៅផ្ទៃខាងក្រោយ។ អ្នកអាចមិនអនុញ្ញាតបាន ហើយកម្មវិធីនឹងមិនស្នើសុំម្ដងទៀតដោយស្វ័យប្រវត្តិទេ។"))
+                .setPositiveButton(s("Allow", "អនុញ្ញាត"), (d, w) -> {
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                            .putInt(PREF_PERMISSION_SETUP_STATE, 5).apply();
+                    PermissionHelper.openBatterySettings(this);
+                })
+                .setNegativeButton(s("Don't allow", "កុំអនុញ្ញាត"), (d, w) -> finishPermissionSetup())
+                .setOnCancelListener(d -> finishPermissionSetup())
+                .show();
+    }
+
+    private void handlePermissionSetupResume() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false)) return;
+        int state = prefs.getInt(PREF_PERMISSION_SETUP_STATE, 0);
+        if (state == 3) {
+            if (PermissionHelper.canScheduleExactAlarms(this)) {
+                showBatteryPermissionStep();
+            } else {
+                finishPermissionSetup();
+            }
+        } else if (state == 5) {
+            finishPermissionSetup();
+        }
+    }
+
     @Override
     public void onResume() {
         super.onResume();
         overridePendingTransition(0, 0);
+        handlePermissionSetupResume();
         try {
             if (rootContainer != null && rootContainer.getParent() == null) {
                 setContentView(rootContainer);
@@ -755,6 +844,11 @@ public class MainActivity extends BridgeActivity {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PermissionHelper.REQ_RUNTIME_PERMISSIONS) {
+            if (PermissionHelper.hasNotificationPermission(this)) {
+                showExactAlarmPermissionStep();
+            } else {
+                finishPermissionSetup();
+            }
             if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
                 applyLanguageAndValues();
             }
