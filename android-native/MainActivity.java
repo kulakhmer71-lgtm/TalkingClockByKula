@@ -262,7 +262,7 @@ public class MainActivity extends BridgeActivity {
     private String language = "en";
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
-    private int intervalMinutes = 0;
+    private int intervalMinutes = 60;
     private final String voiceProfile = "rose";
     private String voiceEngine = TimeAudioPlayer.ENGINE_TIME_VOICE;
     private String ttsEnginePackage = "";
@@ -944,7 +944,7 @@ public class MainActivity extends BridgeActivity {
             speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
         }
 
-        intervalMinutes = prefs.getInt("intervalMinutes", 0);
+        intervalMinutes = prefs.getInt("intervalMinutes", 60);
         voiceEngine = TimeAudioPlayer.normalizeVoiceEngine(
                 prefs.getString(TimeAudioPlayer.KEY_VOICE_ENGINE, TimeAudioPlayer.ENGINE_TIME_VOICE)
         );
@@ -1709,44 +1709,73 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void showUserGuide() {
-        String guide = s(
-                "TALKING CLOCK — USER GUIDE\n\n"
-                + "1. GETTING STARTED\nOpen Settings. Choose app language, time format and speech style. Use Speak Now and Speak Date to test announcements.\n\n"
-                + "2. GENERAL SETTINGS\nLanguage changes menus. Time Format selects 12-hour AM/PM or 24-hour time. Speech Style changes introductory wording. Announcement Interval selects 1, 15, 30, 45 or 60 minutes, or Off.\n\n"
-                + "3. SPEECH AND VOICE\nChoose an available voice engine. For Phone TTS, select an installed engine and supported language. Speak Rate changes reading speed. Available voices depend on installed TTS data.\n\n"
-                + "4. REMINDERS AND ALERTS\nAdd, edit, enable or delete custom voice reminders. Battery reminders announce the battery level at the configured threshold. Check each reminder's time, message and enabled status.\n\n"
-                + "5. BACKGROUND AND ACCESSIBILITY\nPermission Helper guides Android permissions. Notifications show alerts. Exact Alarms allow scheduled events near the selected time. Battery settings may reduce delays. Background mode controls background behavior. Keep TalkBack enabled if you use it.\n\n"
-                + "6. DATE AND SCHEDULE\nChoose date display style and available date announcement schedule options. Active Hours limits the time window for supported announcements; 24 Hours keeps it open all day.\n\n"
-                + "7. SOUNDS AND ALARMS\nChoose and test the chime and alarm sounds. Add daily or weekly alarm times, then use the on-screen controls to edit or remove alarms.\n\n"
-                + "8. TROUBLESHOOTING\nCheck that the feature is enabled, the time and days are correct, and Android date and time are correct. Check Notification and Exact Alarm access. For Phone TTS, confirm the engine and required language data are installed and selected. Battery controls vary by phone.\n\n"
-                + "9. SUPPORT\nUse Contact (Telegram) to contact the project maintainer. About shows the app name and version.",
-                "មគ្គុទ្ទេសក៍ប្រើប្រាស់ TALKING CLOCK\n\n"
-                + "១. ការចាប់ផ្តើមប្រើប្រាស់\nចូលទៅកាន់ការកំណត់។ ជ្រើសរើសភាសាកម្មវិធី ទម្រង់ម៉ោង និងរបៀបអាន។ ប្រើប៊ូតុង «អានម៉ោងឥឡូវនេះ» និង «អានកាលបរិច្ឆេទ» ដើម្បីសាកល្បង។\n\n"
-                + "២. ការកំណត់ទូទៅ\nភាសា សម្រាប់ប្តូរភាសាម៉ឺនុយ។ ទម្រង់ម៉ោង ជ្រើសរើស ១២ ម៉ោង (AM/PM) ឬ ២៤ ម៉ោង។ របៀបអាន កំណត់ពាក្យនាំមុខ។ ចន្លោះពេលប្រកាសម៉ោង អាចជ្រើស ១, ១៥, ៣០, ៤៥ ឬ ៦០ នាទី ឬបិទ។\n\n"
-                + "៣. ការនិយាយ និងសំឡេង\nជ្រើសរើសម៉ាស៊ីនអានសំឡេង។ បើប្រើ Phone TTS សូមជ្រើសម៉ាស៊ីនដែលបានដំឡើង និងភាសាដែលវាគាំទ្រ។ Speak Rate សម្រាប់កែប្រែល្បឿនអាន។ សំឡេងអាស្រ័យលើទិន្នន័យ TTS ក្នុងទូរស័ព្ទ។\n\n"
-                + "៤. ការរំលឹក និងការជូនដំណឹង\nអាចបន្ថែម កែប្រែ បើក ឬលុបការរំលឹកដោយសំឡេង។ ការរំលឹកថ្ម ប្រកាសកម្រិតថ្មតាមកម្រិតដែលបានកំណត់។ សូមពិនិត្យម៉ោង សារ និងស្ថានភាពបើក/បិទ។\n\n"
-                + "៥. ផ្ទៃខាងក្រោយ និងភាពងាយស្រួលប្រើ\nPermission Helper ណែនាំការអនុញ្ញាតសិទ្ធិ Android។ Notifications សម្រាប់បង្ហាញការជូនដំណឹង។ Exact Alarms ជួយឱ្យព្រឹត្តិការណ៍ដំណើរការជិតម៉ោងកំណត់។ ការកំណត់ថ្មអាចកាត់បន្ថយការពន្យារពេល។ Background គ្រប់គ្រងការដំណើរការផ្ទៃខាងក្រោយ។ សូមរក្សា TalkBack ឱ្យបើក ប្រសិនបើអ្នកប្រើវា។\n\n"
-                + "៦. កាលបរិច្ឆេទ និងកាលវិភាគ\nជ្រើសរើសរបៀបបង្ហាញថ្ងៃខែឆ្នាំ និងជម្រើសកាលវិភាគប្រកាសដែលមាន។ Active Hours កំណត់ចន្លោះម៉ោងសម្រាប់ការប្រកាសដែលគាំទ្រ។ 24 Hours គឺដំណើរការពេញមួយថ្ងៃ។\n\n"
-                + "៧. សំឡេង និងម៉ោងរោទ៍\nជ្រើសរើស និងសាកល្បងសំឡេងជួង និងសំឡេងម៉ោងរោទ៍។ បន្ថែមម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍ ហើយប្រើប៊ូតុងដើម្បីកែប្រែ ឬលុប។\n\n"
-                + "៨. ដោះស្រាយបញ្ហា\nពិនិត្យថាមុខងារបានបើក ថ្ងៃនិងម៉ោងត្រឹមត្រូវ និងម៉ោងប្រព័ន្ធ Android ត្រឹមត្រូវ។ ពិនិត្យសិទ្ធិ Notifications និង Exact Alarms។ បើប្រើ Phone TTS សូមពិនិត្យម៉ាស៊ីន និងទិន្នន័យភាសាដែលបានដំឡើង និងជ្រើសរើស។ ការកំណត់ថ្មខុសគ្នាតាមទូរស័ព្ទ។\n\n"
-                + "៩. ជំនួយ\nប្រើ Contact (Telegram) ដើម្បីទាក់ទងអ្នកគ្រប់គ្រងគម្រោង។ ផ្នែក អំពីកម្មវិធី បង្ហាញឈ្មោះ និងលេខកំណែកម្មវិធី។"
-        );
-        ScrollView guideScroll = new ScrollView(this);
-        guideScroll.setFillViewport(true);
-        TextView guideText = new TextView(this);
-        guideText.setText(guide);
-        guideText.setTextColor(Color.WHITE);
-        guideText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        guideText.setLineSpacing(dp(6), 1.15f);
-        guideText.setPadding(dp(18), dp(16), dp(18), dp(20));
-        guideText.setContentDescription(guide);
-        guideScroll.addView(guideText, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
+        final String[] titles = new String[]{
+                s("Getting started", "ការចាប់ផ្តើមប្រើប្រាស់"),
+                s("General settings", "ការកំណត់ទូទៅ"),
+                s("Announcement interval", "ចន្លោះពេលប្រកាសម៉ោង"),
+                s("Voice and Phone TTS", "សំឡេង និង Phone TTS"),
+                s("Reminders", "ការរំលឹក"),
+                s("Permissions and background", "សិទ្ធិ និងដំណើរការផ្ទៃខាងក្រោយ"),
+                s("Date and active hours", "កាលបរិច្ឆេទ និងម៉ោងសកម្ម"),
+                s("Chimes and alarms", "សំឡេងជួង និងម៉ោងរោទ៍"),
+                s("Troubleshooting and support", "ដោះស្រាយបញ្ហា និងជំនួយ")
+        };
+        final String[] lessons = new String[]{
+                s("GETTING STARTED\n\n1. Open the app.\n2. Choose Speak Now to hear the current time.\n3. Choose Speak Date to hear the date.\n4. Open Settings to configure the app.\n\nTalkBack: swipe right or left to move between controls.",
+                  "ការចាប់ផ្តើមប្រើប្រាស់\n\n១. បើកកម្មវិធី។\n២. ចុច «អានម៉ោងឥឡូវនេះ» ដើម្បីស្តាប់ម៉ោងបច្ចុប្បន្ន។\n៣. ចុច «អានកាលបរិច្ឆេទ» ដើម្បីស្តាប់ថ្ងៃខែឆ្នាំ។\n៤. ចូល «ការកំណត់» ដើម្បីរៀបចំកម្មវិធី។\n\nTalkBack៖ អូសទៅស្តាំ ឬឆ្វេង ដើម្បីផ្លាស់ទីរវាងប៊ូតុងនីមួយៗ។"),
+                s("GENERAL SETTINGS\n\n1. Open Settings.\n2. Language changes the app menus.\n3. Time Format selects 12-hour AM/PM or 24-hour time.\n4. Speech Style selects “The time is” or “It is”.\n5. Select an option in each list; the app saves the selection automatically.",
+                  "ការកំណត់ទូទៅ\n\n១. បើក «ការកំណត់»។\n២. Language សម្រាប់ប្តូរភាសាម៉ឺនុយកម្មវិធី។\n៣. Time Format ជ្រើសរើសទម្រង់ ១២ ម៉ោង AM/PM ឬ ២៤ ម៉ោង។\n៤. Speech Style ជ្រើសរើសពាក្យនាំមុខ «The time is» ឬ «It is»។\n៥. ជ្រើសរើសជម្រើសដែលចង់បាន។ កម្មវិធីរក្សាទុកដោយស្វ័យប្រវត្តិ។"),
+                s("ANNOUNCEMENT INTERVAL\n\nDefault: 60 minutes. The first automatic announcement is scheduled after a full 60 minutes, not immediately when the app opens. It then repeats at the selected interval.\n\n1. Open Settings.\n2. Find Every Interval / Announcement Interval.\n3. Choose 1, 15, 30, 45 or 60 minutes, or Off.\n4. Off cancels automatic time announcements.\n\nThe selected interval is saved automatically.",
+                  "ចន្លោះពេលប្រកាសម៉ោង\n\nលំនាំដើមគឺ ៦០ នាទី។ កម្មវិធីរង់ចាំឱ្យកន្លងផុត ៦០ នាទីសិន មិនប្រកាសភ្លាមៗពេលបើកកម្មវិធីទេ។ បន្ទាប់មកវាប្រកាសតាមចន្លោះពេលដែលបានជ្រើសរើស។\n\n១. បើក «ការកំណត់»។\n២. រកមើល Every Interval ឬ Announcement Interval។\n៣. ជ្រើសរើស ១, ១៥, ៣០, ៤៥ ឬ ៦០ នាទី។\n៤. ជ្រើសរើស Off ដើម្បីបិទការប្រកាសម៉ោងស្វ័យប្រវត្តិ។\n\nកម្មវិធីរក្សាទុកជម្រើសដោយស្វ័យប្រវត្តិ។"),
+                s("VOICE AND PHONE TTS\n\n1. Open Settings and find Voice Engine.\n2. Choose the available engine.\n3. If you choose Phone TTS, select an installed TTS engine and a language supported by that engine.\n4. Adjust Speak Rate to change reading speed.\n5. Use the test/read button to check the voice. Available voices depend on installed voice data.",
+                  "សំឡេង និង Phone TTS\n\n១. បើក «ការកំណត់» ហើយរក Voice Engine។\n២. ជ្រើសរើសម៉ាស៊ីនសំឡេងដែលមាន។\n៣. បើជ្រើស Phone TTS សូមជ្រើសម៉ាស៊ីន TTS ដែលបានដំឡើង និងភាសាដែលម៉ាស៊ីននោះគាំទ្រ។\n៤. កែ Speak Rate ដើម្បីបង្កើន ឬបន្ថយល្បឿនអាន។\n៥. សាកល្បងអាន ដើម្បីពិនិត្យសំឡេង។ សំឡេងដែលមានអាស្រ័យលើទិន្នន័យដែលបានដំឡើងក្នុងទូរស័ព្ទ។"),
+                s("REMINDERS\n\n1. Open the Reminders section in Settings.\n2. Choose Add to create a reminder.\n3. Enter its time and message, then save.\n4. Check that the reminder is enabled.\n5. Use the available edit or delete controls to manage it. Battery reminders use the percentage and message you configure.",
+                  "ការរំលឹក\n\n១. បើកផ្នែក Reminders ក្នុងការកំណត់។\n២. ចុច Add ដើម្បីបន្ថែមការរំលឹក។\n៣. បញ្ចូលម៉ោង និងសារដែលចង់ឱ្យអាន រួចរក្សាទុក។\n៤. ពិនិត្យថាការរំលឹកបានបើក។\n៥. ប្រើប៊ូតុងកែប្រែ ឬលុប ដើម្បីគ្រប់គ្រង។ ការរំលឹកថ្មប្រើភាគរយ និងសារដែលអ្នកបានកំណត់។"),
+                s("PERMISSIONS AND BACKGROUND\n\n1. Open Permission Helper and follow each Android settings step.\n2. Allow Notifications so alerts can be shown.\n3. Allow Exact Alarms when Android offers this access.\n4. Review battery optimization settings; some phones may delay background work.\n5. Keep Background mode enabled if you want scheduled announcements while the app is not open.",
+                  "សិទ្ធិ និងដំណើរការផ្ទៃខាងក្រោយ\n\n១. បើក Permission Helper ហើយអនុវត្តតាមជំហាននីមួយៗក្នុង Android។\n២. អនុញ្ញាត Notifications ដើម្បីឱ្យកម្មវិធីបង្ហាញការជូនដំណឹង។\n៣. អនុញ្ញាត Exact Alarms ប្រសិនបើ Android ស្នើសុំសិទ្ធិនេះ។\n៤. ពិនិត្យ Battery Optimization ព្រោះទូរស័ព្ទខ្លះអាចពន្យារការដំណើរការផ្ទៃខាងក្រោយ។\n៥. បើចង់ឱ្យកម្មវិធីប្រកាសតាមកាលវិភាគនៅពេលមិនបើកកម្មវិធី សូមរក្សា Background ឱ្យបើក។"),
+                s("DATE AND ACTIVE HOURS\n\n1. Open the Date settings.\n2. Choose the available date display mode.\n3. Configure the date announcement schedule if you use it.\n4. Active Hours limits supported announcements to the selected start and end hours.\n5. Disable Active Hours or choose the full-day option to allow announcements all day, where available.",
+                  "កាលបរិច្ឆេទ និងម៉ោងសកម្ម\n\n១. បើកការកំណត់ Date។\n២. ជ្រើសរើសរបៀបបង្ហាញកាលបរិច្ឆេទដែលមាន។\n៣. កំណត់កាលវិភាគប្រកាសកាលបរិច្ឆេទ ប្រសិនបើអ្នកប្រើមុខងារនេះ។\n៤. Active Hours កំណត់ម៉ោងចាប់ផ្តើម និងបញ្ចប់សម្រាប់ការប្រកាសដែលគាំទ្រ។\n៥. បិទ Active Hours ឬជ្រើសរើសពេញមួយថ្ងៃ ប្រសិនបើមានជម្រើសនេះ។"),
+                s("CHIMES AND ALARMS\n\n1. Open the Chime or Alarm section.\n2. Select a sound from the available options.\n3. Use the Test button to listen before saving.\n4. Add an alarm and choose its time and repeat days.\n5. Confirm that the alarm is enabled. Use Edit or Delete to manage saved alarms.",
+                  "សំឡេងជួង និងម៉ោងរោទ៍\n\n១. បើកផ្នែក Chime ឬ Alarm។\n២. ជ្រើសរើសសំឡេងពីជម្រើសដែលមាន។\n៣. ចុច Test ដើម្បីស្តាប់មុនពេលប្រើ។\n៤. បន្ថែមម៉ោងរោទ៍ ហើយកំណត់ម៉ោង និងថ្ងៃដែលត្រូវរោទ៍។\n៥. ពិនិត្យថាម៉ោងរោទ៍បានបើក។ ប្រើ Edit ឬ Delete ដើម្បីកែប្រែ ឬលុប។"),
+                s("TROUBLESHOOTING AND SUPPORT\n\nIf an announcement does not play: check that the feature is enabled, its time is correct, and required Android permissions are granted. For Phone TTS, confirm that the engine and language data are installed. Battery restrictions may delay alarms. Use Contact (Telegram) for project support. About shows the app version.",
+                  "ដោះស្រាយបញ្ហា និងជំនួយ\n\nបើកម្មវិធីមិនអានសំឡេង សូមពិនិត្យថាមុខងារបានបើក ម៉ោងត្រឹមត្រូវ និងបានអនុញ្ញាតសិទ្ធិ Android ដែលត្រូវការ។ បើប្រើ Phone TTS សូមពិនិត្យម៉ាស៊ីន និងទិន្នន័យភាសាដែលបានដំឡើង។ ការរឹតត្បិតថ្មអាចធ្វើឱ្យម៉ោងរោទ៍យឺត។ ប្រើ Contact (Telegram) ដើម្បីទាក់ទងជំនួយ។ About បង្ហាញលេខកំណែកម្មវិធី។")
+        };
+
+        ScrollView listScroll = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(16), dp(12), dp(16), dp(12));
+        for (int i = 0; i < titles.length; i++) {
+            final int index = i;
+            Button topic = new Button(this);
+            topic.setText((i + 1) + ". " + titles[i]);
+            topic.setAllCaps(false);
+            topic.setContentDescription(titles[i] + ". " + s("Open lesson", "បើកមេរៀន"));
+            topic.setOnClickListener(v -> {
+                ScrollView lessonScroll = new ScrollView(this);
+                TextView lessonText = new TextView(this);
+                lessonText.setText(lessons[index]);
+                lessonText.setTextColor(Color.WHITE);
+                lessonText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+                lessonText.setLineSpacing(dp(7), 1.12f);
+                lessonText.setPadding(dp(20), dp(18), dp(20), dp(22));
+                lessonText.setContentDescription(lessons[index]);
+                lessonScroll.addView(lessonText);
+                new AlertDialog.Builder(this)
+                        .setTitle(titles[index])
+                        .setView(lessonScroll)
+                        .setPositiveButton(s("Back to guide", "ត្រឡប់ទៅមគ្គុទ្ទេសក៍"), (d, w) -> showUserGuide())
+                        .setNegativeButton(s("Close", "បិទ"), null)
+                        .show();
+            });
+            list.addView(topic, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        listScroll.addView(list);
         new AlertDialog.Builder(this)
-                .setTitle(s("User Guide / How to Use", "របៀបប្រើប្រាស់ និងការណែនាំ"))
-                .setView(guideScroll)
-                .setPositiveButton(s("Close", "បិទ"), null)
+                .setTitle(s("User Guide — choose one lesson", "មគ្គុទ្ទេសក៍ — ជ្រើសរើសមេរៀន"))
+                .setView(listScroll)
+                .setNegativeButton(s("Close", "បិទ"), null)
                 .show();
     }
 
