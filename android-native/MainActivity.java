@@ -630,9 +630,11 @@ public class MainActivity extends BridgeActivity {
                 if (item != null) ClockAlarmReceiver.cancelCustomAlarmByIdForBackground(appContext, item.id);
             }
             ClockAlarmReceiver.ensureBatteryMonitoringRegistered(appContext);
+            TalkingClockForegroundService.setBackgroundMode(appContext, false);
             return;
         }
-        // AlarmManager owns future scheduling; the foreground service runs only during playback.
+        // Keep the user-enabled background foreground service alive independently of audio playback.
+        TalkingClockForegroundService.setBackgroundMode(appContext, true);
         ClockAlarmReceiver.ensureBatteryMonitoringRegistered(appContext);
         schedulePeriodicAlarm();
         scheduleCustomAlarm();
