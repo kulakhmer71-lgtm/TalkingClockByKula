@@ -396,3 +396,5 @@ jobs:
           name: Talking Clock Date Reminder by Kula v1.25
           path: android/app/build/outputs/apk/release/Talking_Clock_Date_Reminder_by_Kula_v*_release.apk
           if-no-files-found: error
+
+# Rebuild the restored v1.26 baseline after reverting experimental startup changes.
