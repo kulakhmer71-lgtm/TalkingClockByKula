@@ -512,6 +512,12 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
 
             if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+                if (prefs.getBoolean(KEY_BACKGROUND_ENABLED, true)) {
+                    try {
+                        TalkingClockForegroundService.setBackgroundMode(appCtx, true);
+                    } catch (Throwable ignored) {
+                    }
+                }
                 if (interval > 0) {
                     scheduleNextAlarm(appCtx, interval);
                 }
