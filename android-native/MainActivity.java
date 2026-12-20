@@ -1538,7 +1538,7 @@ public class MainActivity extends BridgeActivity {
 
     private String getVoiceEngineLabel(String eng) {
         if (TimeAudioPlayer.ENGINE_PHONE_TTS.equals(TimeAudioPlayer.normalizeVoiceEngine(eng))) {
-            return s("Phone TTS", "ម៉ាស៊ីន TTS ទូរសព្ទ (Phone TTS)");
+            return s("Time TTS", "ការអានម៉ោងតាម TTS (Time TTS)");
         }
         return s("Time Voice", "សំឡេងថតទុក (Time Voice)");
     }
@@ -1642,8 +1642,8 @@ public class MainActivity extends BridgeActivity {
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                APP_BRAND_NAME + ". Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time, date, custom reminders, and battery alerts clearly, smoothly, and independently with Phone TTS and Reminder support without clashing with other sounds or screen readers. Made in Cambodia, 2026. All rights reserved.",
-                APP_BRAND_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីជួយសម្រួល និងជួយមើលពេលវេលា កាលបរិច្ឆេទ ការរំលឹក និងការជូនដំណឹងប្រចាំថ្ងៃឱ្យអ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយបានបញ្ចូលមុខងារ Reminder និង Phone TTS បន្ថែម ព្រមទាំងរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។ ផលិតនៅកម្ពុជា ឆ្នាំ ២០២៦។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
+                APP_BRAND_NAME + ". Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time, date, custom reminders, and battery alerts clearly, smoothly, and independently with Time TTS and Reminder support without clashing with other sounds or screen readers. Made in Cambodia, 2026. All rights reserved.",
+                APP_BRAND_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីជួយសម្រួល និងជួយមើលពេលវេលា កាលបរិច្ឆេទ ការរំលឹក និងការជូនដំណឹងប្រចាំថ្ងៃឱ្យអ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយបានបញ្ចូលមុខងារ Reminder និង Time TTS បន្ថែម ព្រមទាំងរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។ ផលិតនៅកម្ពុជា ឆ្នាំ ២០២៦។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
@@ -1972,61 +1972,61 @@ public class MainActivity extends BridgeActivity {
         lblVoice.setText(s("Voice", "សំឡេង"));
         setOptionButtonText(btnVoice, "Rose");
 
-        lblVoiceEngine.setText(s("Voice Engine", "ប្រភេទម៉ាស៊ីនសំឡេង"));
+        lblVoiceEngine.setText(s("Speech Engine", "ប្រភេទម៉ាស៊ីនអានសំឡេង"));
         setOptionButtonText(btnVoiceEngine, getVoiceEngineLabel(voiceEngine));
 
         boolean showPhoneTts = TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine);
         phoneTtsBox.setVisibility(showPhoneTts ? View.VISIBLE : View.GONE);
 
-        lblSelectTtsEngine.setText(s("Select TTS Engine", "ជ្រើសរើសម៉ាស៊ីន TTS"));
+        lblSelectTtsEngine.setText(s("Preferred TTS Engine", "ជ្រើសរើសម៉ាស៊ីនអានសំឡេង"));
         setOptionButtonText(btnSelectTtsEngine, getSelectedTtsEngineDisplayLabel());
 
-        lblTtsLanguage.setText(s("TTS Language", "ភាសា TTS"));
+        lblTtsLanguage.setText(s("Speech Language", "ភាសាសម្រាប់អាន"));
         setOptionButtonText(btnTtsLanguage, getTtsLanguageLabel(ttsLanguage));
 
         lblTtsSpeechRate.setText(s("Speech Rate", "ល្បឿនការអាន (Speech Rate)"));
         setOptionButtonText(btnTtsSpeechRate, getSpeechRateLabel(ttsSpeechRate));
 
         customRemindersBox.setVisibility(View.VISIBLE);
-        lblCustomReminders.setText(s("Custom TTS Reminders", "ការរំលឹកផ្ទាល់ខ្លួន (Custom TTS Reminders)"));
-        btnAddCustomReminder.setText(s("+ Add Custom Reminder", "+ បន្ថែម Reminder ផ្ទាល់ខ្លួន"));
+        lblCustomReminders.setText(s("Custom Voice Reminders", "ការរំលឹកដោយសំឡេងផ្ទាល់ខ្លួន"));
+        btnAddCustomReminder.setText(s("+ Add Reminder", "+ បន្ថែមការរំលឹក"));
         rebuildCustomRemindersUI();
 
         batteryRemindersBox.setVisibility(View.VISIBLE);
-        lblBatteryReminders.setText(s("Battery Reminder Alert", "ការជូនដំណឹងថ្ម (Battery Reminder Alert)"));
-        btnAddBatteryReminder.setText(s("+ Add Battery Alert", "+ បន្ថែម Battery Reminder Alert"));
+        lblBatteryReminders.setText(s("Battery Alerts", "ការជូនដំណឹងអំពីថ្ម"));
+        btnAddBatteryReminder.setText(s("+ Add Battery Alert", "+ បន្ថែមការជូនដំណឹងអំពីថ្ម"));
         rebuildBatteryRemindersUI();
 
-        lblPermissionHelper.setText(s("Reminder & Battery Permissions", "សិទ្ធិ Reminder និង Battery"));
+        lblPermissionHelper.setText(s("Alarm & Reminder Permissions", "សិទ្ធិម៉ោងរោទ៍ និងការរំលឹក"));
         setOptionButtonText(btnPermissionHelper, getPermissionHelperSummary());
 
-        lblBackgroundMode.setText(s("Background Service", "ដំណើរការផ្ទៃខាងក្រោយ"));
+        lblBackgroundMode.setText(s("Background Operation", "ការដំណើរការនៅផ្ទៃខាងក្រោយ"));
         setOptionButtonText(btnBackgroundMode, backgroundEnabled
-                ? s("ON — keep background service running", "បើក — រក្សាសេវាផ្ទៃខាងក្រោយ")
-                : s("OFF — alarms and reminders stay active", "បិទ — ម៉ោងរោទ៍ និងការរំលឹកនៅដំណើរការ"));
+                ? s("ON — background operation enabled", "បើក — អនុញ្ញាតការដំណើរការផ្ទៃខាងក្រោយ")
+                : s("OFF — alarms and reminders remain active", "បិទ — ម៉ោងរោទ៍ និងការរំលឹកនៅតែដំណើរការ"));
 
-        lblVolumeStream.setText(s("Volume Type", "ប្រភេទកម្រិតសំឡេង"));
+        lblVolumeStream.setText(s("Audio Volume", "កម្រិតសំឡេង"));
         setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
 
         lblVibrate.setText(s("Vibrate", "រំញ័រ"));
         setOptionButtonText(btnVibrate, vibrateEnabled ? onWord : offWord);
 
-        lblDateMode.setText(s("Date Announcement Mode", "របៀបប្រាប់ថ្ងៃខែ"));
+        lblDateMode.setText(s("Date Announcement Format", "ទម្រង់ការប្រាប់ថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
 
-        lblCombineTimeDate.setText(s("Combine Time + Date", "ផ្សំម៉ោងជាមួយថ្ងៃខែឆ្នាំ"));
+        lblCombineTimeDate.setText(s("Combine Time and Date", "ផ្សំម៉ោង និងថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnCombineTimeDate, combineTimeDate ? onWord : offWord);
 
-        lblDateScheduleHour.setText(s("24-Hour Date Schedule Hour", "ម៉ោងកំណត់ប្រាប់ថ្ងៃខែ (២៤ ម៉ោង)"));
+        lblDateScheduleHour.setText(s("Date Announcement Hour", "ម៉ោងកំណត់ប្រាប់ថ្ងៃខែ (២៤ ម៉ោង)"));
         setOptionButtonText(btnDateScheduleHour, formatHourOption(dateScheduleHour));
 
-        lblDateScheduleMinute.setText(s("Date Schedule Minute", "នាទីកំណត់ប្រាប់ថ្ងៃខែ"));
+        lblDateScheduleMinute.setText(s("Date Announcement Minute", "នាទីកំណត់ប្រាប់ថ្ងៃខែ"));
         setOptionButtonText(btnDateScheduleMinute, formatMinuteOption(dateScheduleMinute));
 
-        lblDateScheduleTimes.setText(s("Date Announcements Per Day", "ចំនួនដងប្រាប់ថ្ងៃខែក្នុងមួយថ្ងៃ"));
+        lblDateScheduleTimes.setText(s("Daily Date Announcements", "ចំនួនដងប្រាប់ថ្ងៃខែក្នុងមួយថ្ងៃ"));
         setOptionButtonText(btnDateScheduleTimes, getDateScheduleTimesLabel(dateScheduleTimesPerDay));
 
-        lblWindowMode.setText(s("Active Window", "ម៉ោងដំណើរការ"));
+        lblWindowMode.setText(s("Active Hours", "ម៉ោងដំណើរការ"));
         String winVal = activeWindowEnabled
                 ? s("Custom Range", "កំណត់ម៉ោងផ្ទាល់")
                 : s("24 Hours", "២៤ ម៉ោង");
@@ -2038,7 +2038,7 @@ public class MainActivity extends BridgeActivity {
         lblEndHour.setText(s("End Hour", "ម៉ោងបញ្ចប់"));
         setOptionButtonText(btnEndHour, formatHourOption(endHour));
 
-        lblPreChime.setText(s("Pre-Chime", "សំឡេងជួងមុនប្រាប់ម៉ោង"));
+        lblPreChime.setText(s("Pre-Announcement Chime", "សំឡេងជួងមុនការប្រកាស"));
         setOptionButtonText(btnPreChime, chimeEnabled ? onWord : offWord);
 
         lblChimeSound.setText(s("Chime Sound", "សំឡេងជួង"));
