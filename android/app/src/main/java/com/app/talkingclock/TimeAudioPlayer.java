@@ -975,7 +975,7 @@ public class TimeAudioPlayer {
             String prefix = includeIntro ? "ឥឡូវនេះ" : "";
             if (is24Hour) {
                 if (minute == 0) {
-                    return prefix + " ម៉ោង " + rawHour + " គត់";
+                    return prefix + " ម៉ោង " + rawHour;
                 }
                 return prefix + " ម៉ោង " + rawHour + " និង " + minute + " នាទី";
             } else {
