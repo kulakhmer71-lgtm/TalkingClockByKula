@@ -75,6 +75,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static final long CYCLE_INTERVAL_MS = 12_000L;
 
     private static final Object CUSTOM_REMINDER_LOCK = new Object();
+    private static final Object CUSTOM_ALARM_CLAIM_LOCK = new Object();
     private static final Object ALARM_LOCK = new Object();
     private static Handler activeAlarmHandler;
     private static TimeAudioPlayer activeAlarmPlayer;
@@ -202,15 +203,31 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         pi.cancel();
     }
 
-    private static boolean isCustomAlarmDueNow(CustomAlarmItem item) {
-        if (item == null || !item.enabled) return false;
+    private static boolean isCustomAlarmDueNow(CustomAlarmItem item, SharedPreferences prefs) {
+        if (item == null || !item.enabled || prefs == null) return false;
+
         Calendar now = Calendar.getInstance();
         int bit = 1 << (now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY);
         int currentMinute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
         int scheduledMinute = item.hour * 60 + item.minute;
-        int delayMinutes = currentMinute - scheduledMinute;
-        return (item.daysMask & bit) != 0
-                && delayMinutes >= 0 && delayMinutes <= 5;
+
+        // Inexact alarms may be delivered well after their target time. Accept a
+        // delayed delivery for the same scheduled day instead of dropping it after 5 minutes.
+        if ((item.daysMask & bit) == 0 || currentMinute < scheduledMinute) {
+            return false;
+        }
+
+        String todayKey = now.get(Calendar.YEAR) + "_" + now.get(Calendar.DAY_OF_YEAR)
+                + "_" + scheduledMinute;
+        String claimKey = "customAlarmLastFired_" + item.id;
+        synchronized (CUSTOM_ALARM_CLAIM_LOCK) {
+            if (todayKey.equals(prefs.getString(claimKey, ""))) {
+                return false;
+            }
+            // Persist before playback so duplicate broadcasts cannot start the
+            // same alarm twice. A changed alarm time has a distinct daily claim.
+            return prefs.edit().putString(claimKey, todayKey).commit();
+        }
     }
 
     private static void scheduleNextCustomAlarm(Context context, CustomAlarmItem item) {
@@ -369,7 +386,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         synchronized (BATTERY_LOCK) {
             // Do not keep receiving battery broadcasts when the user has no active
             // battery reminders. This avoids needless work while the app is idle.
-            if (!prefs.getBoolean(KEY_BACKGROUND_ENABLED, true) || !hasEnabledBatteryReminders(prefs)) {
+            if (!hasEnabledBatteryReminders(prefs)) {
                 if (dynamicBatteryReceiver != null && dynamicBatteryReceiverContext != null) {
                     try {
                         dynamicBatteryReceiverContext.unregisterReceiver(dynamicBatteryReceiver);
@@ -419,14 +436,32 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     private static boolean isPeriodicCoincidingWithAlarm(SharedPreferences prefs) {
-        if (prefs == null || !prefs.getBoolean(KEY_ALARM_ENABLED, false)) {
-            return false;
-        }
-        int[] alarmHm = resolveAlarmHourMinute(prefs);
+        if (prefs == null) return false;
+
         Calendar now = Calendar.getInstance();
         int curHour = now.get(Calendar.HOUR_OF_DAY);
         int curMin = now.get(Calendar.MINUTE);
-        return curHour == alarmHm[0] && curMin == alarmHm[1];
+        int todayBit = 1 << (now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY);
+
+        // Preserve the legacy single-alarm compatibility path.
+        if (prefs.getBoolean(KEY_ALARM_ENABLED, false)) {
+            int[] alarmHm = resolveAlarmHourMinute(prefs);
+            if (curHour == alarmHm[0] && curMin == alarmHm[1]) {
+                return true;
+            }
+        }
+
+        // Custom alarms are stored separately and disable the legacy flag.
+        // Suppress the periodic announcement when any enabled custom alarm
+        // is scheduled for this same minute, avoiding overlapping audio.
+        int currentMinute = curHour * 60 + curMin;
+        for (CustomAlarmItem item : loadCustomAlarms(prefs)) {
+            if (item != null && item.enabled && (item.daysMask & todayBit) != 0
+                    && item.hour * 60 + item.minute == currentMinute) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -580,7 +615,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     }
                     if (matched != null && matched.enabled) {
                         scheduleNextCustomAlarm(appCtx, matched);
-                        if (isCustomAlarmDueNow(matched)) {
+                        if (isCustomAlarmDueNow(matched, prefs)) {
                             runOneMinuteCustomAlarm(appCtx, finalWakeLock);
                         } else {
                             releaseWakeLock(finalWakeLock);
