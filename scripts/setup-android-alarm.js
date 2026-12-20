@@ -2,10 +2,10 @@ const fs = require("fs");
 const path = require("path");
 
 const pkgName = "com.app.talkingclock";
-const appDisplayName = "Talking Clock by kula";
+const appDisplayName = "Talking Clock Date Reminder by Kula";
 // Keep these defaults aligned with the release workflow in .github/workflows/build-apk.yml.
-const appVersionCode = 22;
-const appVersionName = "1.12";
+const appVersionCode = 26;
+const appVersionName = "1.16";
 
 function findFilesByName(dir, targetName, results = []) {
   if (!fs.existsSync(dir)) return results;
