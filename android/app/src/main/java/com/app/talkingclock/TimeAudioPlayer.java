@@ -970,12 +970,14 @@ public class TimeAudioPlayer {
         int minute = now.get(Calendar.MINUTE);
 
         if (khmer) {
-            String prefix = includeIntro ? "ឥឡូវនេះម៉ោង " : "";
+            // Keep the hour cue in one place only. The previous wording
+            // repeated "ម៉ោង" after the hour (for example, "ម៉ោង 9 ម៉ោង 56 នាទី").
+            String prefix = includeIntro ? "ឥឡូវនេះ" : "";
             if (is24Hour) {
                 if (minute == 0) {
-                    return prefix + rawHour + " ម៉ោងគត់";
+                    return prefix + " ម៉ោង " + rawHour + " គត់";
                 }
-                return prefix + rawHour + " ម៉ោង " + minute + " នាទី";
+                return prefix + " ម៉ោង " + rawHour + " និង " + minute + " នាទី";
             } else {
                 int h12 = rawHour % 12;
                 if (h12 == 0) h12 = 12;
