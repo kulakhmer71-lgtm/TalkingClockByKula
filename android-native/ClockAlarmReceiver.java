@@ -968,36 +968,32 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        // Prefer exact delivery when Android grants special exact-alarm access.
-        // Previously, a missing permission caused this method to return silently,
-        // leaving every scheduled announcement unscheduled. Use an allow-while-idle
-        // inexact fallback instead, so reminders still fire (Android may delay them).
+        // Alarm-clock alarms are exact and are exempt from the special
+        // SCHEDULE_EXACT_ALARM app access on Android 12+. Use this path first
+        // so periodic announcements do not silently fall back to delayed,
+        // inexact delivery merely because the user has not granted that access.
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-                android.util.Log.w("ClockAlarmReceiver",
-                        "Exact-alarm access is not granted; scheduled an inexact allow-while-idle fallback.");
-                return;
-            }
-
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 PendingIntent showPi = buildShowAppPendingIntent(appCtx);
                 am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                android.util.Log.i("ClockAlarmReceiver",
+                        "Exact alarm-clock trigger installed for " + new java.util.Date(triggerAt) + ".");
+                return;
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                 am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             } else {
                 am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
         } catch (SecurityException exactError) {
-            // Permission can be revoked between checking and scheduling. Do not
-            // silently drop the alarm: retry with the inexact fallback where possible.
+            // If the device rejects exact scheduling, retain a best-effort
+            // allow-while-idle fallback instead of dropping the announcement.
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                     android.util.Log.w("ClockAlarmReceiver",
-                            "Exact-alarm scheduling was rejected; installed an inexact fallback.",
+                            "Exact scheduling was rejected; installed an inexact allow-while-idle fallback.",
                             exactError);
                 } else {
                     am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
