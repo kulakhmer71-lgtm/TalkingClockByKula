@@ -853,9 +853,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         List<CustomTtsReminderItem> items = loadCustomReminders(prefs);
-        if (!prefs.getBoolean(KEY_BACKGROUND_ENABLED, true)) {
-            return;
-        }
+        // Scheduled user reminders remain active even when the persistent Background mode is OFF.
         long nowMs = System.currentTimeMillis();
         long bestTriggerMs = Long.MAX_VALUE;
 
