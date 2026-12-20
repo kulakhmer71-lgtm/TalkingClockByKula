@@ -1780,10 +1780,11 @@ public class TimeAudioPlayer {
 
     private void releaseTtsOnly() {
         if (ttsEngine != null) {
-            try {
-                ttsEngine.stop();
-            } catch (Throwable ignored) {
-            }
+            // Do not call TextToSpeech.stop() here. When TalkBack and this
+            // app use the same TTS engine service, stop() can interfere with
+            // speech owned by the accessibility client. Shutting down this
+            // app's client connection releases its resources without issuing
+            // a global-style stop command to the shared engine.
             try {
                 ttsEngine.shutdown();
             } catch (Throwable ignored) {
