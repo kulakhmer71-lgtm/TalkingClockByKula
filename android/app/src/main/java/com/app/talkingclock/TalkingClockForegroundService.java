@@ -40,8 +40,12 @@ public class TalkingClockForegroundService extends Service {
                 throw error;
             }
         } else {
-            ACTIVE_PLAYBACK_REQUESTS.set(0);
-            appContext.stopService(intent);
+            // Do not tear down the foreground service while a reminder/alarm is
+            // actively playing. Its completion callback will decrement the
+            // request count and stop the service once playback has finished.
+            if (ACTIVE_PLAYBACK_REQUESTS.get() <= 0) {
+                appContext.stopService(intent);
+            }
         }
     }
 
