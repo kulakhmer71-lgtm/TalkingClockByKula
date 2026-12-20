@@ -439,10 +439,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String action = (intent != null) ? intent.getAction() : null;
         boolean backgroundEnabled = prefs.getBoolean(KEY_BACKGROUND_ENABLED, true);
-        if (!backgroundEnabled) {
-            if (isScreenStopAction(action)) {
-                stopActiveCustomAlarm();
-            }
+        // Background OFF disables the persistent idle service, not user-scheduled alarms.
+        // AlarmManager must still be allowed to wake this receiver for a configured announcement.
+        if (isScreenStopAction(action)) {
+            stopActiveCustomAlarm();
             return;
         }
 
@@ -485,11 +485,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         // Do not keep a foreground service alive while the clock is idle.
         // Start it only for the short period in which audio is actually playing.
-        if (isScreenStopAction(action)) {
-            // stopActiveCustomAlarm() also releases the foreground service it started.
-            stopActiveCustomAlarm();
-            return;
-        }
 
         PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wakeLock = null;
@@ -500,7 +495,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         final PowerManager.WakeLock finalWakeLock = wakeLock;
 
         try {
-            if (Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            if (Intent.ACTION_TIME_CHANGED.equals(action)
+                    || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
+                    || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                        && AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action))) {
                 if (interval > 0) scheduleNextAlarm(appCtx, interval);
                 scheduleAllCustomAlarms(appCtx);
                 if (dateTimesPerDay > 0) {
@@ -1004,11 +1002,19 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        // Alarm-clock alarms are exact and are exempt from the special
-        // SCHEDULE_EXACT_ALARM app access on Android 12+. Use this path first
-        // so periodic announcements do not silently fall back to delayed,
-        // inexact delivery merely because the user has not granted that access.
+        // Both setAlarmClock() and setExact*() require exact-alarm access on Android 12+.
+        // Check first so a denied permission is reported clearly instead of relying on an exception.
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    android.util.Log.w("ClockAlarmReceiver",
+                            "Exact alarm permission is not granted; installed an allow-while-idle fallback. Delivery may be delayed.");
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+                return;
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 PendingIntent showPi = buildShowAppPendingIntent(appCtx);
                 am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
