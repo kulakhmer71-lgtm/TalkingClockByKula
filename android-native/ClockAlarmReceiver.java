@@ -476,8 +476,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         // Do not keep a foreground service alive while the clock is idle.
         // Start it only for the short period in which audio is actually playing.
         if (isScreenStopAction(action)) {
+            // stopActiveCustomAlarm() also releases the foreground service it started.
             stopActiveCustomAlarm();
-            stopPlaybackService(appCtx);
             return;
         }
 
@@ -628,19 +628,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static void stopPlaybackService(Context context) {
         try {
             if (context == null) return;
-            Context appCtx = context.getApplicationContext();
-            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            // Keep the playback service alive whenever any scheduled feature is enabled.
-            // The Background OFF switch must not interrupt future alarms or TTS delivery.
-            boolean hasActiveSchedule = prefs.getInt(KEY_INTERVAL, 0) > 0
-                    || prefs.getBoolean(KEY_ALARM_ENABLED, false)
-                    || prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0) > 0
-                    || hasEnabledCustomAlarms(prefs)
-                    || hasEnabledCustomReminders(prefs)
-                    || hasEnabledBatteryReminders(prefs);
-            if (hasActiveSchedule) return;
-            TalkingClockForegroundService.stopService(appCtx);
-        } catch (Throwable ignored) {
+            // Stop only the temporary playback service. AlarmManager entries are
+            // independent and remain scheduled for the next reminder or announcement.
+            TalkingClockForegroundService.stopService(context.getApplicationContext());
+        } catch (Throwable error) {
+            android.util.Log.e("ClockAlarmReceiver", "Unable to stop playback foreground service.", error);
         }
     }
 
