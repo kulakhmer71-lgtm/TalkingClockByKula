@@ -4,8 +4,8 @@ const path = require("path");
 const pkgName = "com.app.talkingclock";
 const appDisplayName = "Talking Clock Date Reminder by Kula";
 // Keep these defaults aligned with the release workflow in .github/workflows/build-apk.yml.
-const appVersionCode = 28;
-const appVersionName = "1.18";
+const appVersionCode = 29;
+const appVersionName = "1.19";
 
 function findFilesByName(dir, targetName, results = []) {
   if (!fs.existsSync(dir)) return results;
@@ -84,7 +84,8 @@ if (fs.existsSync(manifestPath)) {
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
     '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
     '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
-    '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
+    '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
+    '<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />'
   ].join("\n    ");
 
   // Add each required permission independently; never duplicate the whole block.
