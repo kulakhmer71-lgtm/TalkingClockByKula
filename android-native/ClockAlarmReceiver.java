@@ -628,12 +628,18 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static void stopPlaybackService(Context context) {
         try {
             if (context == null) return;
-            SharedPreferences prefs = context.getApplicationContext()
-                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            // ON means keep the foreground service alive between scheduled events.
-            // OFF stops it after playback, but never cancels AlarmManager schedules.
-            if (prefs.getBoolean(KEY_BACKGROUND_ENABLED, true)) return;
-            TalkingClockForegroundService.stopService(context);
+            Context appCtx = context.getApplicationContext();
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            // Keep the playback service alive whenever any scheduled feature is enabled.
+            // The Background OFF switch must not interrupt future alarms or TTS delivery.
+            boolean hasActiveSchedule = prefs.getInt(KEY_INTERVAL, 0) > 0
+                    || prefs.getBoolean(KEY_ALARM_ENABLED, false)
+                    || prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0) > 0
+                    || hasEnabledCustomAlarms(prefs)
+                    || hasEnabledCustomReminders(prefs)
+                    || hasEnabledBatteryReminders(prefs);
+            if (hasActiveSchedule) return;
+            TalkingClockForegroundService.stopService(appCtx);
         } catch (Throwable ignored) {
         }
     }
