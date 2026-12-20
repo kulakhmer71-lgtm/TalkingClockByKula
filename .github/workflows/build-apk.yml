@@ -126,7 +126,11 @@ jobs:
           assert "if (!backgroundEnabled)" not in receiver[start:end], "Receiver still exits early when Background is OFF"
           assert "ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in receiver
           assert "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" in manifest
-          print("Verified: Background OFF retains schedules and exact-alarm permission grant triggers rescheduling.")
+          reminder_start = receiver.index("public static void scheduleNextCustomTtsReminder(")
+          reminder_end = receiver.index("public static void cancelCustomTtsReminder(", reminder_start)
+          reminder_scheduler = receiver[reminder_start:reminder_end]
+          assert "KEY_BACKGROUND_ENABLED" not in reminder_scheduler, "Custom TTS reminders must remain scheduled when Background is OFF"
+          print("Verified: Background OFF retains all scheduled alarms and custom TTS reminders; exact-alarm permission grant triggers rescheduling.")
           PY
 
       - name: Verify foreground playback service lifecycle
