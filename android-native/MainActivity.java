@@ -524,11 +524,19 @@ public class MainActivity extends BridgeActivity {
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
         scheduleCustomRemindersAlarm();
-        // Alarms and reminders are scheduled independently. Never keep a
-        // foreground service running just because a schedule is enabled.
-        // The receiver starts a temporary service only while audio is playing.
+        // Keep the original persistent foreground service behavior while any
+        // clock schedule or enabled reminder needs reliable background delivery.
+        // Stop it only when the user has disabled every scheduled announcement.
         try {
-            TalkingClockForegroundService.stopService(this);
+            if (intervalMinutes > 0
+                    || alarmEnabled
+                    || dateScheduleTimesPerDay > 0
+                    || hasEnabledCustomReminderItems()
+                    || hasEnabledBatteryReminderItems()) {
+                TalkingClockForegroundService.startOrUpdate(this);
+            } else {
+                TalkingClockForegroundService.stopService(this);
+            }
         } catch (Throwable ignored) {
         }
     }
