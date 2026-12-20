@@ -91,6 +91,21 @@ jobs:
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
           echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
 
+      - name: Verify foreground playback service lifecycle
+        run: |
+          MAIN="android/app/src/main/java/com/app/talkingclock/MainActivity.java"
+          RECEIVER="android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java"
+          SERVICE="android/app/src/main/java/com/app/talkingclock/TalkingClockForegroundService.java"
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          grep -q 'APP_VERSION_NAME = "1.18"' "$MAIN"
+          ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
+          grep -q 'START_NOT_STICKY' "$SERVICE"
+          grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
+          grep -q 'TalkingClockForegroundService.stopService(context.getApplicationContext())' "$RECEIVER"
+          grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' "$MANIFEST"
+          grep -q 'android:foregroundServiceType="mediaPlayback"' "$MANIFEST"
+          echo "Verified v1.18 version, AlarmManager-only idle scheduling, and temporary media-playback foreground service."
+
       - name: Verify custom alarm and chime sources
         run: |
           grep -q "KEY_CUSTOM_ALARMS_JSON" android-native/ClockAlarmReceiver.java
