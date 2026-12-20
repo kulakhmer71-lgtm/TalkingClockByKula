@@ -49,10 +49,10 @@ public class TalkingClockForegroundService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // Refresh the notification for this playback session. Do not resurrect an
-        // abandoned service after process death; AlarmManager will deliver the next event.
+        // Keep the scheduler support service eligible for restart if Android reclaims
+        // the process. AlarmManager remains the source of truth for all scheduled events.
         startForeground(NOTIFICATION_ID, buildNotification());
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     @Override
