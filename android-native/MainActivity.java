@@ -253,7 +253,10 @@ public class MainActivity extends BridgeActivity {
     private TextView lblTelegram;
     private Button btnTelegram;
 
+    private TextView aboutTitleText;
     private TextView aboutSingleLineText;
+    private final List<TextView> settingsSectionHeaders = new ArrayList<>();
+    private final List<String[]> settingsSectionTitles = new ArrayList<>();
 
     private String language = "en";
     private String timeFormat = "12h";
@@ -430,6 +433,8 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(testBeatBtn, true);
         applyTextViewTypeface(lblTelegram, true);
         applyTextViewTypeface(btnTelegram, true);
+        for (TextView sectionHeader : settingsSectionHeaders) applyTextViewTypeface(sectionHeader, true);
+        applyTextViewTypeface(aboutTitleText, true);
         applyTextViewTypeface(aboutSingleLineText, false);
     }
 
@@ -1178,6 +1183,7 @@ public class MainActivity extends BridgeActivity {
 
         settingsBody.addView(settingsHeader);
 
+        addSettingsSection(settingsBody, "General", "ទូទៅ");
         SelectorField fLang = addSettingBox(settingsBody);
         lblLanguage = fLang.label;
         btnLanguage = fLang.button;
@@ -1194,6 +1200,7 @@ public class MainActivity extends BridgeActivity {
         lblInterval = fInt.label;
         btnInterval = fInt.button;
 
+        addSettingsSection(settingsBody, "Speech and Voice", "ការនិយាយ និងសំឡេង");
         SelectorField fVoice = addSettingBox(settingsBody);
         lblVoice = fVoice.label;
         btnVoice = fVoice.button;
@@ -1217,6 +1224,7 @@ public class MainActivity extends BridgeActivity {
         lblTtsSpeechRate = fTtsRate.label;
         btnTtsSpeechRate = fTtsRate.button;
 
+        addSettingsSection(settingsBody, "Reminders and Alerts", "ការរំលឹក និងការជូនដំណឹង");
         customRemindersBox = createGroupBox(settingsBody);
         customRemindersBox.setVisibility(View.VISIBLE);
         lblCustomReminders = new TextView(this);
@@ -1269,6 +1277,7 @@ public class MainActivity extends BridgeActivity {
         addBatLp.topMargin = dp(8);
         batteryRemindersBox.addView(btnAddBatteryReminder, addBatLp);
 
+        addSettingsSection(settingsBody, "Background and Accessibility", "ផ្ទៃខាងក្រោយ និងភាពងាយស្រួលប្រើ");
         SelectorField fPermHelper = addSettingBox(settingsBody);
         lblPermissionHelper = fPermHelper.label;
         btnPermissionHelper = fPermHelper.button;
@@ -1285,6 +1294,7 @@ public class MainActivity extends BridgeActivity {
         lblVibrate = fVibrate.label;
         btnVibrate = fVibrate.button;
 
+        addSettingsSection(settingsBody, "Date and Schedule", "កាលបរិច្ឆេទ និងកាលវិភាគ");
         SelectorField fDateMode = addSettingBox(settingsBody);
         lblDateMode = fDateMode.label;
         btnDateMode = fDateMode.button;
@@ -1337,6 +1347,7 @@ public class MainActivity extends BridgeActivity {
 
         settingsBody.addView(customHoursBox, pairParams);
 
+        addSettingsSection(settingsBody, "Sounds and Alarm", "សំឡេង និងម៉ោងរោទ៍");
         SelectorField fPreChime = addSettingBox(settingsBody);
         lblPreChime = fPreChime.label;
         btnPreChime = fPreChime.button;
@@ -1401,6 +1412,7 @@ public class MainActivity extends BridgeActivity {
         testBeatParams.topMargin = dp(10);
         alarmGroupCard.addView(testBeatBtn, testBeatParams);
 
+        addSettingsSection(settingsBody, "Support and About", "ជំនួយ និងអំពីកម្មវិធី");
         SelectorField fTelegram = addSettingBox(settingsBody);
         lblTelegram = fTelegram.label;
         btnTelegram = fTelegram.button;
@@ -1408,11 +1420,20 @@ public class MainActivity extends BridgeActivity {
         LinearLayout aboutCard = createGroupBox(settingsBody);
         aboutCard.setPadding(dp(16), dp(14), dp(16), dp(16));
 
+        aboutTitleText = new TextView(this);
+        aboutTitleText.setTextColor(Color.parseColor("#FACC15"));
+        aboutTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        aboutTitleText.setTypeface(null, Typeface.BOLD);
+        aboutTitleText.setPadding(0, 0, 0, dp(8));
+        aboutCard.addView(aboutTitleText, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
         aboutSingleLineText = new TextView(this);
         aboutSingleLineText.setTextColor(Color.parseColor("#E2E8F0"));
         aboutSingleLineText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         aboutSingleLineText.setSingleLine(false);
-        aboutSingleLineText.setLineSpacing(dp(6), 1.25f);
+        aboutSingleLineText.setLineSpacing(dp(7), 1.3f);
         aboutCard.addView(aboutSingleLineText, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
@@ -1425,6 +1446,28 @@ public class MainActivity extends BridgeActivity {
 
         setContentView(rootContainer);
         bindListeners();
+    }
+
+    private void addSettingsSection(LinearLayout parent, String english, String khmer) {
+        TextView heading = new TextView(this);
+        heading.setTextColor(Color.parseColor("#7DD3FC"));
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        heading.setTypeface(null, Typeface.BOLD);
+        heading.setPadding(dp(2), dp(14), dp(2), dp(2));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        params.topMargin = dp(4);
+        parent.addView(heading, params);
+        settingsSectionHeaders.add(heading);
+        settingsSectionTitles.add(new String[]{english, khmer});
+    }
+
+    private void refreshSettingsSectionTitles() {
+        for (int i = 0; i < settingsSectionHeaders.size() && i < settingsSectionTitles.size(); i++) {
+            String[] pair = settingsSectionTitles.get(i);
+            settingsSectionHeaders.get(i).setText(s(pair[0], pair[1]));
+        }
     }
 
     private LinearLayout createGroupBox(LinearLayout parent) {
@@ -1642,8 +1685,16 @@ public class MainActivity extends BridgeActivity {
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                APP_BRAND_NAME + ". Created with a humanitarian spirit, care, and respect to help blind, low-vision, and all users hear the time, date, custom reminders, and battery alerts clearly, smoothly, and independently with Time TTS and Reminder support without clashing with other sounds or screen readers. Made in Cambodia, 2026. All rights reserved.",
-                APP_BRAND_NAME + "។ រៀបចំឡើងដោយស្មារតីមនុស្សធម៌ និងក្តីយកចិត្តទុកដាក់ ដើម្បីជួយសម្រួល និងជួយមើលពេលវេលា កាលបរិច្ឆេទ ការរំលឹក និងការជូនដំណឹងប្រចាំថ្ងៃឱ្យអ្នកប្រើប្រាស់គ្រប់រូប ជាពិសេសបងប្អូនជនពិការ អ្នកពិការភ្នែក អ្នកមានកម្រិតមើលឃើញ ឬអ្នកដែលត្រូវការសំឡេងជួយប្រាប់ព័ត៌មានជំនួសការមើលអេក្រង់ ដោយបានបញ្ចូលមុខងារ Reminder និង Time TTS បន្ថែម ព្រមទាំងរៀបចំសំឡេង និងការរំញ័រឱ្យដំណើរការបានរលូន មិនប៉ះទង្គិចជាមួយសំឡេងផ្សេង ឬកម្មវិធីជំនួយការអានអេក្រង់។ ផលិតនៅកម្ពុជា ឆ្នាំ ២០២៦។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
+                APP_BRAND_NAME + "\\nVersion " + APP_VERSION_NAME
+                        + "\\n\\nPURPOSE\\nA talking clock and reminder assistant designed to make everyday time information easier to access, especially for blind and low-vision users."
+                        + "\\n\\nMAIN FEATURES\\n• Announces the current time and date.\\n• Supports scheduled time announcements and custom daily or weekly alarms.\\n• Provides custom voice reminders and battery alerts.\\n• Offers speech engine, language, speech rate, volume, chime and vibration settings."
+                        + "\\n\\nACCESSIBILITY\\nThe app is designed to support users who rely on spoken information and screen readers. Actual speech and language availability depend on the TTS engine installed and selected on the device."
+                        + "\\n\\nMade in Cambodia • 2026\\n© Kula. All rights reserved.",
+                APP_BRAND_NAME + "\\nកំណែ " + APP_VERSION_NAME
+                        + "\\n\\nគោលបំណង\\nកម្មវិធីនាឡិកានិយាយ និងជំនួយការរំលឹក ដែលបង្កើតឡើងដើម្បីឱ្យការទទួលព័ត៌មានអំពីម៉ោង និងកាលបរិច្ឆេទកាន់តែងាយស្រួល ជាពិសេសសម្រាប់អ្នកពិការភ្នែក និងអ្នកមានកម្រិតមើលឃើញ។"
+                        + "\\n\\nមុខងារសំខាន់ៗ\\n• ប្រកាសម៉ោងបច្ចុប្បន្ន និងកាលបរិច្ឆេទ។\\n• កំណត់ពេលប្រកាសម៉ោង និងម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍។\\n• បង្កើតការរំលឹកដោយសំឡេងផ្ទាល់ខ្លួន និងការជូនដំណឹងអំពីថ្ម។\\n• កំណត់ម៉ាស៊ីនអានសំឡេង ភាសា ល្បឿន កម្រិតសំឡេង សំឡេងជួង និងការរំញ័រ។"
+                        + "\\n\\nភាពងាយស្រួលប្រើ\\nកម្មវិធីនេះរៀបចំឡើងដើម្បីជួយអ្នកដែលពឹងផ្អែកលើព័ត៌មានជាសំឡេង និងកម្មវិធីអានអេក្រង់។ ភាសា និងសំឡេងដែលអាចប្រើបាន អាស្រ័យលើម៉ាស៊ីន TTS ដែលបានដំឡើង និងជ្រើសរើសនៅលើទូរស័ព្ទ។"
+                        + "\\n\\nផលិតនៅកម្ពុជា • ឆ្នាំ ២០២៦\\n© Kula។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
@@ -2056,6 +2107,8 @@ public class MainActivity extends BridgeActivity {
         btnTelegram.setText(tgVal);
         btnTelegram.setContentDescription(tgVal);
 
+        refreshSettingsSectionTitles();
+        aboutTitleText.setText(s("About this app", "អំពីកម្មវិធីនេះ"));
         setAboutText();
         updateStatusText();
     }
