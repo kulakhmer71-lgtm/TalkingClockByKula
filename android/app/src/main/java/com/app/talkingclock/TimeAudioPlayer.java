@@ -992,7 +992,12 @@ public class TimeAudioPlayer {
         if (khmer) {
             // Keep the hour cue in one place only. The previous wording
             // repeated "ម៉ោង" after the hour (for example, "ម៉ោង 9 ម៉ោង 56 នាទី").
-            String prefix = includeIntro ? "ឥឡូវនេះ" : "";
+            // The selected Phone TTS phrase style must also be respected when
+            // the selected TTS language is Khmer (this is independent of app UI language).
+            String prefix = "";
+            if (includeIntro) {
+                prefix = STYLE_IT_IS.equals(speechStyle) ? "ឥឡូវនេះគឺ" : "ឥឡូវនេះ";
+            }
             if (is24Hour) {
                 if (minute == 0) {
                     return prefix + " ម៉ោង " + rawHour;
