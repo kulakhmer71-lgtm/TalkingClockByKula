@@ -113,7 +113,7 @@ jobs:
           RECEIVER="android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java"
           SERVICE="android/app/src/main/java/com/app/talkingclock/TalkingClockForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          grep -q 'APP_VERSION_NAME = "1.21"' "$MAIN"
+          grep -q 'APP_VERSION_NAME = "1.22"' "$MAIN"
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
@@ -121,7 +121,7 @@ jobs:
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' "$MANIFEST"
           grep -q 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' "$MANIFEST"
           grep -q 'android:foregroundServiceType="mediaPlayback"' "$MANIFEST"
-          echo "Verified v1.21 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
+          echo "Verified v1.22 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
 
       - name: Verify custom alarm and chime sources
         run: |
@@ -145,8 +145,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 31
-          target_name = "1.21"
+          target_code = 32
+          target_name = "1.22"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -317,9 +317,9 @@ jobs:
           fi
           test -n "$APK" && test -f "$APK"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='31'"
-          echo "$BADGING" | grep -F "versionName='1.21'"
-          echo "Verified package metadata is versionCode 31 / versionName 1.21."
+          echo "$BADGING" | grep -F "versionCode='32'"
+          echo "$BADGING" | grep -F "versionName='1.22'"
+          echo "Verified package metadata is versionCode 32 / versionName 1.22."
 
       - name: Rename Release APK with creator, version, and release
         run: |
@@ -343,6 +343,6 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Talking Clock Date Reminder by Kula v1.20
+          name: Talking Clock Date Reminder by Kula v1.22
           path: android/app/build/outputs/apk/release/Talking_Clock_Date_Reminder_by_Kula_v*_release.apk
           if-no-files-found: error
