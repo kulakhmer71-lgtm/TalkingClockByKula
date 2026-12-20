@@ -2171,24 +2171,27 @@ public class MainActivity extends BridgeActivity {
 
         btnInterval.setOnClickListener(v -> {
             String[] opts = new String[]{
+                    getIntervalLabel(1),
                     getIntervalLabel(15),
                     getIntervalLabel(30),
                     getIntervalLabel(45),
                     getIntervalLabel(60),
                     getIntervalLabel(0)
             };
-            int cur = 4;
-            if (intervalMinutes == 15) cur = 0;
-            else if (intervalMinutes == 30) cur = 1;
-            else if (intervalMinutes == 45) cur = 2;
-            else if (intervalMinutes == 60) cur = 3;
-            else if (intervalMinutes == 0) cur = 4;
+            int cur = 5;
+            if (intervalMinutes == 1) cur = 0;
+            else if (intervalMinutes == 15) cur = 1;
+            else if (intervalMinutes == 30) cur = 2;
+            else if (intervalMinutes == 45) cur = 3;
+            else if (intervalMinutes == 60) cur = 4;
+            else if (intervalMinutes == 0) cur = 5;
 
             showDialogList(lblInterval.getText().toString(), opts, cur, idx -> {
-                if (idx == 0) intervalMinutes = 15;
-                else if (idx == 1) intervalMinutes = 30;
-                else if (idx == 2) intervalMinutes = 45;
-                else if (idx == 3) intervalMinutes = 60;
+                if (idx == 0) intervalMinutes = 1;
+                else if (idx == 1) intervalMinutes = 15;
+                else if (idx == 2) intervalMinutes = 30;
+                else if (idx == 3) intervalMinutes = 45;
+                else if (idx == 4) intervalMinutes = 60;
                 else intervalMinutes = 0;
                 autoApplyAndSave();
             });
