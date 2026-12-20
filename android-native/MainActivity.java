@@ -530,16 +530,18 @@ public class MainActivity extends BridgeActivity {
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
         scheduleCustomRemindersAlarm();
-        // AlarmManager schedules are always maintained independently of this switch.
-        // The switch controls only whether the persistent foreground service is kept
-        // running while idle; playback events can still start a temporary service.
+        // Keep scheduled playback protected by a foreground service regardless of
+        // the Background toggle. OFF must never disable alarms, reminders or TTS.
+        // Stop the service only when the user has no active scheduled features.
         try {
             boolean hasActiveSchedule = intervalMinutes > 0
                     || alarmEnabled
                     || dateScheduleTimesPerDay > 0
                     || hasEnabledCustomReminderItems()
-                    || hasEnabledBatteryReminderItems();
-            if (backgroundEnabled && hasActiveSchedule) {
+                    || hasEnabledBatteryReminderItems()
+                    || ClockAlarmReceiver.hasEnabledCustomAlarms(
+                            getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE));
+            if (hasActiveSchedule) {
                 TalkingClockForegroundService.startOrUpdate(this);
             } else {
                 TalkingClockForegroundService.stopService(this);
@@ -1919,7 +1921,7 @@ public class MainActivity extends BridgeActivity {
         lblBackgroundMode.setText(s("Background Service", "ដំណើរការផ្ទៃខាងក្រោយ"));
         setOptionButtonText(btnBackgroundMode, backgroundEnabled
                 ? s("ON — keep background service running", "បើក — រក្សាសេវាផ្ទៃខាងក្រោយ")
-                : s("OFF — stop idle background service", "បិទ — បញ្ឈប់សេវាផ្ទៃខាងក្រោយពេលទំនេរ"));
+                : s("OFF — alarms and reminders stay active", "បិទ — ម៉ោងរោទ៍ និងការរំលឹកនៅដំណើរការ"));
 
         lblVolumeStream.setText(s("Volume Type", "ប្រភេទកម្រិតសំឡេង"));
         setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
@@ -2091,8 +2093,8 @@ public class MainActivity extends BridgeActivity {
             backgroundEnabled = !backgroundEnabled;
             autoApplyAndSave();
             Toast.makeText(this, backgroundEnabled
-                    ? s("Background service enabled. Scheduled announcements remain active.", "បានបើកសេវាផ្ទៃខាងក្រោយ។ កាលវិភាគប្រកាសនៅដំណើរការដដែល។")
-                    : s("Background service disabled. Scheduled announcements remain active.", "បានបិទសេវាផ្ទៃខាងក្រោយ។ កាលវិភាគប្រកាសនៅដំណើរការដដែល។"), Toast.LENGTH_LONG).show();
+                    ? s("Background mode ON. All scheduled features remain active.", "បានបើក Background។ មុខងារតាមកាលវិភាគទាំងអស់នៅដំណើរការ។")
+                    : s("Background mode OFF. Alarms, scheduled speech and reminders remain active.", "បានបិទ Background។ ម៉ោងរោទ៍ ការប្រកាសតាមម៉ោង និងការរំលឹកនៅដំណើរការដដែល។"), Toast.LENGTH_LONG).show();
         });
 
         btnVolumeStream.setOnClickListener(v -> {
