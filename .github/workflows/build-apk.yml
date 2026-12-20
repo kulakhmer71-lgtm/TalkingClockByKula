@@ -91,13 +91,29 @@ jobs:
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
           echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
 
+      - name: Verify interval rescheduling is independent of playback
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java").read_text()
+          start = source.index("public void onReceive(Context context, Intent intent)")
+          end = source.index("private static void startPlaybackService", start)
+          receiver = source[start:end]
+          schedule = receiver.find("scheduleNextAlarm(appCtx, interval)")
+          playback = receiver.find("startPlaybackService(appCtx)")
+          assert schedule >= 0, "Periodic interval must be re-armed in onReceive"
+          assert playback >= 0 and schedule < playback, "Next interval must be scheduled before playback starts"
+          assert "Next periodic announcement scheduled for" in source, "Periodic scheduling diagnostic log is missing"
+          print("Verified: next aligned interval is re-armed before audio/TTS playback.")
+          PY
+
       - name: Verify foreground playback service lifecycle
         run: |
           MAIN="android/app/src/main/java/com/app/talkingclock/MainActivity.java"
           RECEIVER="android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java"
           SERVICE="android/app/src/main/java/com/app/talkingclock/TalkingClockForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          grep -q 'APP_VERSION_NAME = "1.19"' "$MAIN"
+          grep -q 'APP_VERSION_NAME = "1.20"' "$MAIN"
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
@@ -129,8 +145,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 29
-          target_name = "1.19"
+          target_code = 30
+          target_name = "1.20"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -301,9 +317,9 @@ jobs:
           fi
           test -n "$APK" && test -f "$APK"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='29'"
-          echo "$BADGING" | grep -F "versionName='1.19'"
-          echo "Verified package metadata is versionCode 29 / versionName 1.19."
+          echo "$BADGING" | grep -F "versionCode='30'"
+          echo "$BADGING" | grep -F "versionName='1.20'"
+          echo "Verified package metadata is versionCode 30 / versionName 1.20."
 
       - name: Rename Release APK with creator, version, and release
         run: |
@@ -327,6 +343,6 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Talking Clock Date Reminder by Kula v1.19
+          name: Talking Clock Date Reminder by Kula v1.20
           path: android/app/build/outputs/apk/release/Talking_Clock_Date_Reminder_by_Kula_v*_release.apk
           if-no-files-found: error
