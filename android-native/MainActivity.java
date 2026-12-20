@@ -49,7 +49,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends BridgeActivity {
 
-    public static final String APP_VERSION_NAME = "1.13";
+    public static final String APP_VERSION_NAME = "1.15";
     public static final String APP_BRAND_NAME = "Talking Clock Date Reminder by Kula";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
@@ -202,6 +202,9 @@ public class MainActivity extends BridgeActivity {
     private TextView lblPermissionHelper;
     private Button btnPermissionHelper;
 
+    private TextView lblBackgroundMode;
+    private Button btnBackgroundMode;
+
     private TextView lblVolumeStream;
     private Button btnVolumeStream;
 
@@ -264,6 +267,7 @@ public class MainActivity extends BridgeActivity {
     private int dateDisplayMode = TimeAudioPlayer.DATE_MODE_FULL;
     private String volumeStream = TimeAudioPlayer.VOLUME_MEDIA;
     private boolean vibrateEnabled = true;
+    private boolean backgroundEnabled = true;
     private boolean dateFullMode = true;
     private boolean combineTimeDate = false;
     private int dateScheduleHour = 8;
@@ -392,6 +396,8 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnAddBatteryReminder, true);
         applyTextViewTypeface(lblPermissionHelper, true);
         applyTextViewTypeface(btnPermissionHelper, true);
+        applyTextViewTypeface(lblBackgroundMode, true);
+        applyTextViewTypeface(btnBackgroundMode, true);
         applyTextViewTypeface(lblVolumeStream, true);
         applyTextViewTypeface(btnVolumeStream, true);
         applyTextViewTypeface(lblVibrate, true);
@@ -524,15 +530,16 @@ public class MainActivity extends BridgeActivity {
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
         scheduleCustomRemindersAlarm();
-        // Keep the original persistent foreground service behavior while any
-        // clock schedule or enabled reminder needs reliable background delivery.
-        // Stop it only when the user has disabled every scheduled announcement.
+        // AlarmManager schedules are always maintained independently of this switch.
+        // The switch controls only whether the persistent foreground service is kept
+        // running while idle; playback events can still start a temporary service.
         try {
-            if (intervalMinutes > 0
+            boolean hasActiveSchedule = intervalMinutes > 0
                     || alarmEnabled
                     || dateScheduleTimesPerDay > 0
                     || hasEnabledCustomReminderItems()
-                    || hasEnabledBatteryReminderItems()) {
+                    || hasEnabledBatteryReminderItems();
+            if (backgroundEnabled && hasActiveSchedule) {
                 TalkingClockForegroundService.startOrUpdate(this);
             } else {
                 TalkingClockForegroundService.stopService(this);
@@ -851,6 +858,7 @@ public class MainActivity extends BridgeActivity {
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
         vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
+        backgroundEnabled = prefs.getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
         combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
         dateScheduleHour = Math.max(0, Math.min(23, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, 8)));
         dateScheduleMinute = Math.max(0, Math.min(55, (prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MINUTE, 0) / 5) * 5));
@@ -894,6 +902,7 @@ public class MainActivity extends BridgeActivity {
         ed.putInt(TimeAudioPlayer.KEY_DATE_DISPLAY_MODE, dateDisplayMode);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
+        ed.putBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, backgroundEnabled);
         ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
         ed.putBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, combineTimeDate);
         ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, dateScheduleHour);
@@ -1179,6 +1188,10 @@ public class MainActivity extends BridgeActivity {
         SelectorField fPermHelper = addSettingBox(settingsBody);
         lblPermissionHelper = fPermHelper.label;
         btnPermissionHelper = fPermHelper.button;
+
+        SelectorField fBackground = addSettingBox(settingsBody);
+        lblBackgroundMode = fBackground.label;
+        btnBackgroundMode = fBackground.button;
 
         SelectorField fVolStream = addSettingBox(settingsBody);
         lblVolumeStream = fVolStream.label;
@@ -1903,6 +1916,11 @@ public class MainActivity extends BridgeActivity {
         lblPermissionHelper.setText(s("Reminder & Battery Permissions", "សិទ្ធិ Reminder និង Battery"));
         setOptionButtonText(btnPermissionHelper, getPermissionHelperSummary());
 
+        lblBackgroundMode.setText(s("Background Service", "ដំណើរការផ្ទៃខាងក្រោយ"));
+        setOptionButtonText(btnBackgroundMode, backgroundEnabled
+                ? s("ON — keep background service running", "បើក — រក្សាសេវាផ្ទៃខាងក្រោយ")
+                : s("OFF — stop idle background service", "បិទ — បញ្ឈប់សេវាផ្ទៃខាងក្រោយពេលទំនេរ"));
+
         lblVolumeStream.setText(s("Volume Type", "ប្រភេទកម្រិតសំឡេង"));
         setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
 
@@ -2068,6 +2086,14 @@ public class MainActivity extends BridgeActivity {
         btnAddBatteryReminder.setOnClickListener(v -> showEditBatteryReminderDialog(-1, null));
 
         btnPermissionHelper.setOnClickListener(v -> showPermissionHelperDialog());
+
+        btnBackgroundMode.setOnClickListener(v -> {
+            backgroundEnabled = !backgroundEnabled;
+            autoApplyAndSave();
+            Toast.makeText(this, backgroundEnabled
+                    ? s("Background service enabled. Scheduled announcements remain active.", "បានបើកសេវាផ្ទៃខាងក្រោយ។ កាលវិភាគប្រកាសនៅដំណើរការដដែល។")
+                    : s("Background service disabled. Scheduled announcements remain active.", "បានបិទសេវាផ្ទៃខាងក្រោយ។ កាលវិភាគប្រកាសនៅដំណើរការដដែល។"), Toast.LENGTH_LONG).show();
+        });
 
         btnVolumeStream.setOnClickListener(v -> {
             String[] opts = new String[]{
