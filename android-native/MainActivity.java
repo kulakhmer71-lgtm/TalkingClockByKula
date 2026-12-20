@@ -476,6 +476,7 @@ public class MainActivity extends BridgeActivity {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         boolean setupDone = prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false);
         boolean notificationMissing = !PermissionHelper.hasNotificationPermission(this);
+        // This flag is evaluated only during the first automatic walkthrough.
 
         // Run the automatic permission walkthrough only once. If the user skips
         // a permission, the status remains visible in the manual Permission Helper.
