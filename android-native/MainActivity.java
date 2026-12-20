@@ -844,10 +844,14 @@ public class MainActivity extends BridgeActivity {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PermissionHelper.REQ_RUNTIME_PERMISSIONS) {
-            if (PermissionHelper.hasNotificationPermission(this)) {
-                showExactAlarmPermissionStep();
-            } else {
-                finishPermissionSetup();
+            SharedPreferences permissionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            if (!permissionPrefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false)
+                    && permissionPrefs.getInt(PREF_PERMISSION_SETUP_STATE, 0) == 0) {
+                if (PermissionHelper.hasNotificationPermission(this)) {
+                    showExactAlarmPermissionStep();
+                } else {
+                    finishPermissionSetup();
+                }
             }
             if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
                 applyLanguageAndValues();
