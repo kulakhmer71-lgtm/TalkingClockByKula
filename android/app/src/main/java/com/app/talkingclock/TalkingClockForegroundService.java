@@ -8,7 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-import android.os.IBinder;
+import android.os.IBinder;\n\nimport java.util.concurrent.atomic.AtomicInteger;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -20,21 +20,29 @@ import androidx.core.app.NotificationCompat;
 public class TalkingClockForegroundService extends Service {
 
     public static final String CHANNEL_ID = "talking_clock_foreground_channel";
-    public static final int NOTIFICATION_ID = 1001;
+    public static final int NOTIFICATION_ID = 1001;\n    private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
 
     public static void startOrUpdate(Context context) {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
         Intent intent = new Intent(appContext, TalkingClockForegroundService.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            appContext.startForegroundService(intent);
-        } else {
-            appContext.startService(intent);
+        ACTIVE_PLAYBACK_REQUESTS.incrementAndGet();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                appContext.startForegroundService(intent);
+            } else {
+                appContext.startService(intent);
+            }
+        } catch (RuntimeException error) {
+            ACTIVE_PLAYBACK_REQUESTS.updateAndGet(value -> Math.max(0, value - 1));
+            throw error;
         }
     }
 
     public static void stopService(Context context) {
         if (context == null) return;
+        int remaining = ACTIVE_PLAYBACK_REQUESTS.updateAndGet(value -> Math.max(0, value - 1));
+        if (remaining > 0) return;
         Context appContext = context.getApplicationContext();
         appContext.stopService(new Intent(appContext, TalkingClockForegroundService.class));
     }
