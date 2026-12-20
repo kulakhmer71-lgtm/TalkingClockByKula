@@ -8,19 +8,22 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-import android.os.IBinder;\n\nimport java.util.concurrent.atomic.AtomicInteger;
+import android.os.IBinder;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 /**
- * Short-lived foreground service used only while a reminder/alarm is playing.
- * Scheduling is owned by AlarmManager; this service is never kept alive while idle.
+ * Short-lived foreground service used only while reminder/alarm audio is playing.
+ * AlarmManager owns all future scheduling; this service is not a background scheduler.
  */
 public class TalkingClockForegroundService extends Service {
 
     public static final String CHANNEL_ID = "talking_clock_foreground_channel";
-    public static final int NOTIFICATION_ID = 1001;\n    private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
+    public static final int NOTIFICATION_ID = 1001;
+    private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
 
     public static void startOrUpdate(Context context) {
         if (context == null) return;
@@ -57,10 +60,10 @@ public class TalkingClockForegroundService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // Keep the scheduler support service eligible for restart if Android reclaims
-        // the process. AlarmManager remains the source of truth for all scheduled events.
+        // The service exists only during active playback. AlarmManager independently
+        // restores future alarms after boot and delivers scheduled events while idle.
         startForeground(NOTIFICATION_ID, buildNotification());
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @Override
