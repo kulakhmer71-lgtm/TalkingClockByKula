@@ -252,6 +252,7 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblTelegram;
     private Button btnTelegram;
+    private Button btnUserGuide;
 
     private TextView aboutTitleText;
     private TextView aboutSingleLineText;
@@ -440,7 +441,6 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        overridePendingTransition(0, 0);
         super.onCreate(savedInstanceState);
         overridePendingTransition(0, 0);
 
@@ -1451,6 +1451,19 @@ public class MainActivity extends BridgeActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
+        btnUserGuide = new Button(this);
+        btnUserGuide.setAllCaps(false);
+        btnUserGuide.setTextColor(bgDark);
+        btnUserGuide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        btnUserGuide.setTypeface(null, Typeface.BOLD);
+        btnUserGuide.setPadding(dp(16), dp(15), dp(16), dp(15));
+        btnUserGuide.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 14));
+        LinearLayout.LayoutParams guideLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        guideLp.topMargin = dp(14);
+        settingsBody.addView(btnUserGuide, guideLp);
+
         settingsScreen.addView(settingsBody);
 
         rootContainer.addView(settingsScreen, new FrameLayout.LayoutParams(
@@ -1693,6 +1706,48 @@ public class MainActivity extends BridgeActivity {
             }
             return dName + ", " + mName + " " + dayOfMonth + ", " + year;
         }
+    }
+
+    private void showUserGuide() {
+        String guide = s(
+                "TALKING CLOCK — USER GUIDE\n\n"
+                + "1. GETTING STARTED\nOpen Settings. Choose app language, time format and speech style. Use Speak Now and Speak Date to test announcements.\n\n"
+                + "2. GENERAL SETTINGS\nLanguage changes menus. Time Format selects 12-hour AM/PM or 24-hour time. Speech Style changes introductory wording. Announcement Interval selects 1, 15, 30, 45 or 60 minutes, or Off.\n\n"
+                + "3. SPEECH AND VOICE\nChoose an available voice engine. For Phone TTS, select an installed engine and supported language. Speak Rate changes reading speed. Available voices depend on installed TTS data.\n\n"
+                + "4. REMINDERS AND ALERTS\nAdd, edit, enable or delete custom voice reminders. Battery reminders announce the battery level at the configured threshold. Check each reminder's time, message and enabled status.\n\n"
+                + "5. BACKGROUND AND ACCESSIBILITY\nPermission Helper guides Android permissions. Notifications show alerts. Exact Alarms allow scheduled events near the selected time. Battery settings may reduce delays. Background mode controls background behavior. Keep TalkBack enabled if you use it.\n\n"
+                + "6. DATE AND SCHEDULE\nChoose date display style and available date announcement schedule options. Active Hours limits the time window for supported announcements; 24 Hours keeps it open all day.\n\n"
+                + "7. SOUNDS AND ALARMS\nChoose and test the chime and alarm sounds. Add daily or weekly alarm times, then use the on-screen controls to edit or remove alarms.\n\n"
+                + "8. TROUBLESHOOTING\nCheck that the feature is enabled, the time and days are correct, and Android date and time are correct. Check Notification and Exact Alarm access. For Phone TTS, confirm the engine and required language data are installed and selected. Battery controls vary by phone.\n\n"
+                + "9. SUPPORT\nUse Contact (Telegram) to contact the project maintainer. About shows the app name and version.",
+                "មគ្គុទ្ទេសក៍ប្រើប្រាស់ TALKING CLOCK\n\n"
+                + "១. ការចាប់ផ្តើមប្រើប្រាស់\nចូលទៅកាន់ការកំណត់។ ជ្រើសរើសភាសាកម្មវិធី ទម្រង់ម៉ោង និងរបៀបអាន។ ប្រើប៊ូតុង «អានម៉ោងឥឡូវនេះ» និង «អានកាលបរិច្ឆេទ» ដើម្បីសាកល្បង។\n\n"
+                + "២. ការកំណត់ទូទៅ\nភាសា សម្រាប់ប្តូរភាសាម៉ឺនុយ។ ទម្រង់ម៉ោង ជ្រើសរើស ១២ ម៉ោង (AM/PM) ឬ ២៤ ម៉ោង។ របៀបអាន កំណត់ពាក្យនាំមុខ។ ចន្លោះពេលប្រកាសម៉ោង អាចជ្រើស ១, ១៥, ៣០, ៤៥ ឬ ៦០ នាទី ឬបិទ។\n\n"
+                + "៣. ការនិយាយ និងសំឡេង\nជ្រើសរើសម៉ាស៊ីនអានសំឡេង។ បើប្រើ Phone TTS សូមជ្រើសម៉ាស៊ីនដែលបានដំឡើង និងភាសាដែលវាគាំទ្រ។ Speak Rate សម្រាប់កែប្រែល្បឿនអាន។ សំឡេងអាស្រ័យលើទិន្នន័យ TTS ក្នុងទូរស័ព្ទ។\n\n"
+                + "៤. ការរំលឹក និងការជូនដំណឹង\nអាចបន្ថែម កែប្រែ បើក ឬលុបការរំលឹកដោយសំឡេង។ ការរំលឹកថ្ម ប្រកាសកម្រិតថ្មតាមកម្រិតដែលបានកំណត់។ សូមពិនិត្យម៉ោង សារ និងស្ថានភាពបើក/បិទ។\n\n"
+                + "៥. ផ្ទៃខាងក្រោយ និងភាពងាយស្រួលប្រើ\nPermission Helper ណែនាំការអនុញ្ញាតសិទ្ធិ Android។ Notifications សម្រាប់បង្ហាញការជូនដំណឹង។ Exact Alarms ជួយឱ្យព្រឹត្តិការណ៍ដំណើរការជិតម៉ោងកំណត់។ ការកំណត់ថ្មអាចកាត់បន្ថយការពន្យារពេល។ Background គ្រប់គ្រងការដំណើរការផ្ទៃខាងក្រោយ។ សូមរក្សា TalkBack ឱ្យបើក ប្រសិនបើអ្នកប្រើវា។\n\n"
+                + "៦. កាលបរិច្ឆេទ និងកាលវិភាគ\nជ្រើសរើសរបៀបបង្ហាញថ្ងៃខែឆ្នាំ និងជម្រើសកាលវិភាគប្រកាសដែលមាន។ Active Hours កំណត់ចន្លោះម៉ោងសម្រាប់ការប្រកាសដែលគាំទ្រ។ 24 Hours គឺដំណើរការពេញមួយថ្ងៃ។\n\n"
+                + "៧. សំឡេង និងម៉ោងរោទ៍\nជ្រើសរើស និងសាកល្បងសំឡេងជួង និងសំឡេងម៉ោងរោទ៍។ បន្ថែមម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍ ហើយប្រើប៊ូតុងដើម្បីកែប្រែ ឬលុប។\n\n"
+                + "៨. ដោះស្រាយបញ្ហា\nពិនិត្យថាមុខងារបានបើក ថ្ងៃនិងម៉ោងត្រឹមត្រូវ និងម៉ោងប្រព័ន្ធ Android ត្រឹមត្រូវ។ ពិនិត្យសិទ្ធិ Notifications និង Exact Alarms។ បើប្រើ Phone TTS សូមពិនិត្យម៉ាស៊ីន និងទិន្នន័យភាសាដែលបានដំឡើង និងជ្រើសរើស។ ការកំណត់ថ្មខុសគ្នាតាមទូរស័ព្ទ។\n\n"
+                + "៩. ជំនួយ\nប្រើ Contact (Telegram) ដើម្បីទាក់ទងអ្នកគ្រប់គ្រងគម្រោង។ ផ្នែក អំពីកម្មវិធី បង្ហាញឈ្មោះ និងលេខកំណែកម្មវិធី។"
+        );
+        ScrollView guideScroll = new ScrollView(this);
+        guideScroll.setFillViewport(true);
+        TextView guideText = new TextView(this);
+        guideText.setText(guide);
+        guideText.setTextColor(Color.WHITE);
+        guideText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        guideText.setLineSpacing(dp(6), 1.15f);
+        guideText.setPadding(dp(18), dp(16), dp(18), dp(20));
+        guideText.setContentDescription(guide);
+        guideScroll.addView(guideText, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        new AlertDialog.Builder(this)
+                .setTitle(s("User Guide / How to Use", "របៀបប្រើប្រាស់ និងការណែនាំ"))
+                .setView(guideScroll)
+                .setPositiveButton(s("Close", "បិទ"), null)
+                .show();
     }
 
     private void setAboutText() {
@@ -2128,6 +2183,9 @@ public class MainActivity extends BridgeActivity {
 
         refreshSettingsSectionTitles();
         aboutTitleText.setText(s("About this app", "អំពីកម្មវិធីនេះ"));
+        String guideLabel = s("User Guide / How to Use", "របៀបប្រើប្រាស់ និងការណែនាំ");
+        btnUserGuide.setText(guideLabel);
+        btnUserGuide.setContentDescription(guideLabel);
         setAboutText();
         updateStatusText();
     }
@@ -2138,6 +2196,7 @@ public class MainActivity extends BridgeActivity {
         backBtn.setOnClickListener(v -> closeSettingsView());
 
         btnTelegram.setOnClickListener(v -> openTelegramLink());
+        btnUserGuide.setOnClickListener(v -> showUserGuide());
 
         btnLanguage.setOnClickListener(v -> {
             String[] opts = new String[]{"English", "ខ្មែរ"};
