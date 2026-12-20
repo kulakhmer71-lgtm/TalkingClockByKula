@@ -25,6 +25,26 @@ public class TalkingClockForegroundService extends Service {
     public static final int NOTIFICATION_ID = 1001;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
 
+    public static void setBackgroundMode(Context context, boolean enabled) {
+        if (context == null) return;
+        Context appContext = context.getApplicationContext();
+        Intent intent = new Intent(appContext, TalkingClockForegroundService.class);
+        if (enabled) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    appContext.startForegroundService(intent);
+                } else {
+                    appContext.startService(intent);
+                }
+            } catch (RuntimeException error) {
+                throw error;
+            }
+        } else {
+            ACTIVE_PLAYBACK_REQUESTS.set(0);
+            appContext.stopService(intent);
+        }
+    }
+
     public static void startOrUpdate(Context context) {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
@@ -44,9 +64,15 @@ public class TalkingClockForegroundService extends Service {
 
     public static void stopService(Context context) {
         if (context == null) return;
+        Context appContext = context.getApplicationContext();
         int remaining = ACTIVE_PLAYBACK_REQUESTS.updateAndGet(value -> Math.max(0, value - 1));
         if (remaining > 0) return;
-        Context appContext = context.getApplicationContext();
+        boolean backgroundEnabled = appContext
+                .getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
+        if (backgroundEnabled) {
+            return;
+        }
         appContext.stopService(new Intent(appContext, TalkingClockForegroundService.class));
     }
 
@@ -60,10 +86,12 @@ public class TalkingClockForegroundService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // The service exists only during active playback. AlarmManager independently
-        // restores future alarms after boot and delivers scheduled events while idle.
+        // Background ON keeps this user-visible service alive; OFF uses it only for playback.
         startForeground(NOTIFICATION_ID, buildNotification());
-        return START_NOT_STICKY;
+        boolean backgroundEnabled = getSharedPreferences(
+                ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
+        return backgroundEnabled ? START_STICKY : START_NOT_STICKY;
     }
 
     @Override
@@ -115,8 +143,11 @@ public class TalkingClockForegroundService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Talking Clock is speaking")
-                .setContentText("Temporary service active during reminder playback")
+                .setContentTitle("Talking Clock background service")
+                .setContentText(getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
+                        .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true)
+                        ? "Background mode is ON; scheduled announcements are enabled."
+                        : "Active while an announcement is playing.")
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentIntent(pendingIntent)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
