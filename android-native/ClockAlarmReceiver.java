@@ -369,7 +369,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         synchronized (BATTERY_LOCK) {
             // Do not keep receiving battery broadcasts when the user has no active
             // battery reminders. This avoids needless work while the app is idle.
-            if (!hasEnabledBatteryReminders(prefs)) {
+            if (!prefs.getBoolean(KEY_BACKGROUND_ENABLED, true) || !hasEnabledBatteryReminders(prefs)) {
                 if (dynamicBatteryReceiver != null && dynamicBatteryReceiverContext != null) {
                     try {
                         dynamicBatteryReceiverContext.unregisterReceiver(dynamicBatteryReceiver);
@@ -438,6 +438,13 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         Context appCtx = context.getApplicationContext();
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String action = (intent != null) ? intent.getAction() : null;
+        boolean backgroundEnabled = prefs.getBoolean(KEY_BACKGROUND_ENABLED, true);
+        if (!backgroundEnabled) {
+            if (isScreenStopAction(action)) {
+                stopActiveCustomAlarm();
+            }
+            return;
+        }
 
         if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
             handleBatteryChanged(appCtx, prefs, intent);
@@ -842,6 +849,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         List<CustomTtsReminderItem> items = loadCustomReminders(prefs);
+        if (!prefs.getBoolean(KEY_BACKGROUND_ENABLED, true)) {
+            return;
+        }
         long nowMs = System.currentTimeMillis();
         long bestTriggerMs = Long.MAX_VALUE;
 
@@ -870,6 +880,26 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         if (bestTriggerMs != Long.MAX_VALUE) {
             scheduleTrigger(appCtx, am, bestTriggerMs, pi);
         }
+    }
+
+    public static void cancelCustomTtsReminder(Context context) {
+        if (context == null) return;
+        Context appCtx = context.getApplicationContext();
+        AlarmManager am = (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent intent = new Intent(appCtx, ClockAlarmReceiver.class);
+        intent.setAction(ACTION_CUSTOM_TTS_REMINDER);
+        int flags = PendingIntent.FLAG_NO_CREATE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = PendingIntent.getBroadcast(appCtx, REQ_CUSTOM_TTS_REMINDER, intent, flags);
+        if (pi != null) {
+            am.cancel(pi);
+            pi.cancel();
+        }
+    }
+
+    public static void cancelCustomAlarmByIdForBackground(Context context, String id) {
+        cancelCustomAlarmById(context, id);
     }
 
     public static void scheduleNextDateAnnouncement(Context context, int anchorHour24, int timesPerDay) {
