@@ -275,6 +275,19 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleRelease --stacktrace
 
+      - name: Verify APK version before publishing
+        run: |
+          APK_DIR="android/app/build/outputs/apk/release"
+          APK="$APK_DIR/app-release.apk"
+          if [ ! -f "$APK" ]; then
+            APK="$(find "$APK_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
+          fi
+          test -n "$APK" && test -f "$APK"
+          BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
+          echo "$BADGING" | grep -F "versionCode='26'"
+          echo "$BADGING" | grep -F "versionName='1.16'"
+          echo "Verified package metadata is versionCode 26 / versionName 1.16."
+
       - name: Rename Release APK with creator, version, and release
         run: |
           set -a
