@@ -146,7 +146,7 @@ jobs:
           RECEIVER="android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java"
           SERVICE="android/app/src/main/java/com/app/talkingclock/TalkingClockForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          grep -q 'APP_VERSION_NAME = "1.25"' "$MAIN"
+          grep -q 'APP_VERSION_NAME = "1.26"' "$MAIN"
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
@@ -157,6 +157,21 @@ jobs:
           grep -q 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' "$MANIFEST"
           grep -q 'android:foregroundServiceType="mediaPlayback"' "$MANIFEST"
           echo "Verified v1.25 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
+
+      - name: Verify custom alarm stops when user wakes or unlocks phone
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java").read_text()
+          start = source.index("private static boolean isScreenStopAction(")
+          end = source.index("private static boolean isPeriodicCoincidingWithAlarm(", start)
+          method = source[start:end]
+          assert "Intent.ACTION_SCREEN_ON.equals(action)" in method
+          assert "Intent.ACTION_USER_PRESENT.equals(action)" in method
+          assert "Intent.ACTION_SCREEN_OFF.equals(action)" not in method
+          assert "stopActiveCustomAlarm();" in source[source.index("private static void registerScreenStopReceiver("):]
+          print("Verified: a ringing custom alarm stops when the screen wakes or the user unlocks the phone.")
+          PY
 
       - name: Verify custom alarm and chime sources
         run: |
@@ -180,8 +195,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 35
-          target_name = "1.25"
+          target_code = 36
+          target_name = "1.26"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -352,9 +367,9 @@ jobs:
           fi
           test -n "$APK" && test -f "$APK"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='35'"
-          echo "$BADGING" | grep -F "versionName='1.25'"
-          echo "Verified package metadata is versionCode 35 / versionName 1.25."
+          echo "$BADGING" | grep -F "versionCode='36'"
+          echo "$BADGING" | grep -F "versionName='1.26'"
+          echo "Verified package metadata is versionCode 36 / versionName 1.26."
 
       - name: Rename Release APK with creator, version, and release
         run: |

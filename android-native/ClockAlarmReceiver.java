@@ -430,8 +430,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     private static boolean isScreenStopAction(String action) {
+        // Stop a ringing alarm when the user wakes or unlocks the phone.
+        // Do not stop it merely because the display turns off.
         return Intent.ACTION_SCREEN_ON.equals(action)
-                || Intent.ACTION_SCREEN_OFF.equals(action)
                 || Intent.ACTION_USER_PRESENT.equals(action);
     }
 
