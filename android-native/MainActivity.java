@@ -1685,16 +1685,16 @@ public class MainActivity extends BridgeActivity {
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                APP_BRAND_NAME + "\\nVersion " + APP_VERSION_NAME
-                        + "\\n\\nPURPOSE\\nA talking clock and reminder assistant designed to make everyday time information easier to access, especially for blind and low-vision users."
-                        + "\\n\\nMAIN FEATURES\\n• Announces the current time and date.\\n• Supports scheduled time announcements and custom daily or weekly alarms.\\n• Provides custom voice reminders and battery alerts.\\n• Offers speech engine, language, speech rate, volume, chime and vibration settings."
-                        + "\\n\\nACCESSIBILITY\\nThe app is designed to support users who rely on spoken information and screen readers. Actual speech and language availability depend on the TTS engine installed and selected on the device."
-                        + "\\n\\nMade in Cambodia • 2026\\n© Kula. All rights reserved.",
-                APP_BRAND_NAME + "\\nកំណែ " + APP_VERSION_NAME
-                        + "\\n\\nគោលបំណង\\nកម្មវិធីនាឡិកានិយាយ និងជំនួយការរំលឹក ដែលបង្កើតឡើងដើម្បីឱ្យការទទួលព័ត៌មានអំពីម៉ោង និងកាលបរិច្ឆេទកាន់តែងាយស្រួល ជាពិសេសសម្រាប់អ្នកពិការភ្នែក និងអ្នកមានកម្រិតមើលឃើញ។"
-                        + "\\n\\nមុខងារសំខាន់ៗ\\n• ប្រកាសម៉ោងបច្ចុប្បន្ន និងកាលបរិច្ឆេទ។\\n• កំណត់ពេលប្រកាសម៉ោង និងម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍។\\n• បង្កើតការរំលឹកដោយសំឡេងផ្ទាល់ខ្លួន និងការជូនដំណឹងអំពីថ្ម។\\n• កំណត់ម៉ាស៊ីនអានសំឡេង ភាសា ល្បឿន កម្រិតសំឡេង សំឡេងជួង និងការរំញ័រ។"
-                        + "\\n\\nភាពងាយស្រួលប្រើ\\nកម្មវិធីនេះរៀបចំឡើងដើម្បីជួយអ្នកដែលពឹងផ្អែកលើព័ត៌មានជាសំឡេង និងកម្មវិធីអានអេក្រង់។ ភាសា និងសំឡេងដែលអាចប្រើបាន អាស្រ័យលើម៉ាស៊ីន TTS ដែលបានដំឡើង និងជ្រើសរើសនៅលើទូរស័ព្ទ។"
-                        + "\\n\\nផលិតនៅកម្ពុជា • ឆ្នាំ ២០២៦\\n© Kula។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
+                APP_BRAND_NAME + "\nVersion " + APP_VERSION_NAME
+                        + "\n\nPURPOSE\nA talking clock and reminder assistant designed to make everyday time information easier to access, especially for blind and low-vision users."
+                        + "\n\nMAIN FEATURES\n• Announces the current time and date.\n• Supports scheduled time announcements and custom daily or weekly alarms.\n• Provides custom voice reminders and battery alerts.\n• Offers speech engine, language, speech rate, volume, chime and vibration settings."
+                        + "\n\nACCESSIBILITY\nThe app is designed to support users who rely on spoken information and screen readers. Actual speech and language availability depend on the TTS engine installed and selected on the device."
+                        + "\n\nMade in Cambodia • 2026\n© Kula. All rights reserved.",
+                APP_BRAND_NAME + "\nកំណែ " + APP_VERSION_NAME
+                        + "\n\nគោលបំណង\nកម្មវិធីនាឡិកានិយាយ និងជំនួយការរំលឹក ដែលបង្កើតឡើងដើម្បីឱ្យការទទួលព័ត៌មានអំពីម៉ោង និងកាលបរិច្ឆេទកាន់តែងាយស្រួល ជាពិសេសសម្រាប់អ្នកពិការភ្នែក និងអ្នកមានកម្រិតមើលឃើញ។"
+                        + "\n\nមុខងារសំខាន់ៗ\n• ប្រកាសម៉ោងបច្ចុប្បន្ន និងកាលបរិច្ឆេទ។\n• កំណត់ពេលប្រកាសម៉ោង និងម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍។\n• បង្កើតការរំលឹកដោយសំឡេងផ្ទាល់ខ្លួន និងការជូនដំណឹងអំពីថ្ម។\n• កំណត់ម៉ាស៊ីនអានសំឡេង ភាសា ល្បឿន កម្រិតសំឡេង សំឡេងជួង និងការរំញ័រ។"
+                        + "\n\nភាពងាយស្រួលប្រើ\nកម្មវិធីនេះរៀបចំឡើងដើម្បីជួយអ្នកដែលពឹងផ្អែកលើព័ត៌មានជាសំឡេង និងកម្មវិធីអានអេក្រង់។ ភាសា និងសំឡេងដែលអាចប្រើបាន អាស្រ័យលើម៉ាស៊ីន TTS ដែលបានដំឡើង និងជ្រើសរើសនៅលើទូរស័ព្ទ។"
+                        + "\n\nផលិតនៅកម្ពុជា • ឆ្នាំ ២០២៦\n© Kula។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
