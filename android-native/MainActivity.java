@@ -49,7 +49,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends BridgeActivity {
 
-    public static final String APP_VERSION_NAME = "1.24";
+    public static final String APP_VERSION_NAME = "1.25";
     public static final String APP_BRAND_NAME = "Talking Clock Date Reminder by Kula";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
@@ -2250,7 +2250,7 @@ public class MainActivity extends BridgeActivity {
             autoApplyAndSave();
             Toast.makeText(this, backgroundEnabled
                     ? s("Background mode ON. Scheduled announcements and reminders are enabled.", "បានបើក Background។ ការប្រកាស និងការរំលឹកតាមកាលវិភាគត្រូវបានបើក។")
-                    : s("Background mode OFF. Scheduled announcements and reminders are paused.", "បានបិទ Background។ ការប្រកាស និងការរំលឹកតាមកាលវិភាគត្រូវបានផ្អាក។"), Toast.LENGTH_LONG).show();
+                    : s("Background mode OFF. Persistent background mode is disabled; scheduled alarms and reminders continue.", "បានបិទ Background។ សេវាផ្ទៃខាងក្រោយជាប់លាប់ត្រូវបានបិទ ប៉ុន្តែម៉ោងរោទ៍ និងការរំលឹកតាមកាលវិភាគនៅតែដំណើរការ។"), Toast.LENGTH_LONG).show();
         });
 
         btnVolumeStream.setOnClickListener(v -> {
