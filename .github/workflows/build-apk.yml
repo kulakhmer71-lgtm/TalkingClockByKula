@@ -88,7 +88,8 @@ jobs:
           test -s android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
           grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
           grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/app/talkingclock/MainActivity.java
-          echo "Background toggle key is present in both compiled Java sources."
+          grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
+          echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
 
       - name: Verify custom alarm and chime sources
         run: |
@@ -112,8 +113,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 26
-          target_name = "1.16"
+          target_code = 27
+          target_name = "1.17"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -284,9 +285,9 @@ jobs:
           fi
           test -n "$APK" && test -f "$APK"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='26'"
-          echo "$BADGING" | grep -F "versionName='1.16'"
-          echo "Verified package metadata is versionCode 26 / versionName 1.16."
+          echo "$BADGING" | grep -F "versionCode='27'"
+          echo "$BADGING" | grep -F "versionName='1.17'"
+          echo "Verified package metadata is versionCode 27 / versionName 1.17."
 
       - name: Rename Release APK with creator, version, and release
         run: |
@@ -310,6 +311,6 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Talking Clock Date Reminder by Kula v1.16
+          name: Talking Clock Date Reminder by Kula v1.17
           path: android/app/build/outputs/apk/release/Talking_Clock_Date_Reminder_by_Kula_v*_release.apk
           if-no-files-found: error
