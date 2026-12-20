@@ -530,7 +530,14 @@ public class TimeAudioPlayer {
      * and must follow Alarm or Media volume independently of Accessibility.
      */
     private AudioAttributes buildPhoneTtsAudioAttributes() {
-        return buildAudioAttributesForContext(this.context);
+        // Keep the selected Alarm/Media usage so Android applies the chosen
+        // volume control, but do not force the audibility-enforced speaker
+        // route. That flag can bypass normal stereo routing on some devices.
+        String streamMode = getSelectedVolumeStream(this.context);
+        return new AudioAttributes.Builder()
+                .setUsage(resolveUsageType(streamMode))
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
     }
 
     private void requestFocusForContext(Context ctx) {
