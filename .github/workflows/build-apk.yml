@@ -130,6 +130,13 @@ jobs:
           reminder_end = receiver.index("public static void cancelCustomTtsReminder(", reminder_start)
           reminder_scheduler = receiver[reminder_start:reminder_end]
           assert "KEY_BACKGROUND_ENABLED" not in reminder_scheduler, "Custom TTS reminders must remain scheduled when Background is OFF"
+          battery_start = receiver.index("public static void ensureBatteryMonitoringRegistered(")
+          battery_end = receiver.index("private static boolean isScreenStopAction(", battery_start)
+          battery_setup = receiver[battery_start:battery_end]
+          assert "KEY_BACKGROUND_ENABLED" not in battery_setup, "Battery reminders must remain enabled when Background is OFF"
+          assert "delayMinutes <= 5" not in receiver, "Custom alarms must not be dropped after a 5-minute delivery delay"
+          assert "customAlarmLastFired_" in receiver, "Custom alarm daily duplicate protection is missing"
+          assert "loadCustomAlarms(prefs)" in receiver[receiver.index("private static boolean isPeriodicCoincidingWithAlarm("):receiver.index("@Override", receiver.index("private static boolean isPeriodicCoincidingWithAlarm("))], "Periodic collision check must include custom alarms"
           print("Verified: Background OFF retains all scheduled alarms and custom TTS reminders; exact-alarm permission grant triggers rescheduling.")
           PY
 
@@ -139,15 +146,17 @@ jobs:
           RECEIVER="android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java"
           SERVICE="android/app/src/main/java/com/app/talkingclock/TalkingClockForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          grep -q 'APP_VERSION_NAME = "1.24"' "$MAIN"
+          grep -q 'APP_VERSION_NAME = "1.25"' "$MAIN"
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
+          grep -q 'if (ACTIVE_PLAYBACK_REQUESTS.get() <= 0)' "$SERVICE"
+          ! grep -q 'ACTIVE_PLAYBACK_REQUESTS.set(0)' "$SERVICE"
           grep -q 'TalkingClockForegroundService.stopService(context.getApplicationContext())' "$RECEIVER"
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' "$MANIFEST"
           grep -q 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' "$MANIFEST"
           grep -q 'android:foregroundServiceType="mediaPlayback"' "$MANIFEST"
-          echo "Verified v1.24 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
+          echo "Verified v1.25 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
 
       - name: Verify custom alarm and chime sources
         run: |
@@ -171,8 +180,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 34
-          target_name = "1.24"
+          target_code = 35
+          target_name = "1.25"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -343,9 +352,9 @@ jobs:
           fi
           test -n "$APK" && test -f "$APK"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='33'"
-          echo "$BADGING" | grep -F "versionName='1.24'"
-          echo "Verified package metadata is versionCode 34 / versionName 1.24."
+          echo "$BADGING" | grep -F "versionCode='35'"
+          echo "$BADGING" | grep -F "versionName='1.25'"
+          echo "Verified package metadata is versionCode 35 / versionName 1.25."
 
       - name: Rename Release APK with creator, version, and release
         run: |
@@ -369,6 +378,6 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Talking Clock Date Reminder by Kula v1.24
+          name: Talking Clock Date Reminder by Kula v1.25
           path: android/app/build/outputs/apk/release/Talking_Clock_Date_Reminder_by_Kula_v*_release.apk
           if-no-files-found: error
