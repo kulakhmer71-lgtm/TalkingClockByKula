@@ -469,6 +469,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             ensureBatteryMonitoringRegistered(appCtx);
         }
 
+        // Re-arm the next aligned interval immediately, before any TTS/audio work.
+        // This keeps the 15/30/45/60-minute cycle independent of playback success
+        // and independent of the in-app Background toggle.
         if (interval > 0 && !isScreenStopAction(action) && !ACTION_SCHEDULED_DATE.equals(action) && !ACTION_CUSTOM_TTS_REMINDER.equals(action)) {
             scheduleNextAlarm(appCtx, interval);
         }
@@ -1221,6 +1224,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             next.add(Calendar.MINUTE, intervalMinutes);
         }
 
+        android.util.Log.i("ClockAlarmReceiver",
+                "Next periodic announcement scheduled for " + next.getTime() + " (interval=" + intervalMinutes + " minutes).");
         scheduleTrigger(appCtx, am, next.getTimeInMillis(), pi);
     }
 
