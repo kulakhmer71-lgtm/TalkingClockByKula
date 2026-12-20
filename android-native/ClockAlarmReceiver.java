@@ -82,6 +82,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static PowerManager.WakeLock activeAlarmWakeLock;
     private static BroadcastReceiver activeScreenReceiver;
     private static Context activeScreenReceiverContext;
+    private static boolean activeAlarmStartedWithScreenOn;
+    private static final long ALARM_REPEAT_GAP_MS = 700L;
 
     private static final Object BATTERY_LOCK = new Object();
     private static BroadcastReceiver dynamicBatteryReceiver;
@@ -1130,6 +1132,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
             activeScreenReceiver = null;
             activeScreenReceiverContext = null;
+            activeAlarmStartedWithScreenOn = false;
 
             if (activeAlarmWakeLock != null) {
                 releaseWakeLock(activeAlarmWakeLock);
@@ -1152,7 +1155,17 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     if (intent == null) {
                         return;
                     }
-                    if (isScreenStopAction(intent.getAction())) {
+                    String action = intent.getAction();
+                    if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                        // Locking the display stops an alarm only when it began
+                        // while the display was already on.
+                        boolean shouldStop;
+                        synchronized (ALARM_LOCK) {
+                            shouldStop = activeAlarmStartedWithScreenOn;
+                        }
+                        if (shouldStop) stopActiveCustomAlarm();
+                    } else if (isScreenStopAction(action)) {
+                        // Preserve the existing wake/unlock-to-stop behavior.
                         stopActiveCustomAlarm();
                     }
                 }
@@ -1189,51 +1202,46 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
         final String selectedAlarm = alarmSound;
 
-        final long startMs = System.currentTimeMillis();
-        final long endMs = startMs + ONE_MINUTE_MS;
         final Handler handler = new Handler(Looper.getMainLooper());
         final TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
+        PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
+        final boolean startedWithScreenOn = pm != null
+                && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH
+                    ? pm.isInteractive() : pm.isScreenOn());
 
         synchronized (ALARM_LOCK) {
             activeAlarmHandler = handler;
             activeAlarmPlayer = player;
             activeAlarmWakeLock = wakeLock;
             activeScreenReceiverContext = appCtx;
+            activeAlarmStartedWithScreenOn = startedWithScreenOn;
         }
 
         registerScreenStopReceiver(appCtx);
 
-        final Runnable finishTask = ClockAlarmReceiver::stopActiveCustomAlarm;
-
-        final Runnable cycleTask = new Runnable() {
-            @Override
-            public void run() {
-                synchronized (ALARM_LOCK) {
-                    if (activeAlarmHandler != handler) {
-                        return;
-                    }
-                }
-
-                long now = System.currentTimeMillis();
-                if (now >= endMs) {
-                    finishTask.run();
-                    return;
-                }
-
-                player.playAlarmTwiceThenSpeakTime(appCtx, selectedAlarm, is24h, true, speechStyle, false, null);
-
-                long nextMs = System.currentTimeMillis() + CYCLE_INTERVAL_MS;
-                if (nextMs < endMs) {
-                    handler.postDelayed(this, CYCLE_INTERVAL_MS);
-                } else {
-                    long waitFinal = Math.max(0L, endMs - System.currentTimeMillis());
-                    handler.postDelayed(finishTask, waitFinal);
-                }
+        final Runnable[] repeatToneTask = new Runnable[1];
+        repeatToneTask[0] = () -> {
+            synchronized (ALARM_LOCK) {
+                if (activeAlarmHandler != handler) return;
             }
+            player.playAlarmTone(appCtx, selectedAlarm, () -> {
+                synchronized (ALARM_LOCK) {
+                    if (activeAlarmHandler != handler) return;
+                }
+                handler.postDelayed(repeatToneTask[0], ALARM_REPEAT_GAP_MS);
+            });
         };
 
-        handler.postDelayed(finishTask, ONE_MINUTE_MS);
-        handler.post(cycleTask);
+        // Play the chosen alarm sound twice, then announce the time once.
+        // After the announcement, repeat only the alarm sound at a steady pace
+        // until the user stops it using the existing screen/power behavior.
+        player.playAlarmTwiceThenSpeakTime(appCtx, selectedAlarm, is24h, true,
+                speechStyle, false, () -> {
+                    synchronized (ALARM_LOCK) {
+                        if (activeAlarmHandler != handler) return;
+                    }
+                    handler.postDelayed(repeatToneTask[0], ALARM_REPEAT_GAP_MS);
+                });
     }
 
     private static boolean isWithinActiveWindow(boolean activeWindow, int startHour, int endHour) {
