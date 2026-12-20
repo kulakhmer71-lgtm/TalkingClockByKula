@@ -474,18 +474,23 @@ public class MainActivity extends BridgeActivity {
     private void startPermissionSetupIfNeeded() {
         if (isFinishing()) return;
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        if (prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false)) return;
+        boolean setupDone = prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false);
+        boolean notificationMissing = !PermissionHelper.hasNotificationPermission(this);
+        boolean exactAlarmMissing = !PermissionHelper.canScheduleExactAlarms(this);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && !PermissionHelper.hasNotificationPermission(this)) {
+        // Re-check required permissions on every launch. If the user previously
+        // skipped Exact Alarm, offer the setup again instead of silently stopping.
+        if (setupDone && !notificationMissing && !exactAlarmMissing) return;
+
+        if (notificationMissing) {
             new AlertDialog.Builder(this)
                     .setTitle(s("Allow notifications", "អនុញ្ញាតការជូនដំណឹង"))
                     .setMessage(s("Talking Clock uses notifications to keep alarm and reminder information visible. Allow this permission?",
                             "Talking Clock ប្រើការជូនដំណឹង ដើម្បីបង្ហាញព័ត៌មាន Alarm និង Reminder។ តើអ្នកអនុញ្ញាតទេ?"))
                     .setPositiveButton(s("Allow", "អនុញ្ញាត"), (d, w) ->
                             PermissionHelper.requestRuntimePermissionsIfNeeded(this))
-                    .setNegativeButton(s("Don't allow", "កុំអនុញ្ញាត"), (d, w) -> finishPermissionSetup())
-                    .setOnCancelListener(d -> finishPermissionSetup())
+                    .setNegativeButton(s("Continue", "បន្ត"), (d, w) -> showExactAlarmPermissionStep())
+                    .setOnCancelListener(d -> showExactAlarmPermissionStep())
                     .show();
             return;
         }
@@ -539,12 +544,15 @@ public class MainActivity extends BridgeActivity {
         if (prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false)) return;
         int state = prefs.getInt(PREF_PERMISSION_SETUP_STATE, 0);
         if (state == 3) {
+            // Android Settings has returned. Re-check the actual grant; if it is
+            // still missing, show the Exact Alarm step again rather than ending setup.
             if (PermissionHelper.canScheduleExactAlarms(this)) {
                 showBatteryPermissionStep();
             } else {
-                finishPermissionSetup();
+                showExactAlarmPermissionStep();
             }
         } else if (state == 5) {
+            // Battery exemption is optional; finish after the user returns.
             finishPermissionSetup();
         }
     }
@@ -806,34 +814,28 @@ public class MainActivity extends BridgeActivity {
         final boolean batOk = PermissionHelper.isBatteryUnrestricted(this);
 
         String okStr = s("Allowed", "បានអនុញ្ញាត");
-        String needStr = s("Not Allowed", "មិនទាន់អនុញ្ញាត");
+        String needStr = s("Not allowed", "មិនទាន់អនុញ្ញាត");
+        String optionalStr = s("Optional", "ជាជម្រើស");
 
         String msg = s("Notifications: ", "ការជូនដំណឹង (Notifications): ") + (notifOk ? okStr : needStr) + "\n"
                 + s("Alarms & reminders: ", "ម៉ោងរោទ៍ និងការរំលឹក (Alarms & reminders): ") + (exactOk ? okStr : needStr) + "\n"
-                + s("Unrestricted Battery: ", "ថ្មមិនជាប់កំណត់ (Unrestricted Battery): ") + (batOk ? okStr : needStr);
+                + s("Unrestricted Battery: ", "ថ្មមិនជាប់កំណត់ (Unrestricted Battery): ") + (batOk ? okStr : optionalStr)
+                + "\n\n"
+                + s("Press the button below to check and guide you through each permission in order.",
+                        "ចុចប៊ូតុងខាងក្រោម ដើម្បីពិនិត្យ និងណែនាំអនុញ្ញាតសិទ្ធិម្ដងមួយៗតាមលំដាប់។");
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle(s("Reminder & Battery Permission Helper", "ជំនួយការពិនិត្យសិទ្ធិ Reminder និង Battery"));
-        b.setMessage(msg);
-
-        if (!notifOk) {
-            b.setPositiveButton(s("Allow Notifications", "អនុញ្ញាត Notification"), (d, w) ->
-                    PermissionHelper.requestRuntimePermissionsIfNeeded(this));
-        } else if (!exactOk) {
-            b.setPositiveButton(s("Open Alarms & Reminders", "បើក Alarms & reminders"), (d, w) ->
-                    PermissionHelper.openExactAlarmSettings(this));
-        } else if (!batOk) {
-            b.setPositiveButton(s("Allow Unrestricted Battery", "បើក Unrestricted Battery"), (d, w) ->
-                    PermissionHelper.openBatterySettings(this));
-        } else {
-            b.setPositiveButton(s("App Settings", "ការកំណត់កម្មវិធី"), (d, w) ->
-                    PermissionHelper.openAppDetailsSettings(this));
-        }
-
-        b.setNeutralButton(s("Battery Settings", "កំណត់ថ្ម"), (d, w) ->
-                PermissionHelper.openBatterySettings(this));
-        b.setNegativeButton(s("Close", "បិទ"), null);
-        b.show();
+        new AlertDialog.Builder(this)
+                .setTitle(s("Set up all app permissions", "រៀបចំសិទ្ធិកម្មវិធីទាំងអស់"))
+                .setMessage(msg)
+                .setPositiveButton(s("Start permission setup", "ចាប់ផ្ដើមរៀបចំសិទ្ធិ"), (d, w) -> {
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                            .putBoolean(PREF_PERMISSION_SETUP_DONE, false)
+                            .putInt(PREF_PERMISSION_SETUP_STATE, 0)
+                            .apply();
+                    startPermissionSetupIfNeeded();
+                })
+                .setNegativeButton(s("Close", "បិទ"), null)
+                .show();
     }
 
     @Override
@@ -864,11 +866,9 @@ public class MainActivity extends BridgeActivity {
             SharedPreferences permissionPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
             if (!permissionPrefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false)
                     && permissionPrefs.getInt(PREF_PERMISSION_SETUP_STATE, 0) == 0) {
-                if (PermissionHelper.hasNotificationPermission(this)) {
-                    showExactAlarmPermissionStep();
-                } else {
-                    finishPermissionSetup();
-                }
+                // Continue the sequence after the runtime permission dialog whether
+                // the user grants or denies Notifications.
+                showExactAlarmPermissionStep();
             }
             if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
                 applyLanguageAndValues();
