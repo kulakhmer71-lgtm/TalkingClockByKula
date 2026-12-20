@@ -502,7 +502,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        int interval = prefs.getInt(KEY_INTERVAL, 0);
+        int interval = prefs.getInt(KEY_INTERVAL, 60);
         boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
         int dateTimesPerDay = Math.max(0, Math.min(4, prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
         int dateStartHour = Math.max(0, Math.min(23, prefs.getInt(KEY_DATE_SCHEDULE_HOUR, 8)));
@@ -1289,24 +1289,15 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
+        // Schedule relative to now: the first announcement happens only after
+        // one complete selected interval, never immediately on app launch.
         long nowMs = System.currentTimeMillis();
-        Calendar next = Calendar.getInstance();
-        next.setTimeInMillis(nowMs);
-        next.set(Calendar.SECOND, 0);
-        next.set(Calendar.MILLISECOND, 0);
-
-        int curMin = next.get(Calendar.MINUTE);
-        int rem = curMin % intervalMinutes;
-        int addMins = (rem == 0) ? intervalMinutes : (intervalMinutes - rem);
-        next.add(Calendar.MINUTE, addMins);
-
-        while (next.getTimeInMillis() <= nowMs + 500L) {
-            next.add(Calendar.MINUTE, intervalMinutes);
-        }
+        long triggerAt = nowMs + intervalMinutes * 60_000L;
 
         android.util.Log.i("ClockAlarmReceiver",
-                "Next periodic announcement scheduled for " + next.getTime() + " (interval=" + intervalMinutes + " minutes).");
-        scheduleTrigger(appCtx, am, next.getTimeInMillis(), pi);
+                "Next periodic announcement scheduled for " + new java.util.Date(triggerAt)
+                        + " (interval=" + intervalMinutes + " minutes, relative delay).");
+        scheduleTrigger(appCtx, am, triggerAt, pi);
     }
 
     public static void cancelAlarm(Context context) {
