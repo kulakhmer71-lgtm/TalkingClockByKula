@@ -507,6 +507,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
 
         int interval = prefs.getInt(KEY_INTERVAL, 60);
+        android.util.Log.i("ClockAlarmReceiver",
+                "Received action=" + action + ", backgroundMode=" + backgroundEnabled
+                        + ", intervalMinutes=" + interval + ". Scheduled alarms are independent of Background Mode.");
         boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
         int dateTimesPerDay = Math.max(0, Math.min(24, prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
         int dateStartHour = Math.max(0, Math.min(23, prefs.getInt(KEY_DATE_SCHEDULE_HOUR, 8)));
