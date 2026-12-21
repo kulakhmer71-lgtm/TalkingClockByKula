@@ -1289,14 +1289,29 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        // Schedule relative to now: the first announcement happens only after
-        // one complete selected interval, never immediately on app launch.
+        // Align periodic announcements to wall-clock boundaries, not to the
+        // time this receiver happened to run. For a 60-minute interval this
+        // means every hour at HH:00; a late delivery will not shift later cycles.
         long nowMs = System.currentTimeMillis();
-        long triggerAt = nowMs + intervalMinutes * 60_000L;
+        Calendar next = Calendar.getInstance();
+        next.setTimeInMillis(nowMs);
+        next.set(Calendar.SECOND, 0);
+        next.set(Calendar.MILLISECOND, 0);
+
+        int safeInterval = Math.max(1, Math.min(1440, intervalMinutes));
+        int minuteOfDay = next.get(Calendar.HOUR_OF_DAY) * 60
+                + next.get(Calendar.MINUTE);
+        int remainder = minuteOfDay % safeInterval;
+        int minutesToNextBoundary = safeInterval - remainder;
+        if (minutesToNextBoundary <= 0) {
+            minutesToNextBoundary = safeInterval;
+        }
+        next.add(Calendar.MINUTE, minutesToNextBoundary);
+        long triggerAt = next.getTimeInMillis();
 
         android.util.Log.i("ClockAlarmReceiver",
                 "Next periodic announcement scheduled for " + new java.util.Date(triggerAt)
-                        + " (interval=" + intervalMinutes + " minutes, relative delay).");
+                        + " (interval=" + safeInterval + " minutes, wall-clock aligned).");
         scheduleTrigger(appCtx, am, triggerAt, pi);
     }
 
