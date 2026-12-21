@@ -207,6 +207,8 @@ public class MainActivity extends BridgeActivity {
     private Button btnBackgroundActivity;
     private TextView lblBackgroundMode;
     private Button btnBackgroundMode;
+    private TextView lblDiagnosticLog;
+    private Button btnDiagnosticLog;
 
     private TextView lblVolumeStream;
     private Button btnVolumeStream;
@@ -862,6 +864,28 @@ public class MainActivity extends BridgeActivity {
         return s("Action needed for stability (Tap to fix)", "ត្រូវការបើកសិទ្ធិបន្ថែមដើម្បីស្ថិរភាព (ចុចដើម្បីរៀបចំ)");
     }
 
+    private void showDiagnosticLogDialog() {
+        String log = ClockAlarmReceiver.getDiagnostics(this);
+        SharedPreferences p = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE);
+        String status = s("Current status: ", "ស្ថានភាពបច្ចុប្បន្ន៖ ")
+                + "Background Mode=" + (backgroundEnabled ? "ON" : "OFF")
+                + ", interval=" + p.getInt(ClockAlarmReceiver.KEY_INTERVAL, 60) + " min\\n\\n";
+        String body = status + ((log == null || log.trim().isEmpty())
+                ? s("No events recorded yet. Check again after the next scheduled time.", "មិនទាន់មានកំណត់ហេតុទេ។ សូមពិនិត្យម្ដងទៀតក្រោយម៉ោងកំណត់បន្ទាប់។")
+                : log);
+        new AlertDialog.Builder(this)
+                .setTitle(s("Diagnostic Log", "កំណត់ហេតុពិនិត្យបញ្ហា"))
+                .setMessage(body)
+                .setPositiveButton(s("Close", "បិទ"), null)
+                .setNeutralButton(s("Copy Log", "ចម្លងកំណត់ហេតុ"), (d, which) -> {
+                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Talking Clock diagnostic log", body));
+                        Toast.makeText(this, s("Log copied.", "បានចម្លងកំណត់ហេតុ។"), Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
+    }
+
     private void showPermissionHelperDialog() {
         final boolean notifOk = PermissionHelper.hasNotificationPermission(this);
         final boolean exactOk = PermissionHelper.canScheduleExactAlarms(this);
@@ -1364,6 +1388,10 @@ public class MainActivity extends BridgeActivity {
         SelectorField fBackground = addSettingBox(settingsBody);
         lblBackgroundMode = fBackground.label;
         btnBackgroundMode = fBackground.button;
+
+        SelectorField fDiagnostic = addSettingBox(settingsBody);
+        lblDiagnosticLog = fDiagnostic.label;
+        btnDiagnosticLog = fDiagnostic.button;
 
         SelectorField fVolStream = addSettingBox(settingsBody);
         lblVolumeStream = fVolStream.label;
@@ -2333,6 +2361,8 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnBackgroundMode, backgroundEnabled
                 ? s("ON — background operation enabled", "បើក — អនុញ្ញាតការដំណើរការផ្ទៃខាងក្រោយ")
                 : s("OFF — alarms and reminders remain active", "បិទ — ម៉ោងរោទ៍ និងការរំលឹកនៅតែដំណើរការ"));
+        lblDiagnosticLog.setText(s("Diagnostic Log", "កំណត់ហេតុពិនិត្យបញ្ហា"));
+        setOptionButtonText(btnDiagnosticLog, s("View / Copy Log", "មើល / ចម្លងកំណត់ហេតុ"));
 
         lblVolumeStream.setText(s("Audio Volume", "កម្រិតសំឡេង"));
         setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
@@ -2520,6 +2550,7 @@ public class MainActivity extends BridgeActivity {
         btnPermissionHelper.setOnClickListener(v -> showPermissionHelperDialog());
 
         btnBackgroundActivity.setOnClickListener(v -> openBackgroundActivitySettings());
+        btnDiagnosticLog.setOnClickListener(v -> showDiagnosticLogDialog());
 
         btnBackgroundMode.setOnClickListener(v -> {
             backgroundEnabled = !backgroundEnabled;
