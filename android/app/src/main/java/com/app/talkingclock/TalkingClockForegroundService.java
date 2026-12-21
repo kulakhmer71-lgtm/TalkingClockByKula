@@ -86,6 +86,7 @@ public class TalkingClockForegroundService extends Service {
         createNotificationChannel();
         // Promote immediately: Android requires this shortly after startForegroundService().
         startForeground(NOTIFICATION_ID, buildNotification());
+        ClockAlarmReceiver.addDiagnostic(this, "BACKGROUND SERVICE CREATED and promoted to foreground.");
     }
 
     @Override
@@ -95,11 +96,13 @@ public class TalkingClockForegroundService extends Service {
         boolean backgroundEnabled = getSharedPreferences(
                 ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
+        ClockAlarmReceiver.addDiagnostic(this, "BACKGROUND SERVICE STARTED backgroundMode=" + backgroundEnabled + ", restartPolicy=" + (backgroundEnabled ? "START_STICKY" : "START_NOT_STICKY"));
         return backgroundEnabled ? START_STICKY : START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        ClockAlarmReceiver.addDiagnostic(this, "BACKGROUND SERVICE DESTROYED.");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE);
         } else {
@@ -150,8 +153,8 @@ public class TalkingClockForegroundService extends Service {
                 .setContentTitle("Talking Clock background service")
                 .setContentText(getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
                         .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true)
-                        ? "Background mode is ON; scheduled announcements are enabled."
-                        : "Active while an announcement is playing.")
+                        ? "Talking Clock is running in the background. Scheduled announcements are enabled."
+                        : "Talking Clock is active while an announcement is playing.")
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentIntent(pendingIntent)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
