@@ -514,6 +514,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         boolean dateScheduleEnabled = prefs.getBoolean(KEY_DATE_SCHEDULE_ENABLED, false);
         int dateScheduleDaysMask = prefs.getInt(KEY_DATE_SCHEDULE_DAYS_MASK, 0) & 0x7F;
         String dateScheduleManualTimes = prefs.getString(KEY_DATE_SCHEDULE_MANUAL_TIMES, "");
+        boolean dateScheduleHasTimes = "manual".equals(prefs.getString(KEY_DATE_SCHEDULE_MODE, "auto"))
+                ? (dateScheduleManualTimes != null && !dateScheduleManualTimes.trim().isEmpty())
+                : dateTimesPerDay > 0;
         boolean hasEnabledCustomReminders = hasEnabledCustomReminders(prefs);
         boolean hasEnabledBatteryReminders = hasEnabledBatteryReminders(prefs);
 
@@ -546,7 +549,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                         && AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action))) {
                 if (interval > 0) scheduleNextAlarm(appCtx, interval);
                 scheduleAllCustomAlarms(appCtx);
-                if (dateScheduleEnabled && dateTimesPerDay > 0 && dateScheduleDaysMask != 0) {
+                if (dateScheduleEnabled && dateScheduleHasTimes && dateScheduleDaysMask != 0) {
                     scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay, dateScheduleDaysMask, "manual".equals(prefs.getString(KEY_DATE_SCHEDULE_MODE, "auto")) ? dateScheduleManualTimes : "");
                 } else {
                     cancelDateAnnouncement(appCtx);
@@ -567,7 +570,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     scheduleNextAlarm(appCtx, interval);
                 }
                 scheduleAllCustomAlarms(appCtx);
-                if (dateTimesPerDay > 0) {
+                if (dateScheduleEnabled && dateScheduleHasTimes && dateScheduleDaysMask != 0) {
                     scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay, dateScheduleDaysMask, "manual".equals(prefs.getString(KEY_DATE_SCHEDULE_MODE, "auto")) ? dateScheduleManualTimes : "");
                 } else {
                     cancelDateAnnouncement(appCtx);
@@ -578,7 +581,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
 
             if (ACTION_SCHEDULED_DATE.equals(action)) {
-                if (dateScheduleEnabled && dateTimesPerDay > 0 && dateScheduleDaysMask != 0) {
+                if (dateScheduleEnabled && dateScheduleHasTimes && dateScheduleDaysMask != 0) {
                     scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay, dateScheduleDaysMask);
                     boolean chimeEnabled = prefs.getBoolean(KEY_CHIME, true);
                     boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
