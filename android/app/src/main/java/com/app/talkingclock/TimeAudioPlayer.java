@@ -146,7 +146,13 @@ public class TimeAudioPlayer {
         diagnosticListener = listener;
     }
 
+    private void recordPlaybackEvent(String message) {
+        Context app = context;
+        if (app != null && message != null) ClockAlarmReceiver.addDiagnostic(app, "AUDIO " + message);
+    }
+
     private void reportDiagnostic(String message, boolean isError) {
+        recordPlaybackEvent("ERROR " + message);
         OnDiagnosticListener listener = diagnosticListener;
         if (listener == null || message == null || message.trim().isEmpty()) {
             return;
@@ -1182,6 +1188,7 @@ public class TimeAudioPlayer {
                     return;
                 }
                 if (status != TextToSpeech.SUCCESS || ttsEngine == null) {
+                    recordPlaybackEvent("TTS INIT FAILED status=" + status);
                     reportDiagnostic("Text-to-speech engine initialization failed (status=" + status + ")", true);
                     if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
                         defaultEngineFallbackAttempted[0] = true;
@@ -1217,16 +1224,19 @@ public class TimeAudioPlayer {
                 ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override
                     public void onStart(String utteranceId) {
+                        recordPlaybackEvent("TTS PLAYBACK STARTED utteranceId=" + utteranceId);
                     }
 
                     @Override
                     public void onDone(String utteranceId) {
+                        recordPlaybackEvent("TTS PLAYBACK COMPLETED utteranceId=" + utteranceId);
                         mainHandler.post(finishTts);
                     }
 
                     @Override
                     @SuppressWarnings("deprecation")
                     public void onError(String utteranceId) {
+                        recordPlaybackEvent("TTS PLAYBACK FAILED utteranceId=" + utteranceId);
                         reportDiagnostic("Text-to-speech playback failed", true);
                         mainHandler.post(finishTts);
                     }
@@ -1252,8 +1262,11 @@ public class TimeAudioPlayer {
                 }
 
                 if (speakRes != TextToSpeech.SUCCESS) {
+                    recordPlaybackEvent("TTS REQUEST REJECTED status=" + speakRes);
                     reportDiagnostic("Text-to-speech request was rejected (status=" + speakRes + ")", true);
                     finishTts.run();
+                } else {
+                    recordPlaybackEvent("TTS REQUEST ACCEPTED language=" + language + ", engine=" + (selectedEnginePkg == null ? "system-default" : selectedEnginePkg));
                 }
                 }
             };
@@ -1652,7 +1665,10 @@ public class TimeAudioPlayer {
                     }
                 };
 
-                active.setOnCompletionListener(player -> advanceNext.run());
+                active.setOnCompletionListener(player -> {
+                    recordPlaybackEvent("TIME VOICE ASSET COMPLETED " + currentPath);
+                    advanceNext.run();
+                });
 
                 active.setOnErrorListener((player, what, extra) -> {
                     String error = "MP error (" + what + "/" + extra + ") on " + currentPath;
@@ -1682,6 +1698,7 @@ public class TimeAudioPlayer {
                     if (idx == 0) {
                         triggerStrongOneShotVibrateIfEnabled(ctx, vibrateDurationMs);
                     }
+                    recordPlaybackEvent("TIME VOICE ASSET STARTED " + currentPath);
                     active.start();
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
@@ -1734,6 +1751,7 @@ public class TimeAudioPlayer {
 
                 final boolean[] completedOnce = {false};
                 mp.setOnCompletionListener(player -> {
+                    recordPlaybackEvent("TIME VOICE ASSET COMPLETED " + assetPath);
                     if (completedOnce[0]) return;
                     completedOnce[0] = true;
                     abandonFocusSafely();
@@ -1763,6 +1781,7 @@ public class TimeAudioPlayer {
                 });
 
                 triggerStrongOneShotVibrateIfEnabled(ctx, VIBRATE_DURATION_DEFAULT_MS);
+                recordPlaybackEvent("TIME VOICE ASSET STARTED " + assetPath);
                 mp.start();
             } catch (IOException | RuntimeException e) {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
