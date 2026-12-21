@@ -664,10 +664,28 @@ public class MainActivity extends BridgeActivity {
         scheduleCustomRemindersAlarm();
     }
 
+    private static final String PREF_BACKGROUND_ACTIVITY_REQUESTED = "background_activity_request_shown";
+
     private void openBackgroundActivitySettings() {
-        // Android/Samsung controls this separately from the in-app Background Mode.
-        // The app cannot reliably read or change Samsung's "Allow background activity"
-        // switch, so open this app's system App info page for the user to inspect it.
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        boolean requestShown = prefs.getBoolean(PREF_BACKGROUND_ACTIVITY_REQUESTED, false);
+
+        // On the first tap, ask Android to show its native battery-optimization
+        // exemption confirmation when the OS/device supports it. This is distinct
+        // from Samsung's own "Allow background activity" switch.
+        if (!requestShown) {
+            prefs.edit().putBoolean(PREF_BACKGROUND_ACTIVITY_REQUESTED, true).apply();
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    PermissionHelper.openBatterySettings(this);
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        // Later taps open this app's system App info page for manufacturer-specific
+        // background activity controls.
         try {
             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
             intent.setData(Uri.parse("package:" + getPackageName()));
