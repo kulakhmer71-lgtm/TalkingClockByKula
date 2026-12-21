@@ -106,7 +106,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static BroadcastReceiver activeScreenReceiver;
     private static Context activeScreenReceiverContext;
     private static boolean activeAlarmStartedWithScreenOn;
-    private static final long ALARM_REPEAT_GAP_MS = 700L;
+    private static final long ALARM_REPEAT_GAP_MS = 100L;
 
     private static final Object BATTERY_LOCK = new Object();
     private static BroadcastReceiver dynamicBatteryReceiver;
