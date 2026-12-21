@@ -203,6 +203,8 @@ public class MainActivity extends BridgeActivity {
     private TextView lblPermissionHelper;
     private Button btnPermissionHelper;
 
+    private TextView lblBackgroundActivity;
+    private Button btnBackgroundActivity;
     private TextView lblBackgroundMode;
     private Button btnBackgroundMode;
 
@@ -411,6 +413,8 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnAddBatteryReminder, true);
         applyTextViewTypeface(lblPermissionHelper, true);
         applyTextViewTypeface(btnPermissionHelper, true);
+        applyTextViewTypeface(lblBackgroundActivity, true);
+        applyTextViewTypeface(btnBackgroundActivity, true);
         applyTextViewTypeface(lblBackgroundMode, true);
         applyTextViewTypeface(btnBackgroundMode, true);
         applyTextViewTypeface(lblVolumeStream, true);
@@ -658,6 +662,26 @@ public class MainActivity extends BridgeActivity {
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
         scheduleCustomRemindersAlarm();
+    }
+
+    private void openBackgroundActivitySettings() {
+        // Android/Samsung controls this separately from the in-app Background Mode.
+        // The app cannot reliably read or change Samsung's "Allow background activity"
+        // switch, so open this app's system App info page for the user to inspect it.
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Throwable error) {
+            try {
+                Intent fallback = new Intent(Settings.ACTION_SETTINGS);
+                startActivity(fallback);
+            } catch (Throwable ignored) {
+                Toast.makeText(this,
+                        s("Unable to open Android settings.", "មិនអាចបើកការកំណត់ Android បានទេ។"),
+                        Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void openSettingsView() {
@@ -1314,6 +1338,10 @@ public class MainActivity extends BridgeActivity {
         SelectorField fPermHelper = addSettingBox(settingsBody);
         lblPermissionHelper = fPermHelper.label;
         btnPermissionHelper = fPermHelper.button;
+
+        SelectorField fBackgroundActivity = addSettingBox(settingsBody);
+        lblBackgroundActivity = fBackgroundActivity.label;
+        btnBackgroundActivity = fBackgroundActivity.button;
 
         SelectorField fBackground = addSettingBox(settingsBody);
         lblBackgroundMode = fBackground.label;
@@ -2279,7 +2307,11 @@ public class MainActivity extends BridgeActivity {
         lblPermissionHelper.setText(s("Alarm & Reminder Permissions", "សិទ្ធិម៉ោងរោទ៍ និងការរំលឹក"));
         setOptionButtonText(btnPermissionHelper, getPermissionHelperSummary());
 
-        lblBackgroundMode.setText(s("Background Operation", "ការដំណើរការនៅផ្ទៃខាងក្រោយ"));
+        lblBackgroundActivity.setText(s("Background Activity (Android)", "Background Activity (Android)"));
+        setOptionButtonText(btnBackgroundActivity,
+                s("Tap to check or allow in Android settings", "ចុចដើម្បីពិនិត្យ ឬអនុញ្ញាតក្នុងការកំណត់ Android"));
+
+        lblBackgroundMode.setText(s("Background Mode (App)", "Background Mode (កម្មវិធី)"));
         setOptionButtonText(btnBackgroundMode, backgroundEnabled
                 ? s("ON — background operation enabled", "បើក — អនុញ្ញាតការដំណើរការផ្ទៃខាងក្រោយ")
                 : s("OFF — alarms and reminders remain active", "បិទ — ម៉ោងរោទ៍ និងការរំលឹកនៅតែដំណើរការ"));
@@ -2468,6 +2500,8 @@ public class MainActivity extends BridgeActivity {
         btnAddBatteryReminder.setOnClickListener(v -> showEditBatteryReminderDialog(-1, null));
 
         btnPermissionHelper.setOnClickListener(v -> showPermissionHelperDialog());
+
+        btnBackgroundActivity.setOnClickListener(v -> openBackgroundActivitySettings());
 
         btnBackgroundMode.setOnClickListener(v -> {
             backgroundEnabled = !backgroundEnabled;
