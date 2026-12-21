@@ -27,6 +27,25 @@ import java.util.Set;
 public class ClockAlarmReceiver extends BroadcastReceiver {
 
     public static final String PREFS_NAME = "TalkingClockPrefs";
+    private static final String KEY_DIAGNOSTIC_LOG = "diagnosticLog";
+
+    public static synchronized void addDiagnostic(Context context, String message) {
+        if (context == null || message == null) return;
+        try {
+            SharedPreferences p = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String old = p.getString(KEY_DIAGNOSTIC_LOG, "");
+            String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(new java.util.Date());
+            String[] rows = (old + stamp + " | " + message + "\n").split("\n");
+            StringBuilder keep = new StringBuilder();
+            for (int i = Math.max(0, rows.length - 80); i < rows.length; i++) if (!rows[i].isEmpty()) keep.append(rows[i]).append("\n");
+            p.edit().putString(KEY_DIAGNOSTIC_LOG, keep.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    public static String getDiagnostics(Context context) {
+        if (context == null) return "";
+        return context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_DIAGNOSTIC_LOG, "");
+    }
 
     public static final String KEY_INTERVAL = "intervalMinutes";
     public static final String KEY_BACKGROUND_ENABLED = "backgroundEnabled";
@@ -510,6 +529,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         android.util.Log.i("ClockAlarmReceiver",
                 "Received action=" + action + ", backgroundMode=" + backgroundEnabled
                         + ", intervalMinutes=" + interval + ". Scheduled alarms are independent of Background Mode.");
+        addDiagnostic(appCtx, "ALARM RECEIVED action=" + action + ", backgroundMode=" + backgroundEnabled + ", intervalMinutes=" + interval);
         boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
         int dateTimesPerDay = Math.max(0, Math.min(24, prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
         int dateStartHour = Math.max(0, Math.min(23, prefs.getInt(KEY_DATE_SCHEDULE_HOUR, 8)));
@@ -1077,6 +1097,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                     android.util.Log.w("ClockAlarmReceiver",
                             "Exact alarm permission is not granted; installed an allow-while-idle fallback. Delivery may be delayed.");
+                    addDiagnostic(appCtx, "WARNING exact alarm permission missing; inexact fallback scheduled; delivery may be delayed.");
                 } else {
                     am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                 }
@@ -1087,6 +1108,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
                 android.util.Log.i("ClockAlarmReceiver",
                         "Exact alarm-clock trigger installed for " + new java.util.Date(triggerAt) + ".");
+                addDiagnostic(appCtx, "EXACT ALARM SCHEDULED for " + new java.util.Date(triggerAt));
                 return;
             }
 
@@ -1104,6 +1126,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     android.util.Log.w("ClockAlarmReceiver",
                             "Exact scheduling was rejected; installed an inexact allow-while-idle fallback.",
                             exactError);
+                    addDiagnostic(appCtx, "WARNING exact scheduling rejected; inexact fallback used: " + exactError);
                 } else {
                     am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                 }
@@ -1113,6 +1136,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
         } catch (Throwable error) {
             android.util.Log.e("ClockAlarmReceiver", "Unable to schedule alarm.", error);
+            addDiagnostic(appCtx, "ERROR unable to schedule alarm: " + error);
         }
     }
 
@@ -1343,6 +1367,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         android.util.Log.i("ClockAlarmReceiver",
                 "Next periodic announcement scheduled for " + new java.util.Date(triggerAt)
                         + " (interval=" + safeInterval + " minutes, wall-clock aligned).");
+        addDiagnostic(appCtx, "NEXT PERIODIC ALARM requested for " + new java.util.Date(triggerAt) + ", interval=" + safeInterval + " minutes.");
         scheduleTrigger(appCtx, am, triggerAt, pi);
     }
 
