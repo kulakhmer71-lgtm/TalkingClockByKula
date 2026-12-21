@@ -213,6 +213,12 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblDateMode;
     private Button btnDateMode;
+    private TextView lblDateScheduleEnabled;
+    private Button btnDateScheduleEnabled;
+    private TextView lblDateScheduleMode;
+    private Button btnDateScheduleMode;
+    private TextView lblDateScheduleDays;
+    private Button btnDateScheduleDays;
 
     private TextView lblCombineTimeDate;
     private Button btnCombineTimeDate;
@@ -277,6 +283,9 @@ public class MainActivity extends BridgeActivity {
     private int dateScheduleHour = 8;
     private int dateScheduleMinute = 0;
     private int dateScheduleTimesPerDay = 0;
+    private boolean dateScheduleEnabled = false;
+    private String dateScheduleMode = "auto";
+    private int dateScheduleDaysMask = 0;
     private boolean activeWindowEnabled = false;
     private int startHour = 5;
     private int endHour = 23;
@@ -964,7 +973,11 @@ public class MainActivity extends BridgeActivity {
         combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
         dateScheduleHour = Math.max(0, Math.min(23, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, 8)));
         dateScheduleMinute = Math.max(0, Math.min(55, (prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MINUTE, 0) / 5) * 5));
-        dateScheduleTimesPerDay = Math.max(0, Math.min(4, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
+        dateScheduleTimesPerDay = Math.max(0, Math.min(24, prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
+        dateScheduleEnabled = prefs.getBoolean(ClockAlarmReceiver.KEY_DATE_SCHEDULE_ENABLED, false);
+        dateScheduleMode = prefs.getString(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MODE, "auto");
+        if (!"manual".equals(dateScheduleMode)) dateScheduleMode = "auto";
+        dateScheduleDaysMask = prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_DAYS_MASK, 0) & 0x7F;
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
@@ -1010,6 +1023,9 @@ public class MainActivity extends BridgeActivity {
         ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_HOUR, dateScheduleHour);
         ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MINUTE, dateScheduleMinute);
         ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_TIMES_PER_DAY, dateScheduleTimesPerDay);
+        ed.putBoolean(ClockAlarmReceiver.KEY_DATE_SCHEDULE_ENABLED, dateScheduleEnabled);
+        ed.putString(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MODE, dateScheduleMode);
+        ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_DAYS_MASK, dateScheduleDaysMask);
         ed.putBoolean("activeWindowEnabled", activeWindowEnabled);
         ed.putInt("startHour", startHour);
         ed.putInt("endHour", endHour);
@@ -1312,6 +1328,16 @@ public class MainActivity extends BridgeActivity {
         lblDateMode = fDateMode.label;
         btnDateMode = fDateMode.button;
 
+        SelectorField fDateEnabled = addSettingBox(settingsBody);
+        lblDateScheduleEnabled = fDateEnabled.label;
+        btnDateScheduleEnabled = fDateEnabled.button;
+        SelectorField fDateScheduleMode = addSettingBox(settingsBody);
+        lblDateScheduleMode = fDateScheduleMode.label;
+        btnDateScheduleMode = fDateScheduleMode.button;
+        SelectorField fDateScheduleDays = addSettingBox(settingsBody);
+        lblDateScheduleDays = fDateScheduleDays.label;
+        btnDateScheduleDays = fDateScheduleDays.button;
+
         SelectorField fCombine = addSettingBox(settingsBody);
         lblCombineTimeDate = fCombine.label;
         btnCombineTimeDate = fCombine.button;
@@ -1589,6 +1615,38 @@ public class MainActivity extends BridgeActivity {
 
     private String formatMinuteOption(int m) {
         return isKm() ? (m + " នាទី") : String.format(Locale.US, "%02d min", m);
+    }
+
+    private String getDateScheduleDaysLabel() {
+        if (dateScheduleDaysMask == 0) return s("No days selected", "មិនទាន់ជ្រើសថ្ងៃណាមួយ");
+        String[] names = isKm()
+                ? new String[]{"អាទិត្យ", "ចន្ទ", "អង្គារ", "ពុធ", "ព្រហស្បតិ៍", "សុក្រ", "សៅរ៍"}
+                : new String[]{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < 7; i++) if ((dateScheduleDaysMask & (1 << i)) != 0) {
+            if (out.length() > 0) out.append(", ");
+            out.append(names[i]);
+        }
+        return out.toString();
+    }
+
+    private void showDateScheduleDaysDialog() {
+        String[] days = isKm()
+                ? new String[]{"ថ្ងៃអាទិត្យ", "ថ្ងៃចន្ទ", "ថ្ងៃអង្គារ", "ថ្ងៃពុធ", "ថ្ងៃព្រហស្បតិ៍", "ថ្ងៃសុក្រ", "ថ្ងៃសៅរ៍"}
+                : new String[]{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+        boolean[] checked = new boolean[7];
+        for (int i = 0; i < 7; i++) checked[i] = (dateScheduleDaysMask & (1 << i)) != 0;
+        new AlertDialog.Builder(this)
+                .setTitle(lblDateScheduleDays.getText())
+                .setMultiChoiceItems(days, checked, (dialog, which, isChecked) -> {
+                    if (isChecked) dateScheduleDaysMask |= (1 << which);
+                    else dateScheduleDaysMask &= ~(1 << which);
+                })
+                .setPositiveButton(s("Save", "រក្សាទុក"), (dialog, which) -> autoApplyAndSave())
+                .setNegativeButton(s("Cancel", "បោះបង់"), (dialog, which) -> {
+                    dateScheduleDaysMask = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                            .getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_DAYS_MASK, 0) & 0x7F;
+                }).show();
     }
 
     private String getDateScheduleTimesLabel(int times) {
@@ -2169,6 +2227,14 @@ public class MainActivity extends BridgeActivity {
 
         lblDateMode.setText(s("Date Announcement Format", "ទម្រង់ការប្រាប់ថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
+        lblDateScheduleEnabled.setText(s("Scheduled Date Announcements", "បើក/បិទការអានថ្ងៃខែឆ្នាំតាមកាលវិភាគ"));
+        setOptionButtonText(btnDateScheduleEnabled, dateScheduleEnabled ? onWord : offWord);
+        lblDateScheduleMode.setText(s("Date Schedule Mode", "របៀបកំណត់ពេលអានថ្ងៃខែឆ្នាំ"));
+        setOptionButtonText(btnDateScheduleMode, "manual".equals(dateScheduleMode)
+                ? s("Manual — one time per day", "កំណត់ដោយដៃ — មួយម៉ោងក្នុងមួយថ្ងៃ")
+                : s("Automatic — evenly spaced", "ស្វ័យប្រវត្តិ — ចែកម៉ោងស្មើៗគ្នា"));
+        lblDateScheduleDays.setText(s("Days of the Week", "ថ្ងៃក្នុងសប្ដាហ៍"));
+        setOptionButtonText(btnDateScheduleDays, getDateScheduleDaysLabel());
 
         lblCombineTimeDate.setText(s("Combine Time and Date", "ផ្សំម៉ោង និងថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnCombineTimeDate, combineTimeDate ? onWord : offWord);
@@ -2387,6 +2453,23 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
+        btnDateScheduleEnabled.setOnClickListener(v -> {
+            dateScheduleEnabled = !dateScheduleEnabled;
+            autoApplyAndSave();
+        });
+        btnDateScheduleMode.setOnClickListener(v -> {
+            String[] opts = new String[]{
+                    s("Automatic — choose number of times per day", "ស្វ័យប្រវត្តិ — ជ្រើសចំនួនដងក្នុងមួយថ្ងៃ"),
+                    s("Manual — one exact time per day", "កំណត់ដោយដៃ — ម៉ោងជាក់លាក់មួយក្នុងមួយថ្ងៃ")
+            };
+            showDialogList(lblDateScheduleMode.getText().toString(), opts, "manual".equals(dateScheduleMode) ? 1 : 0, idx -> {
+                dateScheduleMode = idx == 1 ? "manual" : "auto";
+                if ("manual".equals(dateScheduleMode)) dateScheduleTimesPerDay = 1;
+                autoApplyAndSave();
+            });
+        });
+        btnDateScheduleDays.setOnClickListener(v -> showDateScheduleDaysDialog());
+
         btnCombineTimeDate.setOnClickListener(v -> {
             String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
             showDialogList(lblCombineTimeDate.getText().toString(), opts, combineTimeDate ? 1 : 0, idx -> {
@@ -2418,14 +2501,9 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnDateScheduleTimes.setOnClickListener(v -> {
-            String[] opts = new String[]{
-                    getDateScheduleTimesLabel(0),
-                    getDateScheduleTimesLabel(1),
-                    getDateScheduleTimesLabel(2),
-                    getDateScheduleTimesLabel(3),
-                    getDateScheduleTimesLabel(4)
-            };
-            int cur = Math.max(0, Math.min(4, dateScheduleTimesPerDay));
+            String[] opts = new String[25];
+            for (int i = 0; i <= 24; i++) opts[i] = getDateScheduleTimesLabel(i);
+            int cur = Math.max(0, Math.min(24, dateScheduleTimesPerDay));
             showDialogList(lblDateScheduleTimes.getText().toString(), opts, cur, idx -> {
                 dateScheduleTimesPerDay = idx;
                 autoApplyAndSave();
@@ -2866,8 +2944,8 @@ public class MainActivity extends BridgeActivity {
 
     private void scheduleDateAnnouncementAlarm() {
         try {
-            if (dateScheduleTimesPerDay > 0) {
-                ClockAlarmReceiver.scheduleNextDateAnnouncement(this, dateScheduleHour, dateScheduleMinute, dateScheduleTimesPerDay);
+            if (dateScheduleEnabled && dateScheduleTimesPerDay > 0 && dateScheduleDaysMask != 0) {
+                ClockAlarmReceiver.scheduleNextDateAnnouncement(this, dateScheduleHour, dateScheduleMinute, dateScheduleTimesPerDay, dateScheduleDaysMask);
             } else {
                 ClockAlarmReceiver.cancelDateAnnouncement(this);
             }
