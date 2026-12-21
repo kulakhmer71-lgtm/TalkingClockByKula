@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -286,6 +287,7 @@ public class MainActivity extends BridgeActivity {
     private boolean dateScheduleEnabled = false;
     private String dateScheduleMode = "auto";
     private int dateScheduleDaysMask = 0;
+    private String dateScheduleManualTimes = "";
     private boolean activeWindowEnabled = false;
     private int startHour = 5;
     private int endHour = 23;
@@ -978,6 +980,7 @@ public class MainActivity extends BridgeActivity {
         dateScheduleMode = prefs.getString(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MODE, "auto");
         if (!"manual".equals(dateScheduleMode)) dateScheduleMode = "auto";
         dateScheduleDaysMask = prefs.getInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_DAYS_MASK, 0) & 0x7F;
+        dateScheduleManualTimes = prefs.getString(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MANUAL_TIMES, "");
         activeWindowEnabled = prefs.getBoolean("activeWindowEnabled", false);
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
@@ -1026,6 +1029,7 @@ public class MainActivity extends BridgeActivity {
         ed.putBoolean(ClockAlarmReceiver.KEY_DATE_SCHEDULE_ENABLED, dateScheduleEnabled);
         ed.putString(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MODE, dateScheduleMode);
         ed.putInt(ClockAlarmReceiver.KEY_DATE_SCHEDULE_DAYS_MASK, dateScheduleDaysMask);
+        ed.putString(ClockAlarmReceiver.KEY_DATE_SCHEDULE_MANUAL_TIMES, dateScheduleManualTimes);
         ed.putBoolean("activeWindowEnabled", activeWindowEnabled);
         ed.putInt("startHour", startHour);
         ed.putInt("endHour", endHour);
@@ -1649,6 +1653,67 @@ public class MainActivity extends BridgeActivity {
                 }).show();
     }
 
+    private void showAutomaticDateTimesDialog() {
+        String[] opts = new String[25];
+        for (int i = 0; i <= 24; i++) opts[i] = getDateScheduleTimesLabel(i);
+        int cur = Math.max(0, Math.min(24, dateScheduleTimesPerDay));
+        showDialogList(lblDateScheduleTimes.getText().toString(), opts, cur, idx -> {
+            dateScheduleTimesPerDay = idx;
+            autoApplyAndSave();
+        });
+    }
+
+    private List<Integer> getManualDateTimes() {
+        List<Integer> values = new ArrayList<>();
+        if (dateScheduleManualTimes == null || dateScheduleManualTimes.trim().isEmpty()) return values;
+        for (String part : dateScheduleManualTimes.split(",")) {
+            try {
+                int value = Integer.parseInt(part.trim());
+                if (value >= 0 && value < 1440 && !values.contains(value)) values.add(value);
+            } catch (NumberFormatException ignored) { }
+        }
+        java.util.Collections.sort(values);
+        return values;
+    }
+
+    private void showManualDateTimesDialog() {
+        List<Integer> values = getManualDateTimes();
+        String[] labels = new String[values.size()];
+        for (int i = 0; i < values.size(); i++) labels[i] = String.format(Locale.US, "%02d:%02d", values.get(i) / 60, values.get(i) % 60);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(s("Manual date announcement times — tap a time to remove", "ម៉ោងអានដោយដៃ — ចុចលើម៉ោងដើម្បីលុប"))
+                .setItems(labels, (d, which) -> {
+                    values.remove(which);
+                    saveManualDateTimes(values);
+                    showManualDateTimesDialog();
+                })
+                .setPositiveButton(s("+ Add time", "+ បន្ថែមម៉ោង"), (d, which) -> {
+                    Calendar now = Calendar.getInstance();
+                    new TimePickerDialog(this, (picker, hour, minute) -> {
+                        int selected = hour * 60 + minute;
+                        List<Integer> updated = getManualDateTimes();
+                        if (!updated.contains(selected)) updated.add(selected);
+                        saveManualDateTimes(updated);
+                        showManualDateTimesDialog();
+                    }, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), true).show();
+                })
+                .setNegativeButton(s("Close", "បិទ"), null)
+                .create();
+        dialog.show();
+    }
+
+    private void saveManualDateTimes(List<Integer> values) {
+        java.util.Collections.sort(values);
+        StringBuilder encoded = new StringBuilder();
+        for (Integer value : values) {
+            if (encoded.length() > 0) encoded.append(",");
+            encoded.append(value);
+        }
+        dateScheduleManualTimes = encoded.toString();
+        dateScheduleTimesPerDay = values.size();
+        autoApplyAndSave();
+    }
+
     private String getDateScheduleTimesLabel(int times) {
         if (times <= 0) {
             return s("OFF", "បិទ");
@@ -1793,8 +1858,7 @@ public class MainActivity extends BridgeActivity {
                   "ការរំលឹក\n\n១. បើកផ្នែក Reminders ក្នុងការកំណត់។\n២. ចុច Add ដើម្បីបន្ថែមការរំលឹក។\n៣. បញ្ចូលម៉ោង និងសារដែលចង់ឱ្យអាន រួចរក្សាទុក។\n៤. ពិនិត្យថាការរំលឹកបានបើក។\n៥. ប្រើប៊ូតុងកែប្រែ ឬលុប ដើម្បីគ្រប់គ្រង។ ការរំលឹកថ្មប្រើភាគរយ និងសារដែលអ្នកបានកំណត់។"),
                 s("PERMISSIONS AND BACKGROUND\n\n1. Open Permission Helper and follow each Android settings step.\n2. Allow Notifications so alerts can be shown.\n3. Allow Exact Alarms when Android offers this access.\n4. Review battery optimization settings; some phones may delay background work.\n5. Keep Background mode enabled if you want scheduled announcements while the app is not open.",
                   "សិទ្ធិ និងដំណើរការផ្ទៃខាងក្រោយ\n\n១. បើក Permission Helper ហើយអនុវត្តតាមជំហាននីមួយៗក្នុង Android។\n២. អនុញ្ញាត Notifications ដើម្បីឱ្យកម្មវិធីបង្ហាញការជូនដំណឹង។\n៣. អនុញ្ញាត Exact Alarms ប្រសិនបើ Android ស្នើសុំសិទ្ធិនេះ។\n៤. ពិនិត្យ Battery Optimization ព្រោះទូរស័ព្ទខ្លះអាចពន្យារការដំណើរការផ្ទៃខាងក្រោយ។\n៥. បើចង់ឱ្យកម្មវិធីប្រកាសតាមកាលវិភាគនៅពេលមិនបើកកម្មវិធី សូមរក្សា Background ឱ្យបើក។"),
-                s("DATE AND ACTIVE HOURS\n\n1. Open Settings > Date and Schedule.\n2. Choose Date Announcement Format.\n3. Scheduled Date Announcements is OFF by default. Turn it ON only when you want scheduled date announcements.\n4. Choose Automatic to select 1–24 announcements per day, spaced evenly. Choose Manual to announce once per selected day at the hour and minute you set.\n5. Open Days of the Week and check only the days you want. All seven days are OFF by default. Save your selection.\n6. Set the hour and minute. In Manual mode, this is the single daily announcement time.\n7. Active Hours limits supported announcements to the selected start and end hours.",
-                  "កាលបរិច្ឆេទ និងម៉ោងសកម្ម\n\n១. បើក ការកំណត់ > កាលបរិច្ឆេទ និងកាលវិភាគ។\n២. ជ្រើសរើសទម្រង់ការអានថ្ងៃខែឆ្នាំ។\n៣. Scheduled Date Announcements លំនាំដើមគឺបិទ។ បើកវាតែនៅពេលអ្នកចង់ឱ្យកម្មវិធីអានថ្ងៃខែឆ្នាំតាមកាលវិភាគ។\n៤. ជ្រើសរើស Automatic ដើម្បីកំណត់ចំនួន ១ ដល់ ២៤ ដងក្នុងមួយថ្ងៃ ហើយកម្មវិធីនឹងចែកម៉ោងឱ្យស្មើៗគ្នា។ ជ្រើសរើស Manual ដើម្បីអានម្តងនៅថ្ងៃដែលបានជ្រើស តាមម៉ោង និងនាទីដែលអ្នកកំណត់។\n៥. បើក Days of the Week ហើយធីកតែថ្ងៃដែលអ្នកចង់ឱ្យអាន។ ថ្ងៃទាំង ៧ លំនាំដើមគឺបិទ។ ចុច Save ដើម្បីរក្សាទុក។\n៦. កំណត់ម៉ោង និងនាទី។ ក្នុង Manual វាជាម៉ោងអានមួយដងក្នុងមួយថ្ងៃ។\n៧. Active Hours កំណត់ម៉ោងចាប់ផ្ដើម និងម៉ោងបញ្ចប់សម្រាប់ការប្រកាសដែលគាំទ្រ។"),
+guide manual replace
                 s("CHIMES AND ALARMS\n\n1. Open the Chime or Alarm section.\n2. Select a sound from the available options.\n3. Use the Test button to listen before saving.\n4. Add an alarm and choose its time and repeat days.\n5. Confirm that the alarm is enabled. Use Edit or Delete to manage saved alarms.",
                   "សំឡេងជួង និងម៉ោងរោទ៍\n\n១. បើកផ្នែក Chime ឬ Alarm។\n២. ជ្រើសរើសសំឡេងពីជម្រើសដែលមាន។\n៣. ចុច Test ដើម្បីស្តាប់មុនពេលប្រើ។\n៤. បន្ថែមម៉ោងរោទ៍ ហើយកំណត់ម៉ោង និងថ្ងៃដែលត្រូវរោទ៍។\n៥. ពិនិត្យថាម៉ោងរោទ៍បានបើក។ ប្រើ Edit ឬ Delete ដើម្បីកែប្រែ ឬលុប។"),
                 s("TROUBLESHOOTING AND SUPPORT\n\nIf an announcement does not play: check that the feature is enabled, its time is correct, and required Android permissions are granted. For Phone TTS, confirm that the engine and language data are installed. Battery restrictions may delay alarms. Use Contact (Telegram) for project support. About shows the app version.",
@@ -2231,7 +2295,7 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnDateScheduleEnabled, dateScheduleEnabled ? onWord : offWord);
         lblDateScheduleMode.setText(s("Date Schedule Mode", "របៀបកំណត់ពេលអានថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnDateScheduleMode, "manual".equals(dateScheduleMode)
-                ? s("Manual — one time per day", "កំណត់ដោយដៃ — មួយម៉ោងក្នុងមួយថ្ងៃ")
+                ? s("Manual — selected times", "កំណត់ដោយដៃ — ម៉ោងដែលបានជ្រើស")
                 : s("Automatic — evenly spaced", "ស្វ័យប្រវត្តិ — ចែកម៉ោងស្មើៗគ្នា"));
         lblDateScheduleDays.setText(s("Days of the Week", "ថ្ងៃក្នុងសប្ដាហ៍"));
         setOptionButtonText(btnDateScheduleDays, getDateScheduleDaysLabel());
@@ -2246,7 +2310,9 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnDateScheduleMinute, formatMinuteOption(dateScheduleMinute));
 
         lblDateScheduleTimes.setText(s("Daily Date Announcements", "ចំនួនដងប្រាប់ថ្ងៃខែក្នុងមួយថ្ងៃ"));
-        setOptionButtonText(btnDateScheduleTimes, getDateScheduleTimesLabel(dateScheduleTimesPerDay));
+        setOptionButtonText(btnDateScheduleTimes, "manual".equals(dateScheduleMode)
+                ? s(getManualDateTimes().size() + " custom time(s)", getManualDateTimes().size() + " ម៉ោងដែលបានកំណត់")
+                : getDateScheduleTimesLabel(dateScheduleTimesPerDay));
 
         lblWindowMode.setText(s("Active Hours", "ម៉ោងដំណើរការ"));
         String winVal = activeWindowEnabled
@@ -2460,15 +2526,20 @@ public class MainActivity extends BridgeActivity {
         btnDateScheduleMode.setOnClickListener(v -> {
             String[] opts = new String[]{
                     s("Automatic — choose number of times per day", "ស្វ័យប្រវត្តិ — ជ្រើសចំនួនដងក្នុងមួយថ្ងៃ"),
-                    s("Manual — one exact time per day", "កំណត់ដោយដៃ — ម៉ោងជាក់លាក់មួយក្នុងមួយថ្ងៃ")
+                    s("Manual — choose exact times", "កំណត់ដោយដៃ — ជ្រើសម៉ោងជាក់លាក់")
             };
             showDialogList(lblDateScheduleMode.getText().toString(), opts, "manual".equals(dateScheduleMode) ? 1 : 0, idx -> {
                 dateScheduleMode = idx == 1 ? "manual" : "auto";
-                if ("manual".equals(dateScheduleMode)) dateScheduleTimesPerDay = 1;
+                if ("manual".equals(dateScheduleMode)) dateScheduleTimesPerDay = Math.max(1, getManualDateTimes().size());
                 autoApplyAndSave();
             });
         });
         btnDateScheduleDays.setOnClickListener(v -> showDateScheduleDaysDialog());
+
+        btnDateScheduleTimes.setOnClickListener(v -> {
+            if ("manual".equals(dateScheduleMode)) showManualDateTimesDialog();
+            else showAutomaticDateTimesDialog();
+        });
 
         btnCombineTimeDate.setOnClickListener(v -> {
             String[] opts = new String[]{s("OFF", "បិទ"), s("ON", "បើក")};
@@ -2500,15 +2571,6 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        btnDateScheduleTimes.setOnClickListener(v -> {
-            String[] opts = new String[25];
-            for (int i = 0; i <= 24; i++) opts[i] = getDateScheduleTimesLabel(i);
-            int cur = Math.max(0, Math.min(24, dateScheduleTimesPerDay));
-            showDialogList(lblDateScheduleTimes.getText().toString(), opts, cur, idx -> {
-                dateScheduleTimesPerDay = idx;
-                autoApplyAndSave();
-            });
-        });
 
         btnWindowMode.setOnClickListener(v -> {
             String[] opts = new String[]{
@@ -2944,8 +3006,8 @@ public class MainActivity extends BridgeActivity {
 
     private void scheduleDateAnnouncementAlarm() {
         try {
-            if (dateScheduleEnabled && dateScheduleTimesPerDay > 0 && dateScheduleDaysMask != 0) {
-                ClockAlarmReceiver.scheduleNextDateAnnouncement(this, dateScheduleHour, dateScheduleMinute, dateScheduleTimesPerDay, dateScheduleDaysMask);
+            if (dateScheduleEnabled && dateScheduleDaysMask != 0 && ("manual".equals(dateScheduleMode) ? !getManualDateTimes().isEmpty() : dateScheduleTimesPerDay > 0)) {
+                ClockAlarmReceiver.scheduleNextDateAnnouncement(this, dateScheduleHour, dateScheduleMinute, dateScheduleTimesPerDay, dateScheduleDaysMask, "manual".equals(dateScheduleMode) ? dateScheduleManualTimes : "");
             } else {
                 ClockAlarmReceiver.cancelDateAnnouncement(this);
             }
