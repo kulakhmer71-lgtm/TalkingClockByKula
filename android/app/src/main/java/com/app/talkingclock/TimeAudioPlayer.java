@@ -1698,8 +1698,8 @@ public class TimeAudioPlayer {
                     if (idx == 0) {
                         triggerStrongOneShotVibrateIfEnabled(ctx, vibrateDurationMs);
                     }
-                    recordPlaybackEvent("TIME VOICE ASSET STARTED " + currentPath);
                     active.start();
+                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
                     Log.e(TAG, "Failed to play asset: " + currentPath, e);
@@ -1781,8 +1781,8 @@ public class TimeAudioPlayer {
                 });
 
                 triggerStrongOneShotVibrateIfEnabled(ctx, VIBRATE_DURATION_DEFAULT_MS);
-                recordPlaybackEvent("TIME VOICE ASSET STARTED " + assetPath);
                 mp.start();
+                recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + assetPath);
             } catch (IOException | RuntimeException e) {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
                 Log.e(TAG, "Failed to play asset: " + assetPath + " -> " + err, e);
