@@ -55,6 +55,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String KEY_DATE_SCHEDULE_ENABLED = "dateScheduleEnabled";
     public static final String KEY_DATE_SCHEDULE_MODE = "dateScheduleMode";
     public static final String KEY_DATE_SCHEDULE_DAYS_MASK = "dateScheduleDaysMask";
+    public static final String KEY_DATE_SCHEDULE_MANUAL_TIMES = "dateScheduleManualTimes";
 
     public static final String KEY_CUSTOM_REMINDERS_JSON = "customTtsRemindersJson";
     public static final String KEY_BATTERY_REMINDERS_JSON = "unlimitedBatteryRemindersJson";
@@ -512,6 +513,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         int dateStartMin = Math.max(0, Math.min(55, prefs.getInt(KEY_DATE_SCHEDULE_MINUTE, 0)));
         boolean dateScheduleEnabled = prefs.getBoolean(KEY_DATE_SCHEDULE_ENABLED, false);
         int dateScheduleDaysMask = prefs.getInt(KEY_DATE_SCHEDULE_DAYS_MASK, 0) & 0x7F;
+        String dateScheduleManualTimes = prefs.getString(KEY_DATE_SCHEDULE_MANUAL_TIMES, "");
         boolean hasEnabledCustomReminders = hasEnabledCustomReminders(prefs);
         boolean hasEnabledBatteryReminders = hasEnabledBatteryReminders(prefs);
 
@@ -545,7 +547,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 if (interval > 0) scheduleNextAlarm(appCtx, interval);
                 scheduleAllCustomAlarms(appCtx);
                 if (dateScheduleEnabled && dateTimesPerDay > 0 && dateScheduleDaysMask != 0) {
-                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay, dateScheduleDaysMask);
+                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay, dateScheduleDaysMask, "manual".equals(prefs.getString(KEY_DATE_SCHEDULE_MODE, "auto")) ? dateScheduleManualTimes : "");
                 } else {
                     cancelDateAnnouncement(appCtx);
                 }
@@ -566,7 +568,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 }
                 scheduleAllCustomAlarms(appCtx);
                 if (dateTimesPerDay > 0) {
-                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay);
+                    scheduleNextDateAnnouncement(appCtx, dateStartHour, dateStartMin, dateTimesPerDay, dateScheduleDaysMask, "manual".equals(prefs.getString(KEY_DATE_SCHEDULE_MODE, "auto")) ? dateScheduleManualTimes : "");
                 } else {
                     cancelDateAnnouncement(appCtx);
                 }
@@ -950,14 +952,18 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     }
 
     public static void scheduleNextDateAnnouncement(Context context, int anchorHour24, int timesPerDay) {
-        scheduleNextDateAnnouncement(context, anchorHour24, 0, timesPerDay, 0x7F);
+        scheduleNextDateAnnouncement(context, anchorHour24, 0, timesPerDay, 0x7F, "");
     }
 
     public static void scheduleNextDateAnnouncement(Context context, int anchorHour24, int anchorMinute, int timesPerDay) {
-        scheduleNextDateAnnouncement(context, anchorHour24, anchorMinute, timesPerDay, 0x7F);
+        scheduleNextDateAnnouncement(context, anchorHour24, anchorMinute, timesPerDay, 0x7F, "");
     }
 
     public static void scheduleNextDateAnnouncement(Context context, int anchorHour24, int anchorMinute, int timesPerDay, int daysMask) {
+        scheduleNextDateAnnouncement(context, anchorHour24, anchorMinute, timesPerDay, daysMask, "");
+    }
+
+    public static void scheduleNextDateAnnouncement(Context context, int anchorHour24, int anchorMinute, int timesPerDay, int daysMask, String manualTimes) {
         if (context == null) return;
         Context appCtx = context.getApplicationContext();
         AlarmManager am = (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
@@ -970,13 +976,32 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getBroadcast(appCtx, REQ_SCHEDULED_DATE, intent, flags);
         am.cancel(pi);
 
-        int safeTimes = Math.max(0, Math.min(24, timesPerDay));
         int safeMask = daysMask & 0x7F;
-        if (safeTimes <= 0 || safeMask == 0) return;
+        if (safeMask == 0) return;
 
-        int safeAnchorHour = Math.max(0, Math.min(23, anchorHour24));
-        int safeAnchorMinute = Math.max(0, Math.min(59, anchorMinute));
-        int stepMinutes = Math.max(1, 1440 / safeTimes);
+        List<Integer> minuteOfDayValues = new ArrayList<>();
+        if (manualTimes != null && !manualTimes.trim().isEmpty()) {
+            for (String part : manualTimes.split(",")) {
+                try {
+                    int value = Integer.parseInt(part.trim());
+                    if (value >= 0 && value < 1440 && !minuteOfDayValues.contains(value)) minuteOfDayValues.add(value);
+                } catch (NumberFormatException ignored) { }
+            }
+            java.util.Collections.sort(minuteOfDayValues);
+        } else {
+            int safeTimes = Math.max(0, Math.min(24, timesPerDay));
+            if (safeTimes <= 0) return;
+            int safeAnchorHour = Math.max(0, Math.min(23, anchorHour24));
+            int safeAnchorMinute = Math.max(0, Math.min(59, anchorMinute));
+            int stepMinutes = Math.max(1, 1440 / safeTimes);
+            for (int i = 0; i < safeTimes; i++) {
+                int minute = (safeAnchorHour * 60 + safeAnchorMinute + (i * stepMinutes)) % 1440;
+                if (!minuteOfDayValues.contains(minute)) minuteOfDayValues.add(minute);
+            }
+            java.util.Collections.sort(minuteOfDayValues);
+        }
+        if (minuteOfDayValues.isEmpty()) return;
+
         long nowMs = System.currentTimeMillis();
         Calendar today = Calendar.getInstance();
         today.setTimeInMillis(nowMs);
@@ -987,27 +1012,19 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         long chosenTriggerMs = Long.MAX_VALUE;
         for (int dayOffset = 0; dayOffset <= 7; dayOffset++) {
-            for (int i = 0; i < safeTimes; i++) {
-                int minuteOfDay = safeAnchorHour * 60 + safeAnchorMinute + (i * stepMinutes);
-                int carryDays = minuteOfDay / 1440;
-                int normalizedMinute = minuteOfDay % 1440;
+            for (Integer minuteOfDay : minuteOfDayValues) {
                 Calendar candidate = (Calendar) today.clone();
-                candidate.add(Calendar.DAY_OF_YEAR, dayOffset + carryDays);
+                candidate.add(Calendar.DAY_OF_YEAR, dayOffset);
                 int actualDay = candidate.get(Calendar.DAY_OF_WEEK);
                 int dayBit = 1 << (actualDay - Calendar.SUNDAY);
                 if ((safeMask & dayBit) == 0) continue;
-                candidate.set(Calendar.HOUR_OF_DAY, normalizedMinute / 60);
-                candidate.set(Calendar.MINUTE, normalizedMinute % 60);
+                candidate.set(Calendar.HOUR_OF_DAY, minuteOfDay / 60);
+                candidate.set(Calendar.MINUTE, minuteOfDay % 60);
                 long trigger = candidate.getTimeInMillis();
-                if (trigger > nowMs + 500L && trigger < chosenTriggerMs) {
-                    chosenTriggerMs = trigger;
-                }
+                if (trigger > nowMs + 500L && trigger < chosenTriggerMs) chosenTriggerMs = trigger;
             }
         }
-
-        if (chosenTriggerMs != Long.MAX_VALUE) {
-            scheduleTrigger(appCtx, am, chosenTriggerMs, pi);
-        }
+        if (chosenTriggerMs != Long.MAX_VALUE) scheduleTrigger(appCtx, am, chosenTriggerMs, pi);
     }
 
     public static void cancelDateAnnouncement(Context context) {
