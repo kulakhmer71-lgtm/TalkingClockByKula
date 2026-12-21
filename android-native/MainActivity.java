@@ -1430,6 +1430,21 @@ public class MainActivity extends BridgeActivity {
         lblTelegram = fTelegram.label;
         btnTelegram = fTelegram.button;
 
+        // Keep User Guide easy to find before the About App section.
+        btnUserGuide = new Button(this);
+        btnUserGuide.setAllCaps(false);
+        btnUserGuide.setTextColor(bgDark);
+        btnUserGuide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        btnUserGuide.setTypeface(null, Typeface.BOLD);
+        btnUserGuide.setPadding(dp(16), dp(15), dp(16), dp(15));
+        btnUserGuide.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 14));
+        LinearLayout.LayoutParams guideLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        guideLp.topMargin = dp(14);
+        settingsBody.addView(btnUserGuide, guideLp);
+
+        // About App is intentionally the final item in the settings screen.
         LinearLayout aboutCard = createGroupBox(settingsBody);
         aboutCard.setPadding(dp(16), dp(14), dp(16), dp(16));
 
@@ -1450,19 +1465,6 @@ public class MainActivity extends BridgeActivity {
         aboutCard.addView(aboutSingleLineText, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
-
-        btnUserGuide = new Button(this);
-        btnUserGuide.setAllCaps(false);
-        btnUserGuide.setTextColor(bgDark);
-        btnUserGuide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        btnUserGuide.setTypeface(null, Typeface.BOLD);
-        btnUserGuide.setPadding(dp(16), dp(15), dp(16), dp(15));
-        btnUserGuide.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 14));
-        LinearLayout.LayoutParams guideLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        guideLp.topMargin = dp(14);
-        settingsBody.addView(btnUserGuide, guideLp);
 
         settingsScreen.addView(settingsBody);
 
