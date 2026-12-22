@@ -83,6 +83,14 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
+      - name: Install branded app logo resources
+        run: |
+          test -s android-native/res/drawable/kula_clock_logo.xml
+          mkdir -p android/app/src/main/res
+          cp -R android-native/res/. android/app/src/main/res/
+          grep -q "kula_clock_logo" android/app/src/main/AndroidManifest.xml
+          echo "Installed Kula branded vector logo and launcher icon."
+
       - name: Verify injected native alarm sources
         run: |
           test -s android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java

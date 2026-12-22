@@ -29,6 +29,7 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -944,6 +945,14 @@ public class MainActivity extends BridgeActivity {
         );
     }
 
+    private GradientDrawable makeGradientBg(int topColor, int bottomColor, int strokeColor, int radiusDp) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{topColor, bottomColor});
+        d.setCornerRadius(dp(radiusDp));
+        if (strokeColor != Color.TRANSPARENT) d.setStroke(dp(1), strokeColor);
+        return d;
+    }
+
     private GradientDrawable makeCardBg(int fillColor, int strokeColor, int radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fillColor);
@@ -1080,15 +1089,15 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void buildNativeUI() {
-        int bgDark = Color.parseColor("#070C16");
-        int cardBg = Color.parseColor("#101A2E");
-        int borderCol = Color.parseColor("#243759");
-        int goldCol = Color.parseColor("#FACC15");
-        int cyanCol = Color.parseColor("#7DD3FC");
-        int btnBg = Color.parseColor("#172642");
+        int bgDark = Color.parseColor("#071426");
+        int cardBg = Color.parseColor("#10243A");
+        int borderCol = Color.parseColor("#294A68");
+        int goldCol = Color.parseColor("#F6C85F");
+        int cyanCol = Color.parseColor("#58D6D0");
+        int btnBg = Color.parseColor("#183650");
 
         rootContainer = new FrameLayout(this);
-        rootContainer.setBackgroundColor(bgDark);
+        rootContainer.setBackground(makeGradientBg(bgDark, Color.parseColor("#0A1D32"), Color.TRANSPARENT, 0));
 
         mainScreen = new LinearLayout(this);
         mainScreen.setOrientation(LinearLayout.VERTICAL);
@@ -1100,7 +1109,17 @@ public class MainActivity extends BridgeActivity {
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(dp(14), dp(12), dp(14), dp(12));
-        topBar.setBackground(makeCardBg(cardBg, borderCol, 16));
+        topBar.setBackground(makeGradientBg(cardBg, Color.parseColor("#0B2138"), borderCol, 18));
+        topBar.setElevation(dp(3));
+
+        ImageView brandLogo = new ImageView(this);
+        int brandLogoId = getResources().getIdentifier("kula_clock_logo", "drawable", getPackageName());
+        if (brandLogoId != 0) brandLogo.setImageResource(brandLogoId);
+        brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        brandLogo.setContentDescription(s("Talking Clock logo", "រូបសញ្ញានាឡិកានិយាយ"));
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(48), dp(48));
+        logoLp.rightMargin = dp(12);
+        topBar.addView(brandLogo, logoLp);
 
         appTitleText = new TextView(this);
         appTitleText.setTextColor(Color.WHITE);
@@ -1115,7 +1134,7 @@ public class MainActivity extends BridgeActivity {
         openSettingsBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         openSettingsBtn.setTypeface(null, Typeface.BOLD);
         openSettingsBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
-        openSettingsBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 12));
+        openSettingsBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#37647A"), 12));
         LinearLayout.LayoutParams openSetLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -1128,7 +1147,8 @@ public class MainActivity extends BridgeActivity {
         clockCard.setOrientation(LinearLayout.VERTICAL);
         clockCard.setGravity(Gravity.CENTER);
         clockCard.setPadding(dp(16), dp(22), dp(16), dp(22));
-        clockCard.setBackground(makeCardBg(cardBg, borderCol, 22));
+        clockCard.setBackground(makeGradientBg(cardBg, Color.parseColor("#15344E"), Color.parseColor("#4A7D84"), 24));
+        clockCard.setElevation(dp(5));
         LinearLayout.LayoutParams clockCardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -1149,7 +1169,7 @@ public class MainActivity extends BridgeActivity {
         ampmDisplayText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         ampmDisplayText.setTypeface(null, Typeface.BOLD);
         ampmDisplayText.setPadding(dp(16), dp(6), dp(16), dp(6));
-        ampmDisplayText.setBackground(makeCardBg(Color.parseColor("#262212"), Color.parseColor("#665618"), 20));
+        ampmDisplayText.setBackground(makeCardBg(Color.parseColor("#302B1B"), Color.parseColor("#8B7135"), 20));
         LinearLayout.LayoutParams ampmParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -1187,7 +1207,9 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         speakNowBtn.setTypeface(null, Typeface.BOLD);
         speakNowBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
-        speakNowBtn.setBackground(makeCardBg(goldCol, Color.TRANSPARENT, 22));
+        speakNowBtn.setBackground(makeGradientBg(goldCol, Color.parseColor("#E9A94F"), Color.TRANSPARENT, 22));
+        speakNowBtn.setElevation(dp(4));
+        speakNowBtn.setMinHeight(dp(88));
         speakNowBtn.setVisibility(View.VISIBLE);
         mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
@@ -1199,7 +1221,9 @@ public class MainActivity extends BridgeActivity {
         speakDateBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         speakDateBtn.setTypeface(null, Typeface.BOLD);
         speakDateBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
-        speakDateBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 18));
+        speakDateBtn.setBackground(makeGradientBg(btnBg, Color.parseColor("#24556A"), Color.parseColor("#4B8A91"), 18));
+        speakDateBtn.setElevation(dp(2));
+        speakDateBtn.setMinHeight(dp(60));
         speakDateBtn.setVisibility(View.VISIBLE);
         LinearLayout.LayoutParams speakDateLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
@@ -1212,7 +1236,8 @@ public class MainActivity extends BridgeActivity {
         ));
 
         settingsScreen = new ScrollView(this);
-        settingsScreen.setBackgroundColor(bgDark);
+        settingsScreen.setBackground(makeGradientBg(bgDark, Color.parseColor("#0A1D32"), Color.TRANSPARENT, 0));
+        settingsScreen.setFillViewport(true);
         settingsScreen.setVisibility(View.GONE);
 
         settingsBody = new LinearLayout(this);
@@ -1238,7 +1263,7 @@ public class MainActivity extends BridgeActivity {
         backBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         backBtn.setTypeface(null, Typeface.BOLD);
         backBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
-        backBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#385485"), 12));
+        backBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#37647A"), 12));
         settingsHeader.addView(backBtn);
 
         settingsBody.addView(settingsHeader);
@@ -1433,7 +1458,7 @@ public class MainActivity extends BridgeActivity {
         testChimeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         testChimeBtn.setTypeface(null, Typeface.BOLD);
         testChimeBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
-        testChimeBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
+        testChimeBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#37647A"), 12));
         LinearLayout.LayoutParams testChimeParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -1475,7 +1500,7 @@ public class MainActivity extends BridgeActivity {
         testBeatBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         testBeatBtn.setTypeface(null, Typeface.BOLD);
         testBeatBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
-        testBeatBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#35507D"), 12));
+        testBeatBtn.setBackground(makeCardBg(btnBg, Color.parseColor("#37647A"), 12));
         LinearLayout.LayoutParams testBeatParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -1510,7 +1535,7 @@ public class MainActivity extends BridgeActivity {
         aboutCard.setPadding(dp(16), dp(14), dp(16), dp(16));
 
         aboutTitleText = new TextView(this);
-        aboutTitleText.setTextColor(Color.parseColor("#FACC15"));
+        aboutTitleText.setTextColor(Color.parseColor("#F6C85F"));
         aboutTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         aboutTitleText.setTypeface(null, Typeface.BOLD);
         aboutTitleText.setPadding(0, 0, 0, dp(8));
@@ -1519,7 +1544,7 @@ public class MainActivity extends BridgeActivity {
         ));
 
         aboutSingleLineText = new TextView(this);
-        aboutSingleLineText.setTextColor(Color.parseColor("#E2E8F0"));
+        aboutSingleLineText.setTextColor(Color.parseColor("#E8F0F7"));
         aboutSingleLineText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         aboutSingleLineText.setSingleLine(false);
         aboutSingleLineText.setLineSpacing(dp(7), 1.3f);
@@ -1539,14 +1564,17 @@ public class MainActivity extends BridgeActivity {
 
     private void addSettingsSection(LinearLayout parent, String english, String khmer) {
         TextView heading = new TextView(this);
-        heading.setTextColor(Color.parseColor("#7DD3FC"));
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        heading.setTextColor(Color.parseColor("#F6C85F"));
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         heading.setTypeface(null, Typeface.BOLD);
         heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.setPadding(dp(14), dp(16), dp(14), dp(16));
-        heading.setBackground(makeCardBg(Color.parseColor("#101A2E"),
-                Color.parseColor("#385485"), 14));
+        heading.setPadding(dp(18), dp(14), dp(18), dp(14));
+        heading.setBackground(makeGradientBg(Color.parseColor("#17364F"),
+                Color.parseColor("#10243A"), Color.parseColor("#4A8290"), 16));
+        heading.setMinHeight(dp(58));
+        heading.setElevation(dp(2));
         heading.setFocusable(true);
+        heading.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         heading.setClickable(true);
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1580,7 +1608,15 @@ public class MainActivity extends BridgeActivity {
             String[] pair = settingsSectionTitles.get(i);
             boolean expanded = settingsSectionBodies.get(i).getVisibility() == View.VISIBLE;
             String title = s(pair[0], pair[1]);
-            settingsSectionHeaders.get(i).setText(title + (expanded ? "  ▾" : "  ▸"));
+            String sectionIcon = "•";
+            if ("General".equals(pair[0])) sectionIcon = "⚙";
+            else if ("Speech and Voice".equals(pair[0])) sectionIcon = "🔊";
+            else if ("Reminders and Alerts".equals(pair[0])) sectionIcon = "🔔";
+            else if ("Background and Accessibility".equals(pair[0])) sectionIcon = "♿";
+            else if ("Date and Schedule".equals(pair[0])) sectionIcon = "📅";
+            else if ("Sounds and Alarm".equals(pair[0])) sectionIcon = "⏰";
+            else if ("Support and About".equals(pair[0])) sectionIcon = "✦";
+            settingsSectionHeaders.get(i).setText(sectionIcon + "   " + title + (expanded ? "   ▾" : "   ▸"));
             settingsSectionHeaders.get(i).setContentDescription(title
                     + (expanded ? s(", expanded", ", បានបើក") : s(", collapsed", ", បានបិទ")));
         }
@@ -1595,7 +1631,7 @@ public class MainActivity extends BridgeActivity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(12), dp(8), dp(12), dp(12));
-        box.setBackground(makeCardBg(Color.parseColor("#0D1626"), Color.parseColor("#243759"), 16));
+        box.setBackground(makeCardBg(Color.parseColor("#0B1D30"), Color.parseColor("#294A68"), 16));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -1618,14 +1654,14 @@ public class MainActivity extends BridgeActivity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(12), dp(10), dp(12), dp(12));
-        box.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 16));
+        box.setBackground(makeCardBg(Color.parseColor("#10243A"), Color.parseColor("#294A68"), 16));
         LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
         boxLp.topMargin = dp(8);
 
         TextView tv = new TextView(this);
-        tv.setTextColor(Color.parseColor("#CBD5E1"));
+        tv.setTextColor(Color.parseColor("#B9C9D8"));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setTypeface(null, Typeface.BOLD);
         tv.setLineSpacing(dp(4), 1.2f);
@@ -1643,7 +1679,8 @@ public class MainActivity extends BridgeActivity {
         b.setTypeface(null, Typeface.BOLD);
         b.setLineSpacing(dp(4), 1.2f);
         b.setPadding(dp(14), dp(12), dp(14), dp(12));
-        b.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 12));
+        b.setMinHeight(dp(52));
+        b.setBackground(makeGradientBg(Color.parseColor("#1A3A55"), Color.parseColor("#183650"), Color.parseColor("#37647A"), 14));
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -2002,7 +2039,7 @@ public class MainActivity extends BridgeActivity {
             LinearLayout rowCard = new LinearLayout(this);
             rowCard.setOrientation(LinearLayout.VERTICAL);
             rowCard.setPadding(dp(12), dp(10), dp(12), dp(10));
-            rowCard.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 12));
+            rowCard.setBackground(makeCardBg(Color.parseColor("#10243A"), Color.parseColor("#294A68"), 12));
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             );
@@ -2034,7 +2071,7 @@ public class MainActivity extends BridgeActivity {
             toggleBtn.setText(item.enabled ? s("Turn OFF", "បិទ") : s("Turn ON", "បើក"));
             toggleBtn.setTextColor(Color.WHITE);
             toggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            toggleBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+            toggleBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
             applyTextViewTypeface(toggleBtn, true);
             toggleBtn.setOnClickListener(v -> {
                 customReminders.set(index, new ClockAlarmReceiver.CustomTtsReminderItem(
@@ -2046,9 +2083,9 @@ public class MainActivity extends BridgeActivity {
             Button editBtn = new Button(this);
             editBtn.setAllCaps(false);
             editBtn.setText(s("Edit", "កែ"));
-            editBtn.setTextColor(Color.parseColor("#FACC15"));
+            editBtn.setTextColor(Color.parseColor("#F6C85F"));
             editBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            editBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+            editBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
             applyTextViewTypeface(editBtn, true);
             LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             editLp.leftMargin = dp(6);
@@ -2058,9 +2095,9 @@ public class MainActivity extends BridgeActivity {
             Button delBtn = new Button(this);
             delBtn.setAllCaps(false);
             delBtn.setText(s("Delete", "លុប"));
-            delBtn.setTextColor(Color.parseColor("#FCA5A5"));
+            delBtn.setTextColor(Color.parseColor("#FF9B9B"));
             delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            delBtn.setBackground(makeCardBg(Color.parseColor("#2A1520"), Color.parseColor("#7F1D1D"), 10));
+            delBtn.setBackground(makeCardBg(Color.parseColor("#321E2B"), Color.parseColor("#9C4650"), 10));
             applyTextViewTypeface(delBtn, true);
             delBtn.setOnClickListener(v -> {
                 customReminders.remove(index);
@@ -2088,7 +2125,7 @@ public class MainActivity extends BridgeActivity {
         final Button timePickBtn = new Button(this);
         timePickBtn.setAllCaps(false);
         timePickBtn.setTextColor(Color.WHITE);
-        timePickBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+        timePickBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
         Runnable refreshTimeBtn = () -> timePickBtn.setText(
                 s("Time: ", "ម៉ោង: ") + String.format(Locale.US, "%02d:%02d", selHour[0], selMin[0])
         );
@@ -2153,7 +2190,7 @@ public class MainActivity extends BridgeActivity {
             LinearLayout rowCard = new LinearLayout(this);
             rowCard.setOrientation(LinearLayout.VERTICAL);
             rowCard.setPadding(dp(12), dp(10), dp(12), dp(10));
-            rowCard.setBackground(makeCardBg(Color.parseColor("#101A2E"), Color.parseColor("#243759"), 12));
+            rowCard.setBackground(makeCardBg(Color.parseColor("#10243A"), Color.parseColor("#294A68"), 12));
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             );
@@ -2185,7 +2222,7 @@ public class MainActivity extends BridgeActivity {
             toggleBtn.setText(item.enabled ? s("Turn OFF", "បិទ") : s("Turn ON", "បើក"));
             toggleBtn.setTextColor(Color.WHITE);
             toggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            toggleBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+            toggleBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
             applyTextViewTypeface(toggleBtn, true);
             toggleBtn.setOnClickListener(v -> {
                 batteryReminders.set(index, new ClockAlarmReceiver.BatteryReminderItem(
@@ -2197,9 +2234,9 @@ public class MainActivity extends BridgeActivity {
             Button editBtn = new Button(this);
             editBtn.setAllCaps(false);
             editBtn.setText(s("Edit", "កែ"));
-            editBtn.setTextColor(Color.parseColor("#FACC15"));
+            editBtn.setTextColor(Color.parseColor("#F6C85F"));
             editBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            editBtn.setBackground(makeCardBg(Color.parseColor("#172642"), Color.parseColor("#35507D"), 10));
+            editBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
             applyTextViewTypeface(editBtn, true);
             LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             editLp.leftMargin = dp(6);
@@ -2209,9 +2246,9 @@ public class MainActivity extends BridgeActivity {
             Button delBtn = new Button(this);
             delBtn.setAllCaps(false);
             delBtn.setText(s("Delete", "លុប"));
-            delBtn.setTextColor(Color.parseColor("#FCA5A5"));
+            delBtn.setTextColor(Color.parseColor("#FF9B9B"));
             delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            delBtn.setBackground(makeCardBg(Color.parseColor("#2A1520"), Color.parseColor("#7F1D1D"), 10));
+            delBtn.setBackground(makeCardBg(Color.parseColor("#321E2B"), Color.parseColor("#9C4650"), 10));
             applyTextViewTypeface(delBtn, true);
             delBtn.setOnClickListener(v -> {
                 batteryReminders.remove(index);
@@ -2346,8 +2383,8 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnBackgroundMode, backgroundEnabled
                 ? s("ON — background operation enabled", "បើក — អនុញ្ញាតការដំណើរការផ្ទៃខាងក្រោយ")
                 : s("OFF — alarms and reminders remain active", "បិទ — ម៉ោងរោទ៍ និងការរំលឹកនៅតែដំណើរការ"));
-        lblDiagnosticLog.setText(s("Diagnostic Log", "កំណត់ហេតុពិនិត្យបញ្ហា"));
-        setOptionButtonText(btnDiagnosticLog, s("View / Copy Log", "មើល / ចម្លងកំណត់ហេតុ"));
+        lblDiagnosticLog.setText(s("Troubleshooting", "ពិនិត្យបញ្ហា"));
+        setOptionButtonText(btnDiagnosticLog, s("Diagnostic Log", "កំណត់ហេតុ"));
 
         lblVolumeStream.setText(s("Audio Volume", "កម្រិតសំឡេង"));
         setOptionButtonText(btnVolumeStream, getVolumeStreamLabel(volumeStream));
@@ -2790,7 +2827,7 @@ public class MainActivity extends BridgeActivity {
 
     private void updateStatusText() {
         if (statusDisplayText == null) return;
-        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
+        statusDisplayText.setTextColor(Color.parseColor("#58D6D0"));
 
         String base = (intervalMinutes == 0)
                 ? s("Every: OFF", "ប្រាប់ម៉ោង: បិទ")
@@ -2826,7 +2863,7 @@ public class MainActivity extends BridgeActivity {
         boolean includeIntro = true;
         int chimeNum = (withChime && chimeEnabled) ? extractChimeNumber(chimeSound) : 0;
 
-        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
+        statusDisplayText.setTextColor(Color.parseColor("#58D6D0"));
         statusDisplayText.setText(s("Speaking...", "កំពុងប្រាប់ម៉ោង..."));
         if (chimeNum > 0) {
             timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includeIntro, speechStyle, false, () ->
@@ -2845,7 +2882,7 @@ public class MainActivity extends BridgeActivity {
         chimeSound = normalizeChimeSoundFile(chimeSound);
         int chimeNum = chimeEnabled ? extractChimeNumber(chimeSound) : 0;
 
-        statusDisplayText.setTextColor(Color.parseColor("#7DD3FC"));
+        statusDisplayText.setTextColor(Color.parseColor("#58D6D0"));
         statusDisplayText.setText(s("Speaking date...", "កំពុងប្រាប់ថ្ងៃខែឆ្នាំ..."));
         timeAudioPlayer.speakCurrentDateWithChime(this, chimeNum, dateDisplayMode, () ->
                 runOnUiThread(this::updateStatusText)
