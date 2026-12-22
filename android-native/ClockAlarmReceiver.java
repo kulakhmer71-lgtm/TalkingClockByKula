@@ -28,16 +28,28 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     public static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String KEY_DIAGNOSTIC_LOG = "diagnosticLog";
+    private static long diagnosticSequence = 0L;
 
+    // Wall-clock time is human-readable; elapsedRealtime is monotonic and is
+    // suitable for measuring event-to-event delays without clock adjustments.
     public static synchronized void addDiagnostic(Context context, String message) {
         if (context == null || message == null) return;
         try {
-            SharedPreferences p = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            Context appContext = context.getApplicationContext();
+            SharedPreferences p = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             String old = p.getString(KEY_DIAGNOSTIC_LOG, "");
-            String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(new java.util.Date());
-            String[] rows = (old + stamp + " | " + message + "\n").split("\n");
+            String stamp = new java.text.SimpleDateFormat(
+                    "yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault())
+                    .format(new java.util.Date());
+            long elapsedMs = SystemClock.elapsedRealtime();
+            long sequence = ++diagnosticSequence;
+            String row = stamp + " | uptimeMs=" + elapsedMs
+                    + " | eventSeq=" + sequence + " | " + message + "\n";
+            String[] rows = (old + row).split("\n");
             StringBuilder keep = new StringBuilder();
-            for (int i = Math.max(0, rows.length - 80); i < rows.length; i++) if (!rows[i].isEmpty()) keep.append(rows[i]).append("\n");
+            for (int i = Math.max(0, rows.length - 250); i < rows.length; i++) {
+                if (!rows[i].isEmpty()) keep.append(rows[i]).append("\n");
+            }
             p.edit().putString(KEY_DIAGNOSTIC_LOG, keep.toString()).apply();
         } catch (Exception ignored) { }
     }
@@ -1367,7 +1379,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         android.util.Log.i("ClockAlarmReceiver",
                 "Next periodic announcement scheduled for " + new java.util.Date(triggerAt)
                         + " (interval=" + safeInterval + " minutes, wall-clock aligned).");
-        addDiagnostic(appCtx, "NEXT PERIODIC ALARM requested for " + new java.util.Date(triggerAt) + ", interval=" + safeInterval + " minutes.");
+        addDiagnostic(appCtx, "NEXT PERIODIC ALARM requested for " + new java.util.Date(triggerAt) + ", triggerAtEpochMs=" + triggerAt + ", interval=" + safeInterval + " minutes.");
         scheduleTrigger(appCtx, am, triggerAt, pi);
     }
 
