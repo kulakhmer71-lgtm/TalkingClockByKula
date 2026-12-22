@@ -50,7 +50,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends BridgeActivity {
 
-    public static final String APP_VERSION_NAME = "1.26";
+    public static final String APP_VERSION_NAME = "1.27";
     public static final String APP_BRAND_NAME = "Talking Clock Date Reminder by Kula";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
