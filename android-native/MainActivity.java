@@ -203,8 +203,6 @@ public class MainActivity extends BridgeActivity {
     private TextView lblPermissionHelper;
     private Button btnPermissionHelper;
 
-    private TextView lblBackgroundActivity;
-    private Button btnBackgroundActivity;
     private TextView lblBackgroundMode;
     private Button btnBackgroundMode;
     private TextView lblDiagnosticLog;
@@ -415,8 +413,6 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnAddBatteryReminder, true);
         applyTextViewTypeface(lblPermissionHelper, true);
         applyTextViewTypeface(btnPermissionHelper, true);
-        applyTextViewTypeface(lblBackgroundActivity, true);
-        applyTextViewTypeface(btnBackgroundActivity, true);
         applyTextViewTypeface(lblBackgroundMode, true);
         applyTextViewTypeface(btnBackgroundMode, true);
         applyTextViewTypeface(lblVolumeStream, true);
@@ -664,44 +660,6 @@ public class MainActivity extends BridgeActivity {
         scheduleCustomAlarm();
         scheduleDateAnnouncementAlarm();
         scheduleCustomRemindersAlarm();
-    }
-
-    private static final String PREF_BACKGROUND_ACTIVITY_REQUESTED = "background_activity_request_shown";
-
-    private void openBackgroundActivitySettings() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        boolean requestShown = prefs.getBoolean(PREF_BACKGROUND_ACTIVITY_REQUESTED, false);
-
-        // On the first tap, ask Android to show its native battery-optimization
-        // exemption confirmation when the OS/device supports it. This is distinct
-        // from Samsung's own "Allow background activity" switch.
-        if (!requestShown) {
-            prefs.edit().putBoolean(PREF_BACKGROUND_ACTIVITY_REQUESTED, true).apply();
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    PermissionHelper.openBatterySettings(this);
-                    return;
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-
-        // Later taps open this app's system App info page for manufacturer-specific
-        // background activity controls.
-        try {
-            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            intent.setData(Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
-        } catch (Throwable error) {
-            try {
-                Intent fallback = new Intent(Settings.ACTION_SETTINGS);
-                startActivity(fallback);
-            } catch (Throwable ignored) {
-                Toast.makeText(this,
-                        s("Unable to open Android settings.", "មិនអាចបើកការកំណត់ Android បានទេ។"),
-                        Toast.LENGTH_LONG).show();
-            }
-        }
     }
 
     private void openSettingsView() {
@@ -1381,10 +1339,6 @@ public class MainActivity extends BridgeActivity {
         lblPermissionHelper = fPermHelper.label;
         btnPermissionHelper = fPermHelper.button;
 
-        SelectorField fBackgroundActivity = addSettingBox(settingsBody);
-        lblBackgroundActivity = fBackgroundActivity.label;
-        btnBackgroundActivity = fBackgroundActivity.button;
-
         SelectorField fBackground = addSettingBox(settingsBody);
         lblBackgroundMode = fBackground.label;
         btnBackgroundMode = fBackground.button;
@@ -1930,8 +1884,8 @@ public class MainActivity extends BridgeActivity {
                   "សំឡេង និង Phone TTS\n\n១. បើក «ការកំណត់» ហើយរក Voice Engine។\n២. ជ្រើសរើសម៉ាស៊ីនសំឡេងដែលមាន។\n៣. បើជ្រើស Phone TTS សូមជ្រើសម៉ាស៊ីន TTS ដែលបានដំឡើង និងភាសាដែលម៉ាស៊ីននោះគាំទ្រ។\n៤. កែ Speak Rate ដើម្បីបង្កើន ឬបន្ថយល្បឿនអាន។\n៥. សាកល្បងអាន ដើម្បីពិនិត្យសំឡេង។ សំឡេងដែលមានអាស្រ័យលើទិន្នន័យដែលបានដំឡើងក្នុងទូរស័ព្ទ។"),
                 s("REMINDERS\n\n1. Open the Reminders section in Settings.\n2. Choose Add to create a reminder.\n3. Enter its time and message, then save.\n4. Check that the reminder is enabled.\n5. Use the available edit or delete controls to manage it. Battery reminders use the percentage and message you configure.",
                   "ការរំលឹក\n\n១. បើកផ្នែក Reminders ក្នុងការកំណត់។\n២. ចុច Add ដើម្បីបន្ថែមការរំលឹក។\n៣. បញ្ចូលម៉ោង និងសារដែលចង់ឱ្យអាន រួចរក្សាទុក។\n៤. ពិនិត្យថាការរំលឹកបានបើក។\n៥. ប្រើប៊ូតុងកែប្រែ ឬលុប ដើម្បីគ្រប់គ្រង។ ការរំលឹកថ្មប្រើភាគរយ និងសារដែលអ្នកបានកំណត់។"),
-                s("PERMISSIONS AND BACKGROUND\n\n1. Open Settings > Background.\n2. Background Activity (Android): tap the button to open this app's Android App info page. On Samsung, open Battery (or the relevant battery/background section) and look for Allow background activity. Turn it ON if that option is available. Menu names can vary by Android version and phone. The app opens the settings page but cannot switch this Android setting on for you.\n3. Return to the app. Background Mode is a separate in-app control. Turn it ON to keep the app's persistent background service running. Turning it OFF stops that service only; it does not cancel your scheduled alarms or announcements.\n4. Also allow Notifications and Exact Alarms when Android requests them. Review battery optimization if background work is delayed.\n5. If announcements still do not play, check the schedule, permissions and the phone's battery restrictions.",
-                  "សិទ្ធិ និងដំណើរការផ្ទៃខាងក្រោយ\n\n១. បើក «ការកំណត់» > «Background»។\n២. Background Activity (Android)៖ ចុចប៊ូតុងនេះ ដើម្បីបើកទំព័រ App info របស់កម្មវិធីក្នុង Android។ នៅលើ Samsung សូមចូល Battery ឬផ្នែកថ្ម/ដំណើរការផ្ទៃខាងក្រោយ ហើយរកមើល Allow background activity។ បើមាន សូមបើកវា។ ឈ្មោះម៉ឺនុយអាចខុសគ្នាតាមកំណែ Android និងទូរស័ព្ទ។ កម្មវិធីគ្រាន់តែបើកទំព័រកំណត់នេះប៉ុណ្ណោះ មិនអាចបើកសិទ្ធិនេះជំនួសអ្នកបានទេ។\n៣. ត្រឡប់មកកម្មវិធីវិញ។ Background Mode គឺជាប៊ូតុងដាច់ដោយឡែកនៅក្នុងកម្មវិធី។ បើកវា ដើម្បីឱ្យសេវាកម្មដំណើរការផ្ទៃខាងក្រោយរបស់កម្មវិធីបន្តដំណើរការ។ បើបិទវា វាបញ្ឈប់តែសេវាកម្មនោះប៉ុណ្ណោះ មិនលុបចោលម៉ោងរោទ៍ ឬការប្រកាសដែលបានកំណត់ទុកទេ។\n៤. អនុញ្ញាត Notifications និង Exact Alarms ផងដែរ ប្រសិនបើ Android ស្នើសុំ។ ពិនិត្យ Battery Optimization ប្រសិនបើការដំណើរការផ្ទៃខាងក្រោយមានការយឺតយ៉ាវ។\n៥. បើនៅតែមិនឮសំឡេង សូមពិនិត្យកាលវិភាគ សិទ្ធិ និងការរឹតត្បិតថ្មរបស់ទូរស័ព្ទ."),
+                s("PERMISSIONS AND BACKGROUND\n\n1. Open Settings > Background.\n2. Background Mode is an in-app control. Turn it ON to keep the app's persistent background service running. Turning it OFF stops that service only; it does not cancel your scheduled alarms or announcements.\n3. Allow Notifications and Exact Alarms when Android requests them. Review battery optimization if background work is delayed.\n4. If announcements still do not play, check the schedule, permissions and the phone's battery restrictions.",
+                  "សិទ្ធិ និងដំណើរការផ្ទៃខាងក្រោយ\n\n១. បើក «ការកំណត់» > «Background»។\n២. Background Mode គឺជាការកំណត់នៅក្នុងកម្មវិធី។ បើកវា ដើម្បីឱ្យសេវាកម្មដំណើរការផ្ទៃខាងក្រោយបន្តដំណើរការ។ បើបិទវា វាបញ្ឈប់តែសេវាកម្មនោះប៉ុណ្ណោះ មិនលុបចោលម៉ោងរោទ៍ ឬការប្រកាសដែលបានកំណត់ទុកទេ។\n៣. អនុញ្ញាត Notifications និង Exact Alarms ប្រសិនបើ Android ស្នើសុំ។ ពិនិត្យ Battery Optimization ប្រសិនបើការដំណើរការផ្ទៃខាងក្រោយមានការយឺតយ៉ាវ។\n៤. បើនៅតែមិនឮសំឡេង សូមពិនិត្យកាលវិភាគ សិទ្ធិ និងការរឹតត្បិតថ្មរបស់ទូរស័ព្ទ."),
                 s("DATE AND ACTIVE HOURS\\n\\n1. Open Settings > Date and Schedule.\\n2. Choose Date Announcement Format.\\n3. Scheduled Date Announcements is OFF by default. Turn it ON only when you want scheduled date announcements.\\n4. Choose Automatic to select 1–24 announcements per day, spaced evenly from the selected start time. Choose Manual to add several exact times. In Manual mode, tap + Add time to add a time, or tap a saved time to remove it.\\n5. Open Days of the Week and check only the days you want. All seven days are OFF by default. Save your selection.\\n6. Set the start hour and minute for Automatic mode. Manual mode uses the exact times you added.\\n7. Active Hours limits supported announcements to the selected start and end hours.",
                   "កាលបរិច្ឆេទ និងម៉ោងសកម្ម\\n\\n១. បើក ការកំណត់ > កាលបរិច្ឆេទ និងកាលវិភាគ។\\n២. ជ្រើសរើសទម្រង់ការអានថ្ងៃខែឆ្នាំ។\\n៣. Scheduled Date Announcements លំនាំដើមគឺបិទ។ បើកវាតែនៅពេលអ្នកចង់ឱ្យកម្មវិធីអានថ្ងៃខែឆ្នាំតាមកាលវិភាគ។\\n៤. ជ្រើសរើស Automatic ដើម្បីកំណត់ចំនួន ១ ដល់ ២៤ ដងក្នុងមួយថ្ងៃ ហើយកម្មវិធីនឹងចែកម៉ោងឱ្យស្មើៗគ្នា។ ជ្រើសរើស Manual ដើម្បីបន្ថែមម៉ោងជាក់លាក់ច្រើនម៉ោង។ ចុច + Add time ដើម្បីបន្ថែមម៉ោង ឬចុចលើម៉ោងដែលបានរក្សាទុកដើម្បីលុប។\\n៥. បើក Days of the Week ហើយធីកតែថ្ងៃដែលអ្នកចង់ឱ្យអាន។ ថ្ងៃទាំង ៧ លំនាំដើមគឺបិទ។ ចុច Save ដើម្បីរក្សាទុក។\\n៦. កំណត់ម៉ោង និងនាទីចាប់ផ្ដើមសម្រាប់ Automatic។ របៀប Manual ប្រើម៉ោងជាក់លាក់ដែលអ្នកបានបន្ថែម។\\n៧. Active Hours កំណត់ម៉ោងចាប់ផ្ដើម និងម៉ោងបញ្ចប់សម្រាប់ការប្រកាសដែលគាំទ្រ។"),
                 s("CHIMES AND ALARMS\n\n1. Open the Chime or Alarm section.\n2. Select a sound from the available options.\n3. Use the Test button to listen before saving.\n4. Add an alarm and choose its time and repeat days.\n5. Confirm that the alarm is enabled. Use Edit or Delete to manage saved alarms.",
@@ -2353,10 +2307,6 @@ public class MainActivity extends BridgeActivity {
         lblPermissionHelper.setText(s("Alarm & Reminder Permissions", "សិទ្ធិម៉ោងរោទ៍ និងការរំលឹក"));
         setOptionButtonText(btnPermissionHelper, getPermissionHelperSummary());
 
-        lblBackgroundActivity.setText(s("Background Activity (Android)", "Background Activity (Android)"));
-        setOptionButtonText(btnBackgroundActivity,
-                s("Tap to check or allow in Android settings", "ចុចដើម្បីពិនិត្យ ឬអនុញ្ញាតក្នុងការកំណត់ Android"));
-
         lblBackgroundMode.setText(s("Background Mode (App)", "Background Mode (កម្មវិធី)"));
         setOptionButtonText(btnBackgroundMode, backgroundEnabled
                 ? s("ON — background operation enabled", "បើក — អនុញ្ញាតការដំណើរការផ្ទៃខាងក្រោយ")
@@ -2549,7 +2499,6 @@ public class MainActivity extends BridgeActivity {
 
         btnPermissionHelper.setOnClickListener(v -> showPermissionHelperDialog());
 
-        btnBackgroundActivity.setOnClickListener(v -> openBackgroundActivitySettings());
         btnDiagnosticLog.setOnClickListener(v -> showDiagnosticLogDialog());
 
         btnBackgroundMode.setOnClickListener(v -> {
