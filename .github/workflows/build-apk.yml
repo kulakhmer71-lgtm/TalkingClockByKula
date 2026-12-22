@@ -147,7 +147,8 @@ jobs:
           grep -q 'SystemClock.elapsedRealtime()' "$RECEIVER"
           grep -q 'eventSeq=' "$RECEIVER"
           grep -q 'triggerAtEpochMs=' "$RECEIVER"
-          echo "Verified millisecond wall-clock stamps, monotonic uptime, event sequence, and scheduled trigger epoch."
+          grep -q 'deliveryDelayMs=' "$RECEIVER"
+          echo "Verified millisecond wall-clock stamps, monotonic uptime, event sequence, and measured alarm delivery delay."
 
       - name: Verify foreground playback service lifecycle
         run: |
