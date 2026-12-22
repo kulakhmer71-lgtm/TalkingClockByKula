@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - fix/temporary-audio-service-phone-tts # isolated verification build
+      - migration/kula-package-name # package migration verification build
 
 jobs:
   build-apk:
