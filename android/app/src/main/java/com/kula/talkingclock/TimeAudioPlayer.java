@@ -523,9 +523,6 @@ public class TimeAudioPlayer {
         AudioAttributes.Builder builder = new AudioAttributes.Builder()
                 .setUsage(resolveUsageType(streamMode))
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && VOLUME_ALARM.equals(streamMode)) {
-            builder.setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED);
-        }
         return builder.build();
     }
 
