@@ -836,9 +836,18 @@ public class MainActivity extends BridgeActivity {
                 .setPositiveButton(s("Close", "បិទ"), null)
                 .setNeutralButton(s("Copy Log", "ចម្លងកំណត់ហេតុ"), (d, which) -> {
                     android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (clipboard != null) {
+                    if (clipboard == null) {
+                        Toast.makeText(this, s("Could not access clipboard. Log was kept.", "មិនអាចប្រើ Clipboard បានទេ។ កំណត់ហេតុនៅតែរក្សាទុក។"), Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    try {
                         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Talking Clock diagnostic log", body));
-                        Toast.makeText(this, s("Log copied.", "បានចម្លងកំណត់ហេតុ។"), Toast.LENGTH_SHORT).show();
+                        boolean cleared = ClockAlarmReceiver.clearDiagnosticsAfterCopy(this, log == null ? "" : log);
+                        Toast.makeText(this, cleared
+                                ? s("Log copied. A new log session has started.", "បានចម្លងកំណត់ហេតុ។ បានចាប់ផ្តើមកំណត់ហេតុថ្មី។")
+                                : s("Log copied. New events were preserved; please copy again to clear the remaining log.", "បានចម្លងកំណត់ហេតុ។ ព្រឹត្តិការណ៍ថ្មីត្រូវបានរក្សាទុក សូមចម្លងម្ដងទៀតដើម្បីសម្អាតកំណត់ហេតុដែលនៅសល់។"), Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(this, s("Copy failed. Log was kept.", "ចម្លងមិនបានសម្រេចទេ។ កំណត់ហេតុនៅតែរក្សាទុក។"), Toast.LENGTH_LONG).show();
                     }
                 }).show();
     }
