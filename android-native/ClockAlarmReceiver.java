@@ -28,6 +28,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     public static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String KEY_DIAGNOSTIC_LOG = "diagnosticLog";
+    private static final String KEY_DIAGNOSTIC_SEQUENCE = "diagnosticSequence";
     private static final String EXTRA_SCHEDULED_TRIGGER_AT_EPOCH_MS = "scheduledTriggerAtEpochMs";
     private static long diagnosticSequence = 0L;
 
@@ -43,7 +44,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     "yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault())
                     .format(new java.util.Date());
             long elapsedMs = SystemClock.elapsedRealtime();
-            long sequence = ++diagnosticSequence;
+            // Keep eventSeq monotonic across Android process restarts.
+            long sequence = Math.max(diagnosticSequence,
+                    p.getLong(KEY_DIAGNOSTIC_SEQUENCE, 0L)) + 1L;
+            diagnosticSequence = sequence;
             String row = stamp + " | uptimeMs=" + elapsedMs
                     + " | eventSeq=" + sequence + " | " + message + "\n";
             String[] rows = (old + row).split("\n");
@@ -51,7 +55,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             for (int i = Math.max(0, rows.length - 250); i < rows.length; i++) {
                 if (!rows[i].isEmpty()) keep.append(rows[i]).append("\n");
             }
-            p.edit().putString(KEY_DIAGNOSTIC_LOG, keep.toString()).apply();
+            p.edit()
+                    .putLong(KEY_DIAGNOSTIC_SEQUENCE, sequence)
+                    .putString(KEY_DIAGNOSTIC_LOG, keep.toString())
+                    .apply();
         } catch (Exception ignored) { }
     }
 
