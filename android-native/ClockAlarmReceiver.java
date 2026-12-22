@@ -575,7 +575,17 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         // Re-arm the next aligned interval immediately, before any TTS/audio work.
         // This keeps the 15/30/45/60-minute cycle independent of playback success
         // and independent of the in-app Background toggle.
-        if (interval > 0 && !isScreenStopAction(action) && !ACTION_SCHEDULED_DATE.equals(action) && !ACTION_CUSTOM_TTS_REMINDER.equals(action)) {
+        boolean lifecycleResyncAction = Intent.ACTION_TIME_CHANGED.equals(action)
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
+                || Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    && AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action));
+
+        if (interval > 0 && !isScreenStopAction(action)
+                && !ACTION_SCHEDULED_DATE.equals(action)
+                && !ACTION_CUSTOM_TTS_REMINDER.equals(action)
+                && !lifecycleResyncAction) {
             scheduleNextAlarm(appCtx, interval);
         }
 
