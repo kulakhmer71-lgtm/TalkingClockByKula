@@ -538,6 +538,29 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
+        // Acquire the CPU wake lock as soon as a scheduled alarm reaches this
+        // receiver. This minimizes app-side work before playback when the display
+        // is off; AlarmManager delivery itself is still controlled by Android.
+        PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
+        PowerManager.WakeLock wakeLock = null;
+        if (pm != null) {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClock:ReceiverLock");
+            wakeLock.acquire(90_000L);
+        }
+        final PowerManager.WakeLock finalWakeLock = wakeLock;
+        boolean screenInteractive = pm != null && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH
+                ? pm.isInteractive() : pm.isScreenOn());
+        boolean deviceIdle = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && pm != null && pm.isDeviceIdleMode();
+        AlarmManager diagnosticAlarmManager =
+                (AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+        boolean exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || (diagnosticAlarmManager != null && diagnosticAlarmManager.canScheduleExactAlarms());
+        addDiagnostic(appCtx, "RECEIVER ENTER action=" + action
+                + ", screenInteractive=" + screenInteractive
+                + ", deviceIdle=" + deviceIdle
+                + ", exactAlarmAllowed=" + exactAlarmAllowed);
+
         int interval = prefs.getInt(KEY_INTERVAL, 60);
         android.util.Log.i("ClockAlarmReceiver",
                 "Received action=" + action + ", backgroundMode=" + backgroundEnabled
@@ -591,14 +614,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         // Do not keep a foreground service alive while the clock is idle.
         // Start it only for the short period in which audio is actually playing.
-
-        PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
-        PowerManager.WakeLock wakeLock = null;
-        if (pm != null) {
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClock:ReceiverLock");
-            wakeLock.acquire(90_000L);
-        }
-        final PowerManager.WakeLock finalWakeLock = wakeLock;
 
         try {
             if (Intent.ACTION_TIME_CHANGED.equals(action)
@@ -715,6 +730,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 if (isPeriodicCoincidingWithAlarm(prefs)) {
                     releaseWakeLock(finalWakeLock);
                 } else if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
+                    addDiagnostic(appCtx, "PERIODIC PLAYBACK START requested; screenInteractive="
+                            + screenInteractive + ", deviceIdle=" + deviceIdle);
                     startPlaybackService(appCtx);
                     String selectedChimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
                     playTimeSequence(appCtx, chimeEnabled, selectedChimeSound, () -> {
