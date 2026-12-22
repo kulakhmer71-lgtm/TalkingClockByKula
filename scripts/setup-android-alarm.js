@@ -51,7 +51,7 @@ if (fs.existsSync(srcMainActivityPath)) {
   }
 }
 
-const javaDir = path.join(javaRoot, "com", "app", "talkingclock");
+const javaDir = path.join(javaRoot, "com", "kula", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
 
 for (const file of ["ClockAlarmReceiver.java"]) {
