@@ -150,6 +150,7 @@ public class MainActivity extends BridgeActivity {
     private FrameLayout rootContainer;
     private LinearLayout mainScreen;
     private ScrollView settingsScreen;
+    private LinearLayout settingsBody;
 
     private TextView appTitleText;
     private Button openSettingsBtn;
@@ -267,6 +268,8 @@ public class MainActivity extends BridgeActivity {
     private TextView aboutSingleLineText;
     private final List<TextView> settingsSectionHeaders = new ArrayList<>();
     private final List<String[]> settingsSectionTitles = new ArrayList<>();
+    private final List<LinearLayout> settingsSectionBodies = new ArrayList<>();
+    private LinearLayout currentSettingsSection;
 
     private String language = "en";
     private String timeFormat = "12h";
@@ -1212,7 +1215,7 @@ public class MainActivity extends BridgeActivity {
         settingsScreen.setBackgroundColor(bgDark);
         settingsScreen.setVisibility(View.GONE);
 
-        LinearLayout settingsBody = new LinearLayout(this);
+        settingsBody = new LinearLayout(this);
         settingsBody.setOrientation(LinearLayout.VERTICAL);
         settingsBody.setPadding(dp(16), dp(16), dp(16), dp(36));
 
@@ -1343,10 +1346,6 @@ public class MainActivity extends BridgeActivity {
         lblBackgroundMode = fBackground.label;
         btnBackgroundMode = fBackground.button;
 
-        SelectorField fDiagnostic = addSettingBox(settingsBody);
-        lblDiagnosticLog = fDiagnostic.label;
-        btnDiagnosticLog = fDiagnostic.button;
-
         SelectorField fVolStream = addSettingBox(settingsBody);
         lblVolumeStream = fVolStream.label;
         btnVolumeStream = fVolStream.button;
@@ -1416,7 +1415,7 @@ public class MainActivity extends BridgeActivity {
         colRightParams.leftMargin = dp(5);
         customHoursBox.addView(endWrap, colRightParams);
 
-        settingsBody.addView(customHoursBox, pairParams);
+        currentSettingsSection.addView(customHoursBox, pairParams);
 
         addSettingsSection(settingsBody, "Sounds and Alarm", "សំឡេង និងម៉ោងរោទ៍");
         SelectorField fPreChime = addSettingBox(settingsBody);
@@ -1484,6 +1483,10 @@ public class MainActivity extends BridgeActivity {
         alarmGroupCard.addView(testBeatBtn, testBeatParams);
 
         addSettingsSection(settingsBody, "Support and About", "ជំនួយ និងអំពីកម្មវិធី");
+        SelectorField fDiagnostic = addSettingBox(settingsBody);
+        lblDiagnosticLog = fDiagnostic.label;
+        btnDiagnosticLog = fDiagnostic.button;
+
         SelectorField fTelegram = addSettingBox(settingsBody);
         lblTelegram = fTelegram.label;
         btnTelegram = fTelegram.button;
@@ -1500,7 +1503,7 @@ public class MainActivity extends BridgeActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
         guideLp.topMargin = dp(14);
-        settingsBody.addView(btnUserGuide, guideLp);
+        currentSettingsSection.addView(btnUserGuide, guideLp);
 
         // About App is intentionally the final item in the settings screen.
         LinearLayout aboutCard = createGroupBox(settingsBody);
@@ -1539,21 +1542,53 @@ public class MainActivity extends BridgeActivity {
         heading.setTextColor(Color.parseColor("#7DD3FC"));
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         heading.setTypeface(null, Typeface.BOLD);
-        heading.setPadding(dp(2), dp(14), dp(2), dp(2));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setPadding(dp(14), dp(16), dp(14), dp(16));
+        heading.setBackground(makeCardBg(Color.parseColor("#101A2E"),
+                Color.parseColor("#385485"), 14));
+        heading.setFocusable(true);
+        heading.setClickable(true);
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        params.topMargin = dp(4);
-        parent.addView(heading, params);
+        headingParams.topMargin = dp(10);
+        parent.addView(heading, headingParams);
+
+        LinearLayout sectionBody = new LinearLayout(this);
+        sectionBody.setOrientation(LinearLayout.VERTICAL);
+        sectionBody.setPadding(0, dp(2), 0, dp(6));
+        sectionBody.setVisibility(View.GONE);
+        parent.addView(sectionBody, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        final int sectionIndex = settingsSectionHeaders.size();
         settingsSectionHeaders.add(heading);
         settingsSectionTitles.add(new String[]{english, khmer});
+        settingsSectionBodies.add(sectionBody);
+        heading.setOnClickListener(v -> {
+            boolean expand = sectionBody.getVisibility() != View.VISIBLE;
+            sectionBody.setVisibility(expand ? View.VISIBLE : View.GONE);
+            refreshSettingsSectionTitles();
+        });
+        currentSettingsSection = sectionBody;
+        refreshSettingsSectionTitles();
     }
 
     private void refreshSettingsSectionTitles() {
         for (int i = 0; i < settingsSectionHeaders.size() && i < settingsSectionTitles.size(); i++) {
             String[] pair = settingsSectionTitles.get(i);
-            settingsSectionHeaders.get(i).setText(s(pair[0], pair[1]));
+            boolean expanded = settingsSectionBodies.get(i).getVisibility() == View.VISIBLE;
+            String title = s(pair[0], pair[1]);
+            settingsSectionHeaders.get(i).setText(title + (expanded ? "  ▾" : "  ▸"));
+            settingsSectionHeaders.get(i).setContentDescription(title
+                    + (expanded ? s(", expanded", ", បានបើក") : s(", collapsed", ", បានបិទ")));
         }
+    }
+
+    private LinearLayout resolveSettingsParent(LinearLayout parent) {
+        return parent == settingsBody && currentSettingsSection != null
+                ? currentSettingsSection : parent;
     }
 
     private LinearLayout createGroupBox(LinearLayout parent) {
@@ -1565,7 +1600,7 @@ public class MainActivity extends BridgeActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
         lp.topMargin = dp(10);
-        parent.addView(box, lp);
+        resolveSettingsParent(parent).addView(box, lp);
         return box;
     }
 
@@ -1614,7 +1649,7 @@ public class MainActivity extends BridgeActivity {
         );
         box.addView(b, bLp);
 
-        parent.addView(box, boxLp);
+        resolveSettingsParent(parent).addView(box, boxLp);
         return new SelectorField(tv, b);
     }
 
