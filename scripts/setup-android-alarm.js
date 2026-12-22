@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const pkgName = "com.app.talkingclock";
+const pkgName = "com.kula.talkingclock";
 const appDisplayName = "Talking Clock Date Reminder by Kula";
 // Keep these defaults aligned with the release workflow in .github/workflows/build-apk.yml.
 const appVersionCode = 37;
