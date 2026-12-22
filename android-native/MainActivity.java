@@ -470,12 +470,7 @@ public class MainActivity extends BridgeActivity {
         new Handler(Looper.getMainLooper()).postDelayed(this::startPermissionSetupIfNeeded, 500);
         ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
 
-        bgExecutor.execute(() -> {
-            try {
-                syncBackgroundServicesAndAlarms();
-            } catch (Throwable ignored) {
-            }
-        });
+        // Initial alarm synchronization is handled in onResume().
     }
 
     private static final String PREF_PERMISSION_SETUP_DONE = "permission_setup_done";
