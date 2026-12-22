@@ -84,6 +84,14 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
+      - name: Verify new Android package identity
+        run: |
+          grep -q 'applicationId "com.kula.talkingclock"' android/app/build.gradle
+          grep -q 'namespace "com.kula.talkingclock"' android/app/build.gradle
+          grep -q 'package com.kula.talkingclock;' android/app/src/main/java/com/kula/talkingclock/MainActivity.java
+          grep -q 'package com.kula.talkingclock;' android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
+          echo "Verified applicationId, namespace, and native Java package: com.kula.talkingclock."
+
       - name: Install branded app logo resources
         run: |
           test -s android-native/res/drawable/kula_clock_logo.xml
