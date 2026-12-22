@@ -7,6 +7,7 @@ on:
       - main
       - fix/temporary-audio-service-phone-tts # isolated verification build
       - migration/kula-package-name # package migration verification build
+      - fix/reduce-duplicate-alarm-sync # focused alarm/log cleanup verification build
 
 jobs:
   build-apk:
