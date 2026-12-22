@@ -40,12 +40,12 @@ jobs:
       - name: Sync Capacitor Android and preserve custom files
         run: |
           rm -rf /tmp/talkingclock_keep
-          mkdir -p /tmp/talkingclock_keep/java/com/app/talkingclock
+          mkdir -p /tmp/talkingclock_keep/java/com/kula/talkingclock
           mkdir -p /tmp/talkingclock_keep/assets
 
           for f in TimeAudioPlayer.java TalkingClockForegroundService.java; do
-            if [ -f "android/app/src/main/java/com/app/talkingclock/$f" ]; then
-              cp "android/app/src/main/java/com/app/talkingclock/$f" /tmp/talkingclock_keep/java/com/app/talkingclock/
+            if [ -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
+              cp "android/app/src/main/java/com/kula/talkingclock/$f" /tmp/talkingclock_keep/java/com/kula/talkingclock/
             fi
           done
 
@@ -61,11 +61,11 @@ jobs:
           npx cap add android
           npx cap sync android
 
-          mkdir -p "android/app/src/main/java/com/app/talkingclock"
-          cp -f /tmp/talkingclock_keep/java/com/app/talkingclock/*.java "android/app/src/main/java/com/app/talkingclock/" 2>/dev/null || true
+          mkdir -p "android/app/src/main/java/com/kula/talkingclock"
+          cp -f /tmp/talkingclock_keep/java/com/kula/talkingclock/*.java "android/app/src/main/java/com/kula/talkingclock/" 2>/dev/null || true
 
           for f in TimeAudioPlayer.java TalkingClockForegroundService.java; do
-            if [ ! -f "android/app/src/main/java/com/app/talkingclock/$f" ]; then
+            if [ ! -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               echo "::error::Required native source file was not preserved: $f"
               exit 1
             fi
@@ -93,17 +93,17 @@ jobs:
 
       - name: Verify injected native alarm sources
         run: |
-          test -s android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
-          grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
-          grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/app/talkingclock/MainActivity.java
-          grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java
+          test -s android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
+          grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
+          grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/kula/talkingclock/MainActivity.java
+          grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
           echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
 
       - name: Verify interval rescheduling is independent of playback
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          source = Path("android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java").read_text()
+          source = Path("android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java").read_text()
           start = source.index("public void onReceive(Context context, Intent intent)")
           end = source.index("private static void startPlaybackService", start)
           receiver = source[start:end]
@@ -119,8 +119,8 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          main = Path("android/app/src/main/java/com/app/talkingclock/MainActivity.java").read_text()
-          receiver = Path("android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java").read_text()
+          main = Path("android/app/src/main/java/com/kula/talkingclock/MainActivity.java").read_text()
+          receiver = Path("android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java").read_text()
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
           start = main.index("private void syncBackgroundServicesAndAlarms()")
           end = main.index("private void openSettingsView()", start)
@@ -150,7 +150,7 @@ jobs:
 
       - name: Verify millisecond diagnostic logging
         run: |
-          RECEIVER="android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java"
+          RECEIVER="android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java"
           grep -q 'yyyy-MM-dd HH:mm:ss.SSS' "$RECEIVER"
           grep -q 'SystemClock.elapsedRealtime()' "$RECEIVER"
           grep -q 'eventSeq=' "$RECEIVER"
@@ -160,9 +160,9 @@ jobs:
 
       - name: Verify foreground playback service lifecycle
         run: |
-          MAIN="android/app/src/main/java/com/app/talkingclock/MainActivity.java"
-          RECEIVER="android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java"
-          SERVICE="android/app/src/main/java/com/app/talkingclock/TalkingClockForegroundService.java"
+          MAIN="android/app/src/main/java/com/kula/talkingclock/MainActivity.java"
+          RECEIVER="android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java"
+          SERVICE="android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           grep -q 'APP_VERSION_NAME = "1.27"' "$MAIN"
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
@@ -180,7 +180,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          source = Path("android/app/src/main/java/com/app/talkingclock/ClockAlarmReceiver.java").read_text()
+          source = Path("android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java").read_text()
           start = source.index("private static boolean isScreenStopAction(")
           end = source.index("private static boolean isPeriodicCoincidingWithAlarm(", start)
           method = source[start:end]
@@ -244,8 +244,8 @@ jobs:
           <resources>
               <string name="app_name">Talking Clock Date Reminder by Kula</string>
               <string name="title_activity_main">Talking Clock Date Reminder by Kula</string>
-              <string name="package_name">com.app.talkingclock</string>
-              <string name="custom_url_scheme">com.app.talkingclock</string>
+              <string name="package_name">com.kula.talkingclock</string>
+              <string name="custom_url_scheme">com.kula.talkingclock</string>
           </resources>
           EOF
 
