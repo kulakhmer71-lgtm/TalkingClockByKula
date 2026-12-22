@@ -1,4 +1,4 @@
-package com.app.talkingclock;
+package com.kula.talkingclock;
 
 import android.app.Notification;
 import android.app.NotificationChannel;

@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const pkgName = "com.app.talkingclock";
+const pkgName = "com.kula.talkingclock";
 const appDisplayName = "Talking Clock Date Reminder by Kula";
 // Keep these defaults aligned with the release workflow in .github/workflows/build-apk.yml.
 const appVersionCode = 37;
@@ -33,25 +33,25 @@ fs.mkdirSync(javaRoot, { recursive: true });
 if (fs.existsSync(srcMainActivityPath)) {
   const rawMainActivity = fs.readFileSync(srcMainActivityPath, "utf8");
   const existingMainActivities = findFilesByName(javaRoot, "MainActivity.java");
+  const targetPath = path.join(javaRoot, "com", "kula", "talkingclock", "MainActivity.java");
 
-  const defaultTarget = path.join(javaRoot, "com", "app", "talkingclock", "MainActivity.java");
-  if (!existingMainActivities.includes(defaultTarget)) {
-    existingMainActivities.push(defaultTarget);
+  // Remove any generated or stale MainActivity copies from the previous package.
+  for (const existingPath of existingMainActivities) {
+    if (path.resolve(existingPath) !== path.resolve(targetPath)) {
+      fs.rmSync(existingPath, { force: true });
+    }
   }
 
-  for (const destPath of existingMainActivities) {
-    fs.mkdirSync(path.dirname(destPath), { recursive: true });
-    const actualPkg = getPackageFromJavaPath(destPath, javaRoot);
-    const customized = rawMainActivity.replace(
-      /^package\s+[a-zA-Z0-9_.]+\s*;/m,
-      `package ${actualPkg};`
-    );
-    fs.writeFileSync(destPath, customized, "utf8");
-    console.log(`Injected MainActivity into: ${destPath} (package ${actualPkg})`);
-  }
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const customized = rawMainActivity.replace(
+    /^package\\s+[a-zA-Z0-9_.]+\\s*;/m,
+    `package ${pkgName};`
+  );
+  fs.writeFileSync(targetPath, customized, "utf8");
+  console.log(`Injected MainActivity into: ${targetPath} (package ${pkgName})`);
 }
 
-const javaDir = path.join(javaRoot, "com", "app", "talkingclock");
+const javaDir = path.join(javaRoot, "com", "kula", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
 
 for (const file of ["ClockAlarmReceiver.java"]) {

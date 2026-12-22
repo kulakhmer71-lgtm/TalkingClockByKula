@@ -1,4 +1,4 @@
-package com.app.talkingclock;
+package com.kula.talkingclock;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -93,11 +93,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String KEY_BATTERY_REMINDERS_JSON = "unlimitedBatteryRemindersJson";
     public static final String KEY_TRIGGERED_BATTERY_LEVELS = "triggeredBatteryLevels";
 
-    public static final String ACTION_PERIODIC_SPEAK = "com.app.talkingclock.ACTION_PERIODIC_SPEAK";
-    public static final String ACTION_CUSTOM_ALARM = "com.app.talkingclock.ACTION_CUSTOM_ALARM";
-    public static final String ACTION_SCHEDULED_DATE = "com.app.talkingclock.ACTION_SCHEDULED_DATE";
-    public static final String ACTION_CUSTOM_TTS_REMINDER = "com.app.talkingclock.ACTION_CUSTOM_TTS_REMINDER";
-    public static final String ACTION_BATTERY_CHECK = "com.app.talkingclock.ACTION_BATTERY_CHECK";
+    public static final String ACTION_PERIODIC_SPEAK = "com.kula.talkingclock.ACTION_PERIODIC_SPEAK";
+    public static final String ACTION_CUSTOM_ALARM = "com.kula.talkingclock.ACTION_CUSTOM_ALARM";
+    public static final String ACTION_SCHEDULED_DATE = "com.kula.talkingclock.ACTION_SCHEDULED_DATE";
+    public static final String ACTION_CUSTOM_TTS_REMINDER = "com.kula.talkingclock.ACTION_CUSTOM_TTS_REMINDER";
+    public static final String ACTION_BATTERY_CHECK = "com.kula.talkingclock.ACTION_BATTERY_CHECK";
 
     private static final int REQ_PERIODIC = 1001;
     private static final int REQ_CUSTOM_ALARM = 1002;

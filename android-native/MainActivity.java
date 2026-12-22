@@ -1,4 +1,4 @@
-package com.app.talkingclock;
+package com.kula.talkingclock;
 
 import android.Manifest;
 import android.app.Activity;
