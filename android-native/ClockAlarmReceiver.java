@@ -28,6 +28,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     public static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String KEY_DIAGNOSTIC_LOG = "diagnosticLog";
+    private static final String EXTRA_SCHEDULED_TRIGGER_AT_EPOCH_MS = "scheduledTriggerAtEpochMs";
     private static long diagnosticSequence = 0L;
 
     // Wall-clock time is human-readable; elapsedRealtime is monotonic and is
@@ -541,7 +542,19 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         android.util.Log.i("ClockAlarmReceiver",
                 "Received action=" + action + ", backgroundMode=" + backgroundEnabled
                         + ", intervalMinutes=" + interval + ". Scheduled alarms are independent of Background Mode.");
-        addDiagnostic(appCtx, "ALARM RECEIVED action=" + action + ", backgroundMode=" + backgroundEnabled + ", intervalMinutes=" + interval);
+        if (ACTION_PERIODIC_SPEAK.equals(action) && intent != null
+                && intent.hasExtra(EXTRA_SCHEDULED_TRIGGER_AT_EPOCH_MS)) {
+            long scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_TRIGGER_AT_EPOCH_MS, 0L);
+            long receivedAt = System.currentTimeMillis();
+            addDiagnostic(appCtx, "ALARM RECEIVED action=" + action
+                    + ", backgroundMode=" + backgroundEnabled + ", intervalMinutes=" + interval
+                    + ", scheduledAtEpochMs=" + scheduledAt
+                    + ", receivedAtEpochMs=" + receivedAt
+                    + ", deliveryDelayMs=" + (receivedAt - scheduledAt));
+        } else {
+            addDiagnostic(appCtx, "ALARM RECEIVED action=" + action
+                    + ", backgroundMode=" + backgroundEnabled + ", intervalMinutes=" + interval);
+        }
         boolean alarmEnabled = prefs.getBoolean(KEY_ALARM_ENABLED, false);
         int dateTimesPerDay = Math.max(0, Math.min(24, prefs.getInt(KEY_DATE_SCHEDULE_TIMES_PER_DAY, 0)));
         int dateStartHour = Math.max(0, Math.min(23, prefs.getInt(KEY_DATE_SCHEDULE_HOUR, 8)));
@@ -1375,6 +1388,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
         next.add(Calendar.MINUTE, minutesToNextBoundary);
         long triggerAt = next.getTimeInMillis();
+
+        // Store the intended wall-clock trigger in the PendingIntent so the
+        // receiver can calculate actual delivery lateness when it fires.
+        intent.putExtra(EXTRA_SCHEDULED_TRIGGER_AT_EPOCH_MS, triggerAt);
+        pi = PendingIntent.getBroadcast(appCtx, REQ_PERIODIC, intent, flags);
 
         android.util.Log.i("ClockAlarmReceiver",
                 "Next periodic announcement scheduled for " + new java.util.Date(triggerAt)
