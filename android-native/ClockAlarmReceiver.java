@@ -62,9 +62,41 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         } catch (Exception ignored) { }
     }
 
-    public static String getDiagnostics(Context context) {
+    public static synchronized String getDiagnostics(Context context) {
         if (context == null) return "";
         return context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_DIAGNOSTIC_LOG, "");
+    }
+
+    /**
+     * Clear only the log snapshot that was copied. If new events arrive while
+     * the clipboard is being updated, preserve those events as the next session.
+     */
+    public static synchronized boolean clearDiagnosticsAfterCopy(Context context, String copiedLog) {
+        if (context == null) return false;
+        try {
+            Context appContext = context.getApplicationContext();
+            SharedPreferences p = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String current = p.getString(KEY_DIAGNOSTIC_LOG, "");
+            String snapshot = copiedLog == null ? "" : copiedLog;
+            if (current.equals(snapshot)) {
+                diagnosticSequence = 0L;
+                p.edit()
+                        .putString(KEY_DIAGNOSTIC_LOG, "")
+                        .putLong(KEY_DIAGNOSTIC_SEQUENCE, 0L)
+                        .apply();
+                return true;
+            }
+            if (!snapshot.isEmpty() && current.startsWith(snapshot)) {
+                String remaining = current.substring(snapshot.length());
+                p.edit().putString(KEY_DIAGNOSTIC_LOG, remaining).apply();
+                return remaining.isEmpty();
+            }
+            // The log changed in a way that cannot be safely separated.
+            // Keep everything rather than risk losing diagnostic events.
+            return false;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public static final String KEY_INTERVAL = "intervalMinutes";
