@@ -129,7 +129,8 @@ jobs:
               assert required in service, f"MediaSession shortcut implementation missing {required}"
           for required in ("TalkingClockForegroundService.KEY_UP_ACTION",
                            "TalkingClockForegroundService.KEY_DOWN_ACTION",
-                           "syncVolumeShortcutService(appContext)",
+                           "setBackgroundMode(appContext, false)",
+                           "setBackgroundMode(appContext, true)",
                            "Volume Button Shortcuts"):
               assert required in main, f"MediaSession settings integration missing {required}"
           assert "VolumeShortcutAccessibilityService" not in service + main + manifest
