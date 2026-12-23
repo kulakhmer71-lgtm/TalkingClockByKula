@@ -1,6 +1,6 @@
 {
   "appId": "com.kula.talkingclock",
-  "appName": "Talking Clock",
+  "appName": "Kula Time Assistant",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
