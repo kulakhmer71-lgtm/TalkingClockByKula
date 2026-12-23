@@ -70,7 +70,8 @@ public class TalkingClockForegroundService extends Service {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.startForegroundService(intent);
             else app.startService(intent);
         } catch (RuntimeException error) {
-            ClockAlarmReceiver.addDiagnostic(app, "VOLUME_SHORTCUT_SERVICE_SYNC_FAILED " + error.getClass().getSimpleName());
+            ClockAlarmReceiver.addDiagnostic(app, "VOLUME_SHORTCUT_SERVICE_SYNC_FAILED " + error.getClass().getSimpleName()
+                    + " message=" + String.valueOf(error.getMessage()));
         }
     }
 
@@ -127,7 +128,8 @@ public class TalkingClockForegroundService extends Service {
                 else appContext.startService(intent);
             } catch (RuntimeException error) {
                 ClockAlarmReceiver.addDiagnostic(appContext,
-                        "VOLUME_SHORTCUT_FOREGROUND_UPDATE_FAILED " + error.getClass().getSimpleName());
+                        "VOLUME_SHORTCUT_FOREGROUND_UPDATE_FAILED " + error.getClass().getSimpleName()
+                                + " message=" + String.valueOf(error.getMessage()));
             }
         }
     }
@@ -324,7 +326,8 @@ public class TalkingClockForegroundService extends Service {
             startOrUpdate(getApplicationContext());
         } catch (Throwable error) {
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_PLAYBACK_START_FAILED "
-                    + error.getClass().getSimpleName());
+                    + error.getClass().getSimpleName()
+                    + " message=" + String.valueOf(error.getMessage()));
             releasePlaybackWakeLock();
             return;
         }
@@ -368,7 +371,8 @@ public class TalkingClockForegroundService extends Service {
             playbackWakeLock.acquire(3 * 60 * 1000L);
         } catch (Throwable error) {
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_WAKELOCK_FAILED "
-                    + error.getClass().getSimpleName());
+                    + error.getClass().getSimpleName()
+                    + " message=" + String.valueOf(error.getMessage()));
         }
     }
 
