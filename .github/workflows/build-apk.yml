@@ -110,7 +110,7 @@ jobs:
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
           echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
 
-      - name: Verify temporary MediaSession volume shortcut test
+      - name: Verify Accessibility volume-key shortcut handling
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -118,25 +118,19 @@ jobs:
           config = Path("android/app/src/main/res/xml/volume_shortcut_accessibility_service.xml").read_text()
           media = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
           main = Path("android/app/src/main/java/com/kula/talkingclock/MainActivity.java").read_text()
-          required_media = [
-              "MediaSession", "VolumeProvider.VOLUME_CONTROL_RELATIVE",
-              "setPlaybackToRemote", "volumeMediaSession.setActive(true)",
-              "ACTION_START_VOLUME_TEST", "VOLUME_TEST_WINDOW_MS",
-              "stopVolumeMediaSession", "pendingCount >= pendingRequiredCount",
-              "replayPendingVolumeChanges", "adjustStreamVolume(AudioManager.STREAM_MUSIC",
-              "playChimeAndSpeakTime", "speakCurrentDateWithChime",
-              "VOLUME_SHORTCUT_MEDIA_SESSION_STOPPED"
-          ]
-          missing = [item for item in required_media if item not in media]
-          assert not missing, f"Temporary MediaSession implementation is missing: {missing}"
-          assert 'canRequestFilterKeyEvents="false"' in config
-          assert "return false;" in service
-          assert "canRequestFilterKeyEvents=true" not in service
-          assert "startVolumeShortcutTest(getApplicationContext())" in main
-          assert "Start 10-minute test" in main
-          assert "volumeShortcutTestActive" in media
-          assert "if (remaining > 0 || volumeShortcutTestActive) return;" in media
-          print("Verified: MediaSession receives volume adjustments for a temporary 10-minute test; configured multi-press announces; incomplete presses replay local media volume; Accessibility key filtering is disabled.")
+          for required in ("canRequestFilterKeyEvents=\\"true\\"", "flagRequestFilterKeyEvents"):
+              assert required in config, f"Accessibility service config missing {required}"
+          for required in ("FLAG_REQUEST_FILTER_KEY_EVENTS", "onKeyEvent", "KEYCODE_VOLUME_UP",
+                           "KEYCODE_VOLUME_DOWN", "ACTION_DOWN", "getRepeatCount() != 0",
+                           "MULTI_PRESS_WINDOW_MS", "requestVolumeShortcutAnnouncement",
+                           "VOLUME_SHORTCUT_KEY_EVENT", "return false;"):
+              assert required in service, f"Accessibility key handler missing {required}"
+          for required in ("ACTION_ANNOUNCE_VOLUME_SHORTCUT", "requestVolumeShortcutAnnouncement",
+                           "announceVolumeShortcut", "playChimeAndSpeakTime",
+                           "speakCurrentDateWithChime"):
+              assert required in media, f"Foreground announcement path missing {required}"
+          assert "startVolumeShortcutTest(getApplicationContext())" not in main
+          print("Verified: Android Accessibility filters volume key events; double/triple presses request chime + time/date speech; events are not consumed, so system volume remains adjustable.")
           PY
 
       - name: Verify interval rescheduling is independent of playback
