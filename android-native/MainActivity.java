@@ -55,7 +55,9 @@ public class MainActivity extends BridgeActivity {
     public static final String APP_BRAND_NAME = "Talking Clock Date Reminder by Kula";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
-    private static final String TELEGRAM_URL = "https://t.me/Kulaorgan";
+    private static final String CREATOR_TELEGRAM_URL = "https://t.me/Kulaorgan";
+    private static final String TEAM_GROUP_TELEGRAM_URL = "https://t.me/Team_CBTA";
+    private static final String TEAM_CHANNEL_TELEGRAM_URL = "https://t.me/CambodianBlindTechAccess";
 
     private static final float[] SPEECH_RATE_OPTIONS = {0.75f, 0.85f, 1.0f, 1.15f, 1.3f, 1.5f};
 
@@ -269,8 +271,12 @@ public class MainActivity extends BridgeActivity {
     private Button btnAddCustomAlarm;
     private Button testBeatBtn;
 
-    private TextView lblTelegram;
-    private Button btnTelegram;
+    private TextView lblCreatorTelegram;
+    private Button btnCreatorTelegram;
+    private TextView lblTeamGroupTelegram;
+    private Button btnTeamGroupTelegram;
+    private TextView lblTeamChannelTelegram;
+    private Button btnTeamChannelTelegram;
     private Button btnUserGuide;
 
     private TextView aboutTitleText;
@@ -469,8 +475,12 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(lblCustomAlarms, true);
         applyTextViewTypeface(btnAddCustomAlarm, true);
         applyTextViewTypeface(testBeatBtn, true);
-        applyTextViewTypeface(lblTelegram, true);
-        applyTextViewTypeface(btnTelegram, true);
+        applyTextViewTypeface(lblCreatorTelegram, true);
+        applyTextViewTypeface(btnCreatorTelegram, true);
+        applyTextViewTypeface(lblTeamGroupTelegram, true);
+        applyTextViewTypeface(btnTeamGroupTelegram, true);
+        applyTextViewTypeface(lblTeamChannelTelegram, true);
+        applyTextViewTypeface(btnTeamChannelTelegram, true);
         for (TextView sectionHeader : settingsSectionHeaders) applyTextViewTypeface(sectionHeader, true);
         applyTextViewTypeface(aboutTitleText, true);
         applyTextViewTypeface(aboutSingleLineText, false);
@@ -728,9 +738,9 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void openTelegramLink() {
+    private void openTelegramLink(String url) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(TELEGRAM_URL));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Throwable t) {
@@ -1567,9 +1577,17 @@ public class MainActivity extends BridgeActivity {
         lblDiagnosticLog = fDiagnostic.label;
         btnDiagnosticLog = fDiagnostic.button;
 
-        SelectorField fTelegram = addSettingBox(settingsBody);
-        lblTelegram = fTelegram.label;
-        btnTelegram = fTelegram.button;
+        SelectorField fCreatorTelegram = addSettingBox(settingsBody);
+        lblCreatorTelegram = fCreatorTelegram.label;
+        btnCreatorTelegram = fCreatorTelegram.button;
+
+        SelectorField fTeamGroupTelegram = addSettingBox(settingsBody);
+        lblTeamGroupTelegram = fTeamGroupTelegram.label;
+        btnTeamGroupTelegram = fTeamGroupTelegram.button;
+
+        SelectorField fTeamChannelTelegram = addSettingBox(settingsBody);
+        lblTeamChannelTelegram = fTeamChannelTelegram.label;
+        btnTeamChannelTelegram = fTeamChannelTelegram.button;
 
         // Keep User Guide easy to find before the About App section.
         btnUserGuide = new Button(this);
@@ -2552,10 +2570,20 @@ public class MainActivity extends BridgeActivity {
         btnAddCustomAlarm.setText(s("+ Add alarm time", "+ បន្ថែមម៉ោងរោទ៍"));
         renderCustomAlarmsList();
 
-        lblTelegram.setText(s("Contact (Telegram)", "ទំនាក់ទំនង Telegram"));
-        String tgVal = s("Open Telegram (@Kulaorgan)", "បើក Telegram (@Kulaorgan)");
-        btnTelegram.setText(tgVal);
-        btnTelegram.setContentDescription(tgVal);
+        lblCreatorTelegram.setText(s("App Creator (Telegram)", "ទំនាក់ទំនងអ្នកបង្កើតកម្មវិធី (Telegram)"));
+        String creatorTgVal = s("Contact Creator (@Kulaorgan)", "ទាក់ទងអ្នកបង្កើត (@Kulaorgan)");
+        btnCreatorTelegram.setText(creatorTgVal);
+        btnCreatorTelegram.setContentDescription(creatorTgVal);
+
+        lblTeamGroupTelegram.setText(s("CBTA Team Community — Telegram Group", "សហគមន៍ក្រុមការងារ CBTA — Telegram Group"));
+        String teamGroupTgVal = s("Join CBTA Community Group", "ចូលរួមក្រុមសហគមន៍ CBTA");
+        btnTeamGroupTelegram.setText(teamGroupTgVal);
+        btnTeamGroupTelegram.setContentDescription(teamGroupTgVal + ", Telegram Group");
+
+        lblTeamChannelTelegram.setText(s("CBTA Updates — Telegram Channel", "ព័ត៌មានថ្មីៗពី CBTA — Telegram Channel"));
+        String teamChannelTgVal = s("Follow Cambodian Blind Tech Access Channel", "តាមដាន Channel Cambodian Blind Tech Access");
+        btnTeamChannelTelegram.setText(teamChannelTgVal);
+        btnTeamChannelTelegram.setContentDescription(teamChannelTgVal + ", Telegram Channel");
 
         refreshSettingsSectionTitles();
         aboutTitleText.setText(s("About this app", "អំពីកម្មវិធីនេះ"));
@@ -2571,7 +2599,9 @@ public class MainActivity extends BridgeActivity {
 
         backBtn.setOnClickListener(v -> closeSettingsView());
 
-        btnTelegram.setOnClickListener(v -> openTelegramLink());
+        btnCreatorTelegram.setOnClickListener(v -> openTelegramLink(CREATOR_TELEGRAM_URL));
+        btnTeamGroupTelegram.setOnClickListener(v -> openTelegramLink(TEAM_GROUP_TELEGRAM_URL));
+        btnTeamChannelTelegram.setOnClickListener(v -> openTelegramLink(TEAM_CHANNEL_TELEGRAM_URL));
         btnUserGuide.setOnClickListener(v -> showUserGuide());
 
         btnWelcomeSpeech.setOnClickListener(v -> {
