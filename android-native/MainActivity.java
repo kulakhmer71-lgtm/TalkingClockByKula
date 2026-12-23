@@ -52,7 +52,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends BridgeActivity {
 
     public static final String APP_VERSION_NAME = "1.28";
-    public static final String APP_BRAND_NAME = "Talking Clock Date Reminder by Kula";
+    public static final String APP_BRAND_NAME = "Kula Time Assistant";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String CREATOR_TELEGRAM_URL = "https://t.me/Kulaorgan";
@@ -1186,7 +1186,7 @@ public class MainActivity extends BridgeActivity {
         int brandLogoId = getResources().getIdentifier("kula_clock_logo", "drawable", getPackageName());
         if (brandLogoId != 0) brandLogo.setImageResource(brandLogoId);
         brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        brandLogo.setContentDescription(s("Talking Clock logo", "រូបសញ្ញានាឡិកានិយាយ"));
+        brandLogo.setContentDescription(s("Kula Time Assistant logo", "រូបសញ្ញានាឡិកានិយាយ"));
         LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(48), dp(48));
         logoLp.rightMargin = dp(12);
         topBar.addView(brandLogo, logoLp);
@@ -2160,7 +2160,7 @@ public class MainActivity extends BridgeActivity {
         if (aboutSingleLineText == null) return;
         String text = s(
                 APP_BRAND_NAME + "\nVersion " + APP_VERSION_NAME
-                        + "\n\nOUR PURPOSE\nTalking Clock is a time and date announcement and reminder app created to make everyday information easier to access through sound. It is especially intended to support blind and low-vision people, while remaining useful to everyone."
+                        + "\n\nOUR PURPOSE\nKula Time Assistant is a time-management app with a talking clock, announcements and reminders created to make everyday information easier to access through sound. It is especially intended to support blind and low-vision people, while remaining useful to everyone."
                         + "\n\nOUR VISION\nA world where everyone can access essential time and date information easily, whether or not they can clearly see a screen."
                         + "\n\nOUR MISSION\nThis is an independent project created with a humanitarian purpose: to make spoken time information more accessible, encourage confidence and independence, and offer practical help in daily life."
                         + "\n\nMAIN FEATURES\n• Announces the current time and date.\n• Supports scheduled time announcements and daily or weekly alarms.\n• Provides custom voice reminders and battery alerts.\n• Offers settings for speech engine, language, speech rate, volume, chime and vibration."
@@ -2168,7 +2168,7 @@ public class MainActivity extends BridgeActivity {
                         + "\n\nA MESSAGE FROM THE CREATOR\nTime is valuable to everyone. We believe everyone should be able to receive time information easily, whether they can see the screen clearly or not. This app was made with care so that spoken information can become a helpful part of everyday life. We welcome feedback and ideas that can help us improve."
                         + "\n\nMade in Cambodia • 2026\n© Kula. All rights reserved.",
                 APP_BRAND_NAME + "\nកំណែ " + APP_VERSION_NAME
-                        + "\n\nគោលបំណងរបស់យើង\nTalking Clock គឺជាកម្មវិធីប្រកាសម៉ោង កាលបរិច្ឆេទ និងជំនួយការរំលឹក ដែលបង្កើតឡើងដើម្បីឱ្យមនុស្សគ្រប់រូបអាចទទួលព័ត៌មានប្រចាំថ្ងៃតាមរយៈសំឡេងបានកាន់តែងាយស្រួល។ កម្មវិធីនេះផ្តោតជាពិសេសលើការជួយអ្នកពិការភ្នែក និងអ្នកមានកម្រិតមើលឃើញ ប៉ុន្តែអ្នកគ្រប់រូបក៏អាចប្រើប្រាស់បានដែរ។"
+                        + "\n\nគោលបំណងរបស់យើង\nKula Time Assistant គឺជាកម្មវិធីជំនួយការពេលវេលា ដែលមាននាឡិកានិយាយ ការប្រកាសម៉ោង និងការរំលឹក ដែលបង្កើតឡើងដើម្បីឱ្យមនុស្សគ្រប់រូបអាចទទួលព័ត៌មានប្រចាំថ្ងៃតាមរយៈសំឡេងបានកាន់តែងាយស្រួល។ កម្មវិធីនេះផ្តោតជាពិសេសលើការជួយអ្នកពិការភ្នែក និងអ្នកមានកម្រិតមើលឃើញ ប៉ុន្តែអ្នកគ្រប់រូបក៏អាចប្រើប្រាស់បានដែរ។"
                         + "\n\nចក្ខុវិស័យរបស់យើង\nយើងចង់ឃើញពិភពលោកមួយដែលមនុស្សគ្រប់រូបអាចទទួលព័ត៌មានអំពីម៉ោង និងកាលបរិច្ឆេទបានយ៉ាងងាយស្រួល មិនថាពួកគេអាចមើលឃើញអេក្រង់បានច្បាស់ ឬមិនអាចក៏ដោយ។"
                         + "\n\nបេសកកម្មរបស់យើង\nនេះជាគម្រោងឯករាជ្យមួយដែលបង្កើតឡើងដោយមានគោលបំណងមនុស្សធម៌ ដើម្បីលើកកម្ពស់ភាពងាយស្រួលក្នុងការទទួលព័ត៌មានតាមសំឡេង ជួយបង្កើនទំនុកចិត្ត និងឯករាជ្យភាព ព្រមទាំងផ្តល់ជំនួយជាក់ស្តែងក្នុងជីវិតប្រចាំថ្ងៃ។"
                         + "\n\nមុខងារសំខាន់ៗ\n• ប្រកាសម៉ោងបច្ចុប្បន្ន និងកាលបរិច្ឆេទ។\n• កំណត់ពេលប្រកាសម៉ោង និងម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍។\n• បង្កើតការរំលឹកដោយសំឡេងផ្ទាល់ខ្លួន និងការជូនដំណឹងអំពីថ្ម។\n• កំណត់ម៉ាស៊ីនអានសំឡេង ភាសា ល្បឿនអាន កម្រិតសំឡេង សំឡេងជួង និងការរំញ័រ។"
@@ -2495,7 +2495,7 @@ public class MainActivity extends BridgeActivity {
         String onWord = s("ON", "បើក");
         String offWord = s("OFF", "បិទ");
 
-        appTitleText.setText(s(APP_BRAND_NAME, "នាឡិកាប្រាប់ម៉ោង និងថ្ងៃខែឆ្នាំ Kula"));
+        appTitleText.setText(s(APP_BRAND_NAME, "Kula Time Assistant"));
         openSettingsBtn.setText(s("Settings", "ការកំណត់"));
         openSettingsBtn.setContentDescription(s("Open settings", "បើកការកំណត់"));
         backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));

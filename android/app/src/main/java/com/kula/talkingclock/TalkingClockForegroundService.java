@@ -389,8 +389,8 @@ public class TalkingClockForegroundService extends Service {
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID, "Talking Clock playback", NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Shown while Talking Clock background audio or volume shortcuts are active.");
+                    CHANNEL_ID, "Kula Time Assistant playback", NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("Shown while Kula Time Assistant background audio or volume shortcuts are active.");
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
         }
@@ -407,10 +407,10 @@ public class TalkingClockForegroundService extends Service {
         String status = volumeShortcutActive
                 ? "Volume button shortcuts are active."
                 : (backgroundEnabled
-                    ? "Talking Clock is running in the background. Scheduled announcements are enabled."
-                    : "Talking Clock is active while an announcement is playing.");
+                    ? "Kula Time Assistant is running in the background. Scheduled announcements are enabled."
+                    : "Kula Time Assistant is active while an announcement is playing.");
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Talking Clock Date Reminder by Kula")
+                .setContentTitle("Kula Time Assistant")
                 .setContentText(status)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentIntent(pendingIntent)
