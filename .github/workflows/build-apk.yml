@@ -278,7 +278,6 @@ jobs:
               <string name="package_name">com.kula.talkingclock</string>
               <string name="custom_url_scheme">com.kula.talkingclock</string>
               <string name="volume_shortcut_accessibility_description">Detects configured double or triple volume button presses for Talking Clock announcements. Volume buttons continue to control device volume.</string>
-              <string name="volume_shortcut_accessibility_description">Detects configured double or triple volume button presses for Talking Clock announcements. Volume buttons continue to control device volume.</string>
           </resources>
           EOF
 
