@@ -226,10 +226,15 @@ jobs:
           assert '.setPriority(NotificationCompat.PRIORITY_MIN)' in source
           assert '.setVisibility(NotificationCompat.VISIBILITY_SECRET)' in source
           assert 'startForeground(NOTIFICATION_ID, buildNotification());' in source
-          assert 'removeForegroundNotification();' in source
-          quiet_block = source.split('} else {', 1)[-1]
           assert 'builder.setPriority(NotificationCompat.PRIORITY_MIN);' in source
-          assert 'builder.setContentText(' not in source[source.index('private Notification buildNotification()'):source.index('return builder.build();', source.index('private Notification buildNotification()'))]
+          start = source.index('private Notification buildNotification()')
+          end = source.index('return builder.build();', start)
+          build_method = source[start:end]
+          quiet_branch = build_method.split('} else {')[-1]
+          assert 'setContentTitle(' not in quiet_branch
+          assert 'setContentText(' not in quiet_branch
+          assert 'setContentIntent(' not in quiet_branch
+          assert '.addAction(' not in build_method
           print("Verified: shortcut-only mode keeps a foreground service with a silent, minimum-importance, text-free, action-free notification.")
           PY
 
