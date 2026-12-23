@@ -2879,10 +2879,9 @@ public class MainActivity extends BridgeActivity {
             });
         });
         btnVolumeShortcutService.setOnClickListener(v -> {
-            TalkingClockForegroundService.startVolumeShortcutTest(getApplicationContext());
             Toast.makeText(this,
-                    s("Volume shortcut test starts for up to 10 minutes. You can lock the screen and test the configured volume buttons.",
-                      "ការសាកល្បងផ្លូវកាត់ប៊ូតុងសំឡេងនឹងដំណើរការរហូតដល់ ១០ នាទី។ អ្នកអាចចាក់សោអេក្រង់ ហើយសាកល្បងប៊ូតុងសំឡេងដែលបានកំណត់។"),
+                    s("Volume shortcuts are active whenever the Talking Clock Accessibility Service is enabled. Double or triple press the configured volume key.",
+                      "ផ្លូវកាត់ប៊ូតុងសំឡេងដំណើរការនៅពេលបើកសេវា Accessibility របស់ Talking Clock។ សូមចុចប៊ូតុងសំឡេងដែលបានកំណត់ ២ ឬ ៣ ដងជាប់គ្នា។"),
                     Toast.LENGTH_LONG).show();
         });
 
