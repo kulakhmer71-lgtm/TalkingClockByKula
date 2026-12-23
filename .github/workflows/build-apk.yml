@@ -204,7 +204,8 @@ jobs:
           main = Path("android-native/MainActivity.java").read_text()
           service = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
           audio = Path("android/app/src/main/java/com/kula/talkingclock/TimeAudioPlayer.java").read_text()
-          for required in ("classifyDiagnostic", "TYPE=", "FEATURE=", "ORIGIN=", "SOURCE=", "STAGE=",
+          for required in ("classifyDiagnostic", "diagnosticGuidance", "TYPE=", "FEATURE=", "ORIGIN=", "SOURCE=", "STAGE=",
+                           "DETAIL=", "CAUSE=", "FIX=", "Exact Alarm", "Alarms & reminders",
                            "60L * 60L * 1000L", "ERROR receiver processing failed",
                            "ERROR exact alarm fallback failed", "SOURCE=CUSTOM_TTS_REMINDER",
                            "SOURCE=BATTERY_REMINDER", "outside_active_window", "custom_alarm_collision"):
