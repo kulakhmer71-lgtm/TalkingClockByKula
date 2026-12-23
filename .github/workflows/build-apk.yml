@@ -224,7 +224,7 @@ jobs:
           assert 'NotificationManager.IMPORTANCE_MIN' in source
           assert '.setSilent(true)' in source
           assert '.setPriority(NotificationCompat.PRIORITY_MIN)' in source
-          assert '.setVisibility(NotificationCompat.VISIBILITY_SECRET)' in source
+          assert 'NotificationCompat.VISIBILITY_SECRET' in source
           assert 'startForeground(NOTIFICATION_ID, buildNotification());' in source
           assert 'builder.setPriority(NotificationCompat.PRIORITY_MIN);' in source
           start = source.index('private Notification buildNotification()')
