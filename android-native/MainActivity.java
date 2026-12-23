@@ -168,6 +168,12 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblLanguage;
     private Button btnLanguage;
+    private TextView lblWelcomeSpeech;
+    private Button btnWelcomeSpeech;
+    private TextView lblGoodbyeSpeech;
+    private Button btnGoodbyeSpeech;
+    private TextView lblThemeMode;
+    private Button btnThemeMode;
 
     private TextView lblFormat;
     private Button btnFormat;
@@ -273,6 +279,13 @@ public class MainActivity extends BridgeActivity {
     private LinearLayout currentSettingsSection;
 
     private String language = "en";
+    private boolean welcomeSpeechEnabled = true;
+    private boolean goodbyeSpeechEnabled = true;
+    private String themeMode = "auto";
+    private String lastAppliedThemeKey = "";
+    private boolean exitSpeechInProgress = false;
+    private boolean welcomePlayedThisLaunch = false;
+    private WelcomeSpeech welcomeSpeech;
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int intervalMinutes = 60;
@@ -467,6 +480,8 @@ public class MainActivity extends BridgeActivity {
         updateClockUI();
 
         timeAudioPlayer = new TimeAudioPlayer(this);
+        welcomeSpeech = new WelcomeSpeech(this, ttsEnginePackage);
+        clockHandler.postDelayed(this::speakWelcomeOnLaunch, 1200L);
         new Handler(Looper.getMainLooper()).postDelayed(this::startPermissionSetupIfNeeded, 500);
         ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
 
@@ -603,6 +618,8 @@ public class MainActivity extends BridgeActivity {
             if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
                 applyLanguageAndValues();
             }
+            lastAppliedThemeKey = "";
+            applyAppTheme(Calendar.getInstance());
             clockHandler.removeCallbacks(clockRunnable);
             clockHandler.post(clockRunnable);
             updateStatusText();
@@ -888,9 +905,7 @@ public class MainActivity extends BridgeActivity {
             closeSettingsView();
             return;
         }
-        stopPlayback();
-        super.onBackPressed();
-        overridePendingTransition(0, 0);
+        exitApplicationWithThanks();
     }
 
     @Override
@@ -937,6 +952,7 @@ public class MainActivity extends BridgeActivity {
         if (timeAudioPlayer != null) {
             timeAudioPlayer.release();
         }
+        if (welcomeSpeech != null) welcomeSpeech.shutdown();
         bgExecutor.shutdownNow();
         super.onDestroy();
     }
@@ -983,6 +999,10 @@ public class MainActivity extends BridgeActivity {
         String defaultLang = (sysLang != null && sysLang.toLowerCase(Locale.US).startsWith("km")) ? "km" : "en";
 
         language = prefs.getString("language", defaultLang);
+        welcomeSpeechEnabled = prefs.getBoolean("welcomeSpeechEnabled", true);
+        goodbyeSpeechEnabled = prefs.getBoolean("goodbyeSpeechEnabled", true);
+        themeMode = prefs.getString("themeMode", "auto");
+        if (!"auto".equals(themeMode) && !"light".equals(themeMode) && !"dark".equals(themeMode)) themeMode = "auto";
         if (!"km".equals(language) && !"en".equals(language)) {
             language = "en";
         }
@@ -1049,6 +1069,9 @@ public class MainActivity extends BridgeActivity {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         SharedPreferences.Editor ed = prefs.edit();
         ed.putString("language", language);
+        ed.putBoolean("welcomeSpeechEnabled", welcomeSpeechEnabled);
+        ed.putBoolean("goodbyeSpeechEnabled", goodbyeSpeechEnabled);
+        ed.putString("themeMode", themeMode);
         ed.putString("timeFormat", timeFormat);
         ed.putString("speechStyle", speechStyle);
         ed.putInt("intervalMinutes", intervalMinutes);
@@ -1276,6 +1299,17 @@ public class MainActivity extends BridgeActivity {
         SelectorField fLang = addSettingBox(settingsBody);
         lblLanguage = fLang.label;
         btnLanguage = fLang.button;
+
+        addSettingsSection(settingsBody, "Welcome and Appearance", "ការស្វាគមន៍ និងរូបរាងកម្មវិធី");
+        SelectorField fWelcome = addSettingBox(settingsBody);
+        lblWelcomeSpeech = fWelcome.label;
+        btnWelcomeSpeech = fWelcome.button;
+        SelectorField fGoodbye = addSettingBox(settingsBody);
+        lblGoodbyeSpeech = fGoodbye.label;
+        btnGoodbyeSpeech = fGoodbye.button;
+        SelectorField fTheme = addSettingBox(settingsBody);
+        lblThemeMode = fTheme.label;
+        btnThemeMode = fTheme.button;
 
         SelectorField fFmt = addSettingBox(settingsBody);
         lblFormat = fFmt.label;
@@ -2339,6 +2373,12 @@ public class MainActivity extends BridgeActivity {
 
         lblLanguage.setText(s("Language", "ភាសា"));
         setOptionButtonText(btnLanguage, isKm() ? "ខ្មែរ" : "English");
+        lblWelcomeSpeech.setText(s("Time-based welcome", "ការស្វាគមន៍តាមពេលវេលា"));
+        setOptionButtonText(btnWelcomeSpeech, welcomeSpeechEnabled ? onWord : offWord);
+        lblGoodbyeSpeech.setText(s("Thank-you message on exit", "ពាក្យអរគុណពេលចាកចេញ"));
+        setOptionButtonText(btnGoodbyeSpeech, goodbyeSpeechEnabled ? onWord : offWord);
+        lblThemeMode.setText(s("App appearance", "រូបរាងកម្មវិធី"));
+        setOptionButtonText(btnThemeMode, getThemeModeLabel());
 
         lblFormat.setText(s("Time Format", "ទម្រង់ម៉ោង"));
         String fmtVal = "24h".equals(timeFormat)
@@ -2467,6 +2507,25 @@ public class MainActivity extends BridgeActivity {
 
         btnTelegram.setOnClickListener(v -> openTelegramLink());
         btnUserGuide.setOnClickListener(v -> showUserGuide());
+
+        btnWelcomeSpeech.setOnClickListener(v -> {
+            welcomeSpeechEnabled = !welcomeSpeechEnabled;
+            autoApplyAndSave();
+        });
+        btnGoodbyeSpeech.setOnClickListener(v -> {
+            goodbyeSpeechEnabled = !goodbyeSpeechEnabled;
+            autoApplyAndSave();
+        });
+        btnThemeMode.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Automatic (by time)", "ស្វ័យប្រវត្តិតាមពេលវេលា"), s("Light", "ពណ៌ស្រាល"), s("Dark", "ពណ៌ងងឹត")};
+            int current = "light".equals(themeMode) ? 1 : ("dark".equals(themeMode) ? 2 : 0);
+            showDialogList(lblThemeMode.getText().toString(), opts, current, idx -> {
+                themeMode = idx == 1 ? "light" : (idx == 2 ? "dark" : "auto");
+                lastAppliedThemeKey = "";
+                applyAppTheme(Calendar.getInstance());
+                autoApplyAndSave();
+            });
+        });
 
         btnLanguage.setOnClickListener(v -> {
             String[] opts = new String[]{"English", "ខ្មែរ"};
@@ -2820,6 +2879,8 @@ public class MainActivity extends BridgeActivity {
             ampmDisplayText.setText(ampmLabel);
         }
 
+        applyAppTheme(now);
+
         if (dateDisplayText != null) {
             String dateKey = now.get(Calendar.YEAR)
                     + "-" + now.get(Calendar.DAY_OF_YEAR)
@@ -2833,6 +2894,93 @@ public class MainActivity extends BridgeActivity {
                 lastDisplayedDateKey = dateKey;
             }
         }
+    }
+
+    private String getThemeModeLabel() {
+        if ("light".equals(themeMode)) return s("Light", "ពណ៌ស្រាល");
+        if ("dark".equals(themeMode)) return s("Dark", "ពណ៌ងងឹត");
+        return s("Automatic (by time)", "ស្វ័យប្រវត្តិតាមពេលវេលា");
+    }
+
+    private void applyAppTheme(Calendar now) {
+        if (rootContainer == null) return;
+        int hour = now.get(Calendar.HOUR_OF_DAY);
+        String period;
+        if (hour >= 5 && hour < 12) period = "morning";
+        else if (hour == 12) period = "noon";
+        else if (hour >= 13 && hour < 18) period = "afternoon";
+        else if (hour >= 18 && hour < 21) period = "evening";
+        else period = "night";
+        String key = themeMode + ":" + period;
+        if (key.equals(lastAppliedThemeKey)) return;
+        lastAppliedThemeKey = key;
+
+        int top;
+        int bottom;
+        if ("light".equals(themeMode)) {
+            top = Color.parseColor("#FFF9EE"); bottom = Color.parseColor("#EAF2F8");
+        } else if ("dark".equals(themeMode)) {
+            top = Color.parseColor("#071426"); bottom = Color.parseColor("#0A1D32");
+        } else if ("morning".equals(period)) {
+            top = Color.parseColor("#FFF4D9"); bottom = Color.parseColor("#F4E8D5");
+        } else if ("noon".equals(period)) {
+            top = Color.parseColor("#E5F4FF"); bottom = Color.parseColor("#D8EAF7");
+        } else if ("afternoon".equals(period)) {
+            top = Color.parseColor("#FFE8D8"); bottom = Color.parseColor("#F5DCE0");
+        } else if ("evening".equals(period)) {
+            top = Color.parseColor("#29264A"); bottom = Color.parseColor("#171E3A");
+        } else {
+            top = Color.parseColor("#071426"); bottom = Color.parseColor("#0A1D32");
+        }
+        rootContainer.setBackground(makeGradientBg(top, bottom, Color.TRANSPARENT, 0));
+        if (mainScreen != null) mainScreen.setBackgroundColor(Color.TRANSPARENT);
+        if (settingsScreen != null) settingsScreen.setBackgroundColor(Color.TRANSPARENT);
+    }
+
+    private String getWelcomeMessage(Calendar now) {
+        int h = now.get(Calendar.HOUR_OF_DAY);
+        if (isKm()) {
+            if (h >= 5 && h < 12) return "អរុណសួស្តី! សូមស្វាគមន៍មកកាន់កម្មវិធីរបស់យើងខ្ញុំ។";
+            if (h == 12) return "សួស្តីពេលថ្ងៃត្រង់! សូមស្វាគមន៍មកកាន់កម្មវិធីរបស់យើងខ្ញុំ។";
+            if (h >= 13 && h < 18) return "សួស្តីពេលរសៀល! សូមស្វាគមន៍មកកាន់កម្មវិធីរបស់យើងខ្ញុំ។";
+            if (h >= 18 && h < 21) return "សាយណ្ហសួស្តី! សូមស្វាគមន៍មកកាន់កម្មវិធីរបស់យើងខ្ញុំ។";
+            return "រាត្រីសួស្តី! សូមស្វាគមន៍មកកាន់កម្មវិធីរបស់យើងខ្ញុំ។";
+        }
+        if (h >= 5 && h < 12) return "Good morning! Welcome to our application.";
+        if (h == 12) return "Hello! Welcome, and have a pleasant noon.";
+        if (h >= 13 && h < 18) return "Good afternoon! Welcome to our application.";
+        if (h >= 18 && h < 21) return "Good evening! Welcome to our application.";
+        return "Good evening! Welcome to our application.";
+    }
+
+    private void speakWelcomeOnLaunch() {
+        if (welcomePlayedThisLaunch || !welcomeSpeechEnabled || isFinishing() || welcomeSpeech == null) return;
+        welcomePlayedThisLaunch = true;
+        welcomeSpeech.speak(getWelcomeMessage(Calendar.getInstance()), null);
+    }
+
+    private String getGoodbyeMessage(Calendar now) {
+        boolean night = now.get(Calendar.HOUR_OF_DAY) >= 21 || now.get(Calendar.HOUR_OF_DAY) < 5;
+        if (isKm()) {
+            return night
+                    ? "សូមអរគុណដែលបានប្រើប្រាស់កម្មវិធីរបស់យើងខ្ញុំ។ សូមឱ្យអ្នកគេងលក់ស្រួល និងមានរាត្រីដ៏សុខសាន្ត។ រាត្រីសួស្តី!"
+                    : "សូមអរគុណដែលបានប្រើប្រាស់កម្មវិធីរបស់យើងខ្ញុំ។ សូមជូនពរឱ្យអ្នកមានថ្ងៃដ៏ល្អ និងជួបតែសំណាងល្អ។ ជួបគ្នាម្តងទៀត!";
+        }
+        return night
+                ? "Thank you for using our application. Sleep well and have a peaceful night. Good night!"
+                : "Thank you for using our application. We wish you all the best. Have a wonderful day, and see you again!";
+    }
+
+    private void exitApplicationWithThanks() {
+        if (exitSpeechInProgress) return;
+        exitSpeechInProgress = true;
+        stopPlayback();
+        if (!goodbyeSpeechEnabled || welcomeSpeech == null) {
+            finish();
+            return;
+        }
+        welcomeSpeech.speak(getGoodbyeMessage(Calendar.getInstance()), this::finish);
+        clockHandler.postDelayed(() -> { if (!isFinishing()) finish(); }, 10000L);
     }
 
     private void updateStatusText() {
