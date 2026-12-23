@@ -124,12 +124,12 @@ jobs:
                            "handleMediaVolumeAdjustment",
                            "SEQUENCE_TIMEOUT_MS", "VOLUME_SHORTCUT_MEDIA_TRIGGER",
                            "announceVolumeShortcut", "playChimeAndSpeakTime",
-                           "speakCurrentDateWithChime", "startVolumeShortcutTest"):
+                           "speakCurrentDateWithChime", "syncVolumeShortcutService", "persistent=true"):
               assert required in service, f"MediaSession shortcut implementation missing {required}"
           for required in ("TalkingClockForegroundService.KEY_UP_ACTION",
                            "TalkingClockForegroundService.KEY_DOWN_ACTION",
-                           "startVolumeShortcutTest(getApplicationContext())",
-                           "Start 10-minute MediaSession test"):
+                           "syncVolumeShortcutService(appContext)",
+                           "Volume Button Shortcuts"):
               assert required in main, f"MediaSession settings integration missing {required}"
           assert "VolumeShortcutAccessibilityService" not in service + main + manifest
           assert "BIND_ACCESSIBILITY_SERVICE" not in manifest
