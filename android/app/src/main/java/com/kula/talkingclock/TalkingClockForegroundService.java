@@ -32,6 +32,9 @@ public class TalkingClockForegroundService extends Service {
     public static final int NOTIFICATION_ID = 1001;
     private static final String ACTION_START_VOLUME_TEST =
             "com.kula.talkingclock.action.START_VOLUME_SHORTCUT_TEST";
+    private static final String ACTION_ANNOUNCE_VOLUME_SHORTCUT =
+            "com.kula.talkingclock.action.ANNOUNCE_VOLUME_SHORTCUT";
+    private static final String EXTRA_VOLUME_SHORTCUT_ACTION = "volumeShortcutAction";
     private static final long VOLUME_TEST_WINDOW_MS = 10L * 60L * 1000L;
     private static final long SEQUENCE_TIMEOUT_MS = 650L;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
@@ -48,6 +51,22 @@ public class TalkingClockForegroundService extends Service {
     private String pendingAction = "off";
     private Runnable pendingReset;
     private Runnable volumeTestTimeout;
+
+    public static void requestVolumeShortcutAnnouncement(Context context, String action) {
+        if (context == null || (!"time".equals(action) && !"date".equals(action))) return;
+        Context app = context.getApplicationContext();
+        Intent intent = new Intent(app, TalkingClockForegroundService.class);
+        intent.setAction(ACTION_ANNOUNCE_VOLUME_SHORTCUT);
+        intent.putExtra(EXTRA_VOLUME_SHORTCUT_ACTION, action);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.startForegroundService(intent);
+            else app.startService(intent);
+            ClockAlarmReceiver.addDiagnostic(app, "VOLUME_SHORTCUT_ANNOUNCEMENT_REQUESTED action=" + action);
+        } catch (RuntimeException error) {
+            ClockAlarmReceiver.addDiagnostic(app, "VOLUME_SHORTCUT_ANNOUNCEMENT_START_FAILED "
+                    + error.getClass().getSimpleName());
+        }
+    }
 
     public static void startVolumeShortcutTest(Context context) {
         if (context == null) return;
@@ -130,6 +149,8 @@ public class TalkingClockForegroundService extends Service {
         startForeground(NOTIFICATION_ID, buildNotification());
         if (intent != null && ACTION_START_VOLUME_TEST.equals(intent.getAction())) {
             startVolumeMediaSession();
+        } else if (intent != null && ACTION_ANNOUNCE_VOLUME_SHORTCUT.equals(intent.getAction())) {
+            announceVolumeShortcut(intent.getStringExtra(EXTRA_VOLUME_SHORTCUT_ACTION));
         }
         boolean backgroundEnabled = getSharedPreferences(
                 ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
