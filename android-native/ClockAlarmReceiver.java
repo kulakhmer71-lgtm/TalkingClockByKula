@@ -32,6 +32,32 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static final String EXTRA_SCHEDULED_TRIGGER_AT_EPOCH_MS = "scheduledTriggerAtEpochMs";
     private static long diagnosticSequence = 0L;
 
+    // Short, actionable explanations for common diagnostic failures.
+    private static String diagnosticGuidance(String upper, String message, String type) {
+        if (!"ERROR".equals(type) && !"WARNING".equals(type)) return "";
+        if (upper.contains("EXACT ALARM PERMISSION MISSING") || upper.contains("PERMISSION IS NOT GRANTED"))
+            return "DETAIL=ម៉ោងជូនដំណឹងអាចយឺត | CAUSE=មិនទាន់អនុញ្ញាត Exact Alarm | FIX=បើក Alarms & reminders ក្នុង App info";
+        if (upper.contains("EXACT SCHEDULING WAS REJECTED"))
+            return "DETAIL=ប្រព័ន្ធបដិសេធការកំណត់ម៉ោង | CAUSE=សិទ្ធិ Exact Alarm ឬការកំណត់ប្រព័ន្ធ | FIX=អនុញ្ញាត Exact Alarm ក្នុង App info";
+        if (upper.contains("EXACT ALARM FALLBACK FAILED") || upper.contains("UNABLE TO SCHEDULE ALARM"))
+            return "DETAIL=មិនអាចកំណត់ម៉ោងជូនដំណឹងបាន | CAUSE=AlarmManager ឬប្រព័ន្ធបដិសេធ | FIX=ពិនិត្យ Exact Alarm និងការរឹតត្បិតថ្ម";
+        if (upper.contains("VOLUME_SHORTCUT_SERVICE_SYNC_FAILED") || upper.contains("VOLUME_SHORTCUT_FOREGROUND_UPDATE_FAILED"))
+            return "DETAIL=ផ្លូវកាត់សំឡេងមិនអាចចាប់ផ្ដើមបាន | CAUSE=Android បដិសេធសេវាកម្ម | FIX=អនុញ្ញាត Background និងដកការរឹតត្បិតថ្ម";
+        if (upper.contains("AUDIO PLAYER IS UNAVAILABLE") || upper.contains("PLAYER=NULL"))
+            return "DETAIL=មិនអាចចាក់សំឡេងបាន | CAUSE=កម្មវិធីចាក់សំឡេងមិនទាន់រួចរាល់ | FIX=បិទបើកកម្មវិធីឡើងវិញ ហើយសាកម្ដងទៀត";
+        if (upper.contains("TTS") && (upper.contains("NOT FOUND") || upper.contains("NO ENGINE") || upper.contains("LANGUAGE DATA") || upper.contains("NOT INSTALLED")))
+            return "DETAIL=មិនអាចអានអត្ថបទបាន | CAUSE=ម៉ាស៊ីន TTS ឬទិន្នន័យភាសាមិនមាន | FIX=ដំឡើង/ជ្រើសរើសម៉ាស៊ីន TTS និងទិន្នន័យភាសា";
+        String exception = "";
+        int marker = upper.indexOf("EXCEPTION=");
+        if (marker >= 0) {
+            int start = marker + 10;
+            int end = message.indexOf(' ', start);
+            exception = message.substring(start, end < 0 ? message.length() : end).trim();
+        }
+        if (!exception.isEmpty())
+            return "DETAIL=មុខងារនេះបរាជ័យ | CAUSE=" + exception + " (មើល RAW) | FIX=ពិនិត្យ SOURCE និងសារកំហុសដើម";
+        return "DETAIL=មុខងារនេះមិនបានបញ្ចប់ | CAUSE=មិនទាន់អាចកំណត់បាន | FIX=ពិនិត្យ RAW ហើយសាកល្បងម្ដងទៀត";
+    }
     // Wall-clock time is human-readable; elapsedRealtime is monotonic and is
     // suitable for measuring event-to-event delays without clock adjustments.
     private static String classifyDiagnostic(String message) {
@@ -135,8 +161,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         else if (upper.contains("DESTROYED") || upper.contains("STOPPED")) stage = "STOPPED";
         else if (upper.contains("CREATED")) stage = "CREATED";
 
+        String guidance = diagnosticGuidance(upper, message, type);
         return "TYPE=" + type + " | FEATURE=" + feature + " | ORIGIN=" + origin
-                + " | SOURCE=" + source + " | STAGE=" + stage + " | " + message;
+                + " | SOURCE=" + source + " | STAGE=" + stage
+                + (guidance.isEmpty() ? "" : " | " + guidance) + " | RAW=" + message;
     }
 
     public static synchronized void addDiagnostic(Context context, String message) {
