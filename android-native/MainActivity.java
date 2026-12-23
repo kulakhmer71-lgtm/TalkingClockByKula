@@ -510,6 +510,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ClockAlarmReceiver.addDiagnostic(this, "APP LIFECYCLE STARTED version=" + APP_VERSION_NAME);
         overridePendingTransition(0, 0);
 
         loadPreferences();
@@ -624,6 +625,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        ClockAlarmReceiver.addDiagnostic(this, "APP LIFECYCLE RESUMED");
         overridePendingTransition(0, 0);
         handlePermissionSetupResume();
         try {
@@ -666,6 +668,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
+        ClockAlarmReceiver.addDiagnostic(this, "APP LIFECYCLE PAUSED");
         overridePendingTransition(0, 0);
         try {
             clockHandler.removeCallbacks(clockRunnable);
@@ -716,6 +719,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void openSettingsView() {
+        ClockAlarmReceiver.addDiagnostic(this, "SOURCE=SETTINGS_USER_CHANGE | OPEN");
         if (settingsScreen == null || mainScreen == null) {
             return;
         }
@@ -742,6 +746,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void closeSettingsView() {
+        ClockAlarmReceiver.addDiagnostic(this, "SOURCE=SETTINGS_USER_CHANGE | CLOSE");
         if (settingsScreen == null || mainScreen == null) {
             return;
         }
@@ -1154,6 +1159,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void autoApplyAndSave() {
+        ClockAlarmReceiver.addDiagnostic(this, "SOURCE=SETTINGS_USER_CHANGE | SAVE");
         savePreferences();
         applyLanguageAndValues();
         updateClockUI();
@@ -3278,7 +3284,10 @@ public class MainActivity extends BridgeActivity {
 
     private void announceCurrentTime(boolean withChime) {
         stopPlayback();
-        if (timeAudioPlayer == null) return;
+        if (timeAudioPlayer == null) {
+            ClockAlarmReceiver.addDiagnostic(this, "ERROR SOURCE=ANNOUNCE_TIME | audio player unavailable");
+            return;
+        }
         timeAudioPlayer.setDiagnosticContext("ANNOUNCE_TIME");
         ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_TIME | START");
         chimeSound = normalizeChimeSoundFile(chimeSound);
@@ -3304,7 +3313,10 @@ public class MainActivity extends BridgeActivity {
 
     private void announceCurrentDate() {
         stopPlayback();
-        if (timeAudioPlayer == null) return;
+        if (timeAudioPlayer == null) {
+            ClockAlarmReceiver.addDiagnostic(this, "ERROR SOURCE=ANNOUNCE_DATE | audio player unavailable");
+            return;
+        }
         timeAudioPlayer.setDiagnosticContext("ANNOUNCE_DATE");
         ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_DATE | START");
         chimeSound = normalizeChimeSoundFile(chimeSound);
