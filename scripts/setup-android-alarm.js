@@ -54,7 +54,7 @@ if (fs.existsSync(srcMainActivityPath)) {
 const javaDir = path.join(javaRoot, "com", "kula", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
 
-for (const file of ["ClockAlarmReceiver.java"]) {
+for (const file of ["ClockAlarmReceiver.java", "WelcomeSpeech.java"]) {
   const srcJava = path.join("android-native", file);
   if (fs.existsSync(srcJava)) {
     fs.copyFileSync(srcJava, path.join(javaDir, file));
