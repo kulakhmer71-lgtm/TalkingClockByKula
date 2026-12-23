@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class TalkingClockForegroundService extends Service {
     public static final String CHANNEL_ID = "talking_clock_foreground_channel";
+    private static final String SHORTCUT_CHANNEL_ID = "talking_clock_volume_shortcut_silent_channel";
     public static final int NOTIFICATION_ID = 1001;
     private static final String ACTION_SYNC_VOLUME_SHORTCUTS =
             "com.kula.talkingclock.action.SYNC_VOLUME_SHORTCUTS";
@@ -98,13 +99,10 @@ public class TalkingClockForegroundService extends Service {
     }
 
     private void updateForegroundNotification() {
-        if (isBackgroundModeEnabled()) {
-            startForeground(NOTIFICATION_ID, buildNotification());
-        } else {
-            // Keep the started service and MediaSession alive for configured volume
-            // shortcuts, but do not leave a Background-mode notification visible.
-            removeForegroundNotification();
-        }
+        // A MediaSession shortcut must remain attached to a foreground service even
+        // when Background mode is OFF. In that mode buildNotification() uses a
+        // silent, minimum-importance notification with no text or actions.
+        startForeground(NOTIFICATION_ID, buildNotification());
     }
 
     public static void setBackgroundMode(Context context, boolean enabled) {
@@ -121,14 +119,15 @@ public class TalkingClockForegroundService extends Service {
         } else if (ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !hasConfiguredVolumeShortcuts(appContext)) {
             appContext.stopService(intent);
         } else {
-            // The service remains needed for volume shortcuts or active playback.
-            // Ask it to remove the Background notification without stopping it.
+            // Keep the MediaSession hosted by a foreground service, but switch to
+            // the quiet shortcut-only notification while Background mode is OFF.
             intent.setAction(ACTION_SYNC_VOLUME_SHORTCUTS);
             try {
-                appContext.startService(intent);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) appContext.startForegroundService(intent);
+                else appContext.startService(intent);
             } catch (RuntimeException error) {
                 ClockAlarmReceiver.addDiagnostic(appContext,
-                        "BACKGROUND_NOTIFICATION_REMOVE_FAILED " + error.getClass().getSimpleName());
+                        "VOLUME_SHORTCUT_FOREGROUND_UPDATE_FAILED " + error.getClass().getSimpleName());
             }
         }
     }
@@ -168,7 +167,6 @@ public class TalkingClockForegroundService extends Service {
         // A service launched with startForegroundService() must enter foreground
         // promptly. Remove the notification immediately when Background mode is OFF.
         startForeground(NOTIFICATION_ID, buildNotification());
-        if (!isBackgroundModeEnabled()) removeForegroundNotification();
         ClockAlarmReceiver.addDiagnostic(this, "FOREGROUND PLAYBACK SERVICE CREATED.");
     }
 
@@ -429,29 +427,50 @@ public class TalkingClockForegroundService extends Service {
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null) return;
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID, "Kula Time Assistant playback", NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Shown only while Kula Time Assistant Background mode is enabled.");
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) manager.createNotificationChannel(channel);
+            channel.setDescription("Shown while Kula Time Assistant Background mode is enabled.");
+            manager.createNotificationChannel(channel);
+
+            NotificationChannel shortcutChannel = new NotificationChannel(
+                    SHORTCUT_CHANNEL_ID, "Volume shortcut service", NotificationManager.IMPORTANCE_MIN);
+            shortcutChannel.setDescription("Silent service notification required to keep volume shortcuts available.");
+            shortcutChannel.setShowBadge(false);
+            shortcutChannel.enableLights(false);
+            shortcutChannel.enableVibration(false);
+            shortcutChannel.setSound(null, null);
+            manager.createNotificationChannel(shortcutChannel);
         }
     }
 
     private Notification buildNotification() {
-        Intent openAppIntent = new Intent(this, MainActivity.class);
-        openAppIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        int pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) pendingIntentFlags |= PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, openAppIntent, pendingIntentFlags);
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Kula Time Assistant")
+        boolean backgroundEnabled = isBackgroundModeEnabled();
+        String channelId = backgroundEnabled ? CHANNEL_ID : SHORTCUT_CHANNEL_ID;
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, channelId)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentIntent(pendingIntent)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setOngoing(true)
-                .setOnlyAlertOnce(true);
-        if (isBackgroundModeEnabled()) {
-            builder.setContentText("Kula Time Assistant is running in the background.");
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setShowWhen(false)
+                .setVisibility(backgroundEnabled
+                        ? NotificationCompat.VISIBILITY_PRIVATE
+                        : NotificationCompat.VISIBILITY_SECRET);
+        if (backgroundEnabled) {
+            Intent openAppIntent = new Intent(this, MainActivity.class);
+            openAppIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) pendingIntentFlags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, openAppIntent, pendingIntentFlags);
+            builder.setContentTitle("Kula Time Assistant")
+                    .setContentText("Kula Time Assistant is running in the background.")
+                    .setContentIntent(pendingIntent);
+        } else {
+            // Android requires a notification for a foreground service. Keep this
+            // notification silent, minimum-importance, text-free, and action-free.
+            builder.setPriority(NotificationCompat.PRIORITY_MIN);
         }
         return builder.build();
     }
