@@ -73,6 +73,12 @@ public class TalkingClockForegroundService extends Service {
         }
     }
 
+    private static boolean hasConfiguredVolumeShortcuts(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE);
+        return isShortcutAction(prefs.getString(KEY_UP_ACTION, "off"))
+                || isShortcutAction(prefs.getString(KEY_DOWN_ACTION, "off"));
+    }
+
     private static boolean isShortcutAction(String action) {
         return "time".equals(action) || "date".equals(action);
     }
@@ -88,7 +94,7 @@ public class TalkingClockForegroundService extends Service {
             } catch (RuntimeException error) {
                 throw error;
             }
-        } else if (ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !volumeShortcutActive) {
+        } else if (ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !hasConfiguredVolumeShortcuts(appContext)) {
             appContext.stopService(intent);
         }
     }
@@ -111,7 +117,7 @@ public class TalkingClockForegroundService extends Service {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
         int remaining = ACTIVE_PLAYBACK_REQUESTS.updateAndGet(value -> Math.max(0, value - 1));
-        if (remaining > 0 || volumeShortcutActive) return;
+        if (remaining > 0 || hasConfiguredVolumeShortcuts(appContext)) return;
         boolean backgroundEnabled = appContext
                 .getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
                 .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
@@ -137,7 +143,7 @@ public class TalkingClockForegroundService extends Service {
                 ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
         ClockAlarmReceiver.addDiagnostic(this, "FOREGROUND SERVICE STARTED backgroundMode="
-                + backgroundEnabled + ", volumeTestActive=" + volumeShortcutActive);
+                + backgroundEnabled + ", volumeShortcutsActive=" + volumeShortcutActive);
         return (backgroundEnabled || volumeShortcutActive) ? START_STICKY : START_NOT_STICKY;
     }
 
