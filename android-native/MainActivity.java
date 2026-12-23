@@ -154,6 +154,8 @@ public class MainActivity extends BridgeActivity {
     private LinearLayout settingsBody;
 
     private TextView appTitleText;
+    private TextView welcomeMessageText;
+    private String lastWelcomeText = "";
     private Button openSettingsBtn;
     private TextView timeDisplayText;
     private TextView ampmDisplayText;
@@ -396,6 +398,7 @@ public class MainActivity extends BridgeActivity {
 
     private void refreshTypographyForCurrentLanguage() {
         applyTextViewTypeface(appTitleText, true);
+        applyTextViewTypeface(welcomeMessageText, true);
         applyTextViewTypeface(openSettingsBtn, true);
         applyTextViewTypeface(ampmDisplayText, true);
         applyTextViewTypeface(dateDisplayText, true);
@@ -481,7 +484,8 @@ public class MainActivity extends BridgeActivity {
 
         timeAudioPlayer = new TimeAudioPlayer(this);
         welcomeSpeech = new WelcomeSpeech(this, ttsEnginePackage);
-        clockHandler.postDelayed(this::speakWelcomeOnLaunch, 1200L);
+        welcomeSpeech.setLanguage(language);
+        clockHandler.postDelayed(this::speakWelcomeOnLaunch, 1800L);
         new Handler(Looper.getMainLooper()).postDelayed(this::startPermissionSetupIfNeeded, 500);
         ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
 
@@ -1169,6 +1173,16 @@ public class MainActivity extends BridgeActivity {
         topBar.addView(openSettingsBtn, openSetLp);
 
         mainScreen.addView(topBar);
+
+        welcomeMessageText = new TextView(this);
+        welcomeMessageText.setTextColor(Color.parseColor("#F6C85F"));
+        welcomeMessageText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        welcomeMessageText.setTypeface(null, Typeface.BOLD);
+        welcomeMessageText.setGravity(Gravity.CENTER);
+        welcomeMessageText.setPadding(dp(8), dp(10), dp(8), dp(6));
+        welcomeMessageText.setLineSpacing(dp(3), 1.1f);
+        mainScreen.addView(welcomeMessageText, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout clockCard = new LinearLayout(this);
         clockCard.setOrientation(LinearLayout.VERTICAL);
@@ -2373,6 +2387,7 @@ public class MainActivity extends BridgeActivity {
 
         lblLanguage.setText(s("Language", "ភាសា"));
         setOptionButtonText(btnLanguage, isKm() ? "ខ្មែរ" : "English");
+        welcomeSpeech.setLanguage(language);
         lblWelcomeSpeech.setText(s("Time-based welcome", "ការស្វាគមន៍តាមពេលវេលា"));
         setOptionButtonText(btnWelcomeSpeech, welcomeSpeechEnabled ? onWord : offWord);
         lblGoodbyeSpeech.setText(s("Thank-you message on exit", "ពាក្យអរគុណពេលចាកចេញ"));
@@ -2863,6 +2878,13 @@ public class MainActivity extends BridgeActivity {
         int m = now.get(Calendar.MINUTE);
         int second = now.get(Calendar.SECOND);
 
+        String welcomeText = getWelcomeMessage(now);
+        if (welcomeMessageText != null && !welcomeText.equals(lastWelcomeText)) {
+            welcomeMessageText.setText(welcomeText);
+            welcomeMessageText.setContentDescription(welcomeText);
+            lastWelcomeText = welcomeText;
+        }
+
         if (timeDisplayText != null) {
             if ("12h".equals(timeFormat)) {
                 int h12 = (rawH % 12 == 0) ? 12 : (rawH % 12);
@@ -2947,7 +2969,7 @@ public class MainActivity extends BridgeActivity {
             return "រាត្រីសួស្តី! សូមស្វាគមន៍មកកាន់កម្មវិធីរបស់យើងខ្ញុំ។";
         }
         if (h >= 5 && h < 12) return "Good morning! Welcome to our application.";
-        if (h == 12) return "Hello! Welcome, and have a pleasant noon.";
+        if (h == 12) return "Good afternoon! Welcome to our application.";
         if (h >= 13 && h < 18) return "Good afternoon! Welcome to our application.";
         if (h >= 18 && h < 21) return "Good evening! Welcome to our application.";
         return "Good evening! Welcome to our application.";
@@ -2979,7 +3001,7 @@ public class MainActivity extends BridgeActivity {
             finish();
             return;
         }
-        welcomeSpeech.speak(getGoodbyeMessage(Calendar.getInstance()), this::finish);
+        welcomeSpeech.speak(getGoodbyeMessage(Calendar.getInstance()), () -> runOnUiThread(this::finish));
         clockHandler.postDelayed(() -> { if (!isFinishing()) finish(); }, 10000L);
     }
 
