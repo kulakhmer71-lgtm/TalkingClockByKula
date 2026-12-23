@@ -52,7 +52,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends BridgeActivity {
 
     public static final String APP_VERSION_NAME = "1.28";
-    public static final String APP_BRAND_NAME = "Kula Time Assistant: Talking Clock & Reminders";
+    public static final String APP_BRAND_NAME = "Kula Time Assistant";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String CREATOR_TELEGRAM_URL = "https://t.me/Kulaorgan";
