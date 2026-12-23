@@ -2209,9 +2209,11 @@ public class MainActivity extends BridgeActivity {
         timePickBtn.setAllCaps(false);
         timePickBtn.setTextColor(Color.WHITE);
         timePickBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
-        Runnable refreshTimeBtn = () -> timePickBtn.setText(
-                s("Time: ", "ម៉ោង: ") + String.format(Locale.US, "%02d:%02d", selHour[0], selMin[0])
-        );
+        Runnable refreshTimeBtn = () -> {
+            String value = s("Time: ", "ម៉ោង: ") + String.format(Locale.US, "%02d:%02d", selHour[0], selMin[0]);
+            timePickBtn.setText(value);
+            timePickBtn.setContentDescription(s("Choose reminder time", "ជ្រើសរើសម៉ោងរំលឹក") + ". " + value);
+        };
         refreshTimeBtn.run();
         timePickBtn.setOnClickListener(v -> {
             String[] hOpts = new String[24];
@@ -2233,6 +2235,7 @@ public class MainActivity extends BridgeActivity {
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         input.setText(existing != null ? existing.message : "");
         input.setHint(s("Custom message (Khmer or English)", "ពាក្យជូនដំណឹងផ្ទាល់ខ្លួន (ខ្មែរ ឬអង់គ្លេស)"));
+        input.setContentDescription(s("Enter the reminder message", "បញ្ចូលសាររំលឹក"));
         LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
@@ -2304,6 +2307,10 @@ public class MainActivity extends BridgeActivity {
             Button toggleBtn = new Button(this);
             toggleBtn.setAllCaps(false);
             toggleBtn.setText(item.enabled ? s("Turn OFF", "បិទ") : s("Turn ON", "បើក"));
+            toggleBtn.setContentDescription(s("Battery alert", "ការជូនដំណឹងអំពីថ្ម") + " "
+                    + item.percentage + "%, "
+                    + (item.enabled ? s("currently on. Turn off", "កំពុងបើក។ ចុចដើម្បីបិទ")
+                    : s("currently off. Turn on", "កំពុងបិទ។ ចុចដើម្បីបើក")));
             toggleBtn.setTextColor(Color.WHITE);
             toggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             toggleBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
@@ -2318,6 +2325,7 @@ public class MainActivity extends BridgeActivity {
             Button editBtn = new Button(this);
             editBtn.setAllCaps(false);
             editBtn.setText(s("Edit", "កែ"));
+            editBtn.setContentDescription(s("Edit battery alert", "កែសម្រួលការជូនដំណឹងអំពីថ្ម") + " " + item.percentage + "%");
             editBtn.setTextColor(Color.parseColor("#F6C85F"));
             editBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             editBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
@@ -2330,6 +2338,7 @@ public class MainActivity extends BridgeActivity {
             Button delBtn = new Button(this);
             delBtn.setAllCaps(false);
             delBtn.setText(s("Delete", "លុប"));
+            delBtn.setContentDescription(s("Delete battery alert", "លុបការជូនដំណឹងអំពីថ្ម") + " " + item.percentage + "%");
             delBtn.setTextColor(Color.parseColor("#FF9B9B"));
             delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             delBtn.setBackground(makeCardBg(Color.parseColor("#321E2B"), Color.parseColor("#9C4650"), 10));
@@ -3269,6 +3278,7 @@ public class MainActivity extends BridgeActivity {
 
         CheckBox enabledCheck = new CheckBox(this);
         enabledCheck.setText(s("Enable this alarm", "បើកម៉ោងរោទ៍នេះ"));
+        enabledCheck.setContentDescription(s("Enable or disable this alarm", "បើក ឬបិទម៉ោងរោទ៍នេះ"));
         enabledCheck.setTextColor(Color.WHITE);
         enabledCheck.setChecked(existing == null || existing.enabled);
         panel.addView(enabledCheck);
