@@ -176,7 +176,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                         eventTime = parsed.getTime();
                     }
                     if (eventTime >= now - 60L * 60L * 1000L && eventTime <= now + 60_000L) {
-                        String retainedRow = existing.contains(" | TYPE=")
+                        String retainedRow = (existing.startsWith("TYPE=") || existing.contains(" | TYPE="))
                                 ? existing : classifyDiagnostic(existing);
                         keep.append(retainedRow).append("\n");
                     }
