@@ -696,7 +696,8 @@ public class MainActivity extends BridgeActivity {
 
     private void syncBackgroundServicesAndAlarms() {
         Context appContext = getApplicationContext();
-        TalkingClockForegroundService.syncVolumeShortcutService(appContext);
+        // setBackgroundMode() already starts/updates the service and synchronizes
+        // the configured MediaSession shortcuts. Avoid issuing a second start request.
         if (!backgroundEnabled) {
             // Background OFF stops the persistent idle service only.
             // Keep all user-configured AlarmManager schedules active; the receiver
