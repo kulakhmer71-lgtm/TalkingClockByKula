@@ -112,20 +112,23 @@ jobs:
 
       - name: Verify optional volume shortcut service configuration
         run: |
-          SERVICE="android/app/src/main/java/com/kula/talkingclock/VolumeShortcutAccessibilityService.java"
-          CONFIG="android/app/src/main/res/xml/volume_shortcut_accessibility_service.xml"
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          test -s "$SERVICE"
-          test -s "$CONFIG"
-          grep -q 'canRequestFilterKeyEvents="true"' "$CONFIG"
-          grep -q 'flagRequestFilterKeyEvents' "$CONFIG"
-          grep -q 'VolumeShortcutAccessibilityService' "$MANIFEST"
-          grep -q 'return false;' "$SERVICE"
-          grep -q 'KEYCODE_VOLUME_UP' "$SERVICE"
-          grep -q 'KEYCODE_VOLUME_DOWN' "$SERVICE"
-          grep -q 'VOLUME_SHORTCUT_TIME' "$SERVICE"
-          grep -q 'VOLUME_SHORTCUT_DATE' "$SERVICE"
-          echo "Verified optional accessibility-based volume shortcuts; key events remain unconsumed."
+          python3 - <<'PY'
+          from pathlib import Path
+          service = Path("android/app/src/main/java/com/kula/talkingclock/VolumeShortcutAccessibilityService.java").read_text()
+          config = Path("android/app/src/main/res/xml/volume_shortcut_accessibility_service.xml").read_text()
+          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
+          required = [
+              "KEYCODE_VOLUME_UP", "KEYCODE_VOLUME_DOWN",
+              "VOLUME_SHORTCUT_TIME", "VOLUME_SHORTCUT_DATE",
+              "return false;", "speakCurrentTime", "speakCurrentDateWithChime"
+          ]
+          missing = [item for item in required if item not in service]
+          assert not missing, f"Volume shortcut service is missing: {missing}"
+          assert 'canRequestFilterKeyEvents="true"' in config
+          assert "flagRequestFilterKeyEvents" in config
+          assert "VolumeShortcutAccessibilityService" in manifest
+          print("Verified service key mappings, playback calls, and non-consuming key handling.")
+          PY
 
       - name: Verify interval rescheduling is independent of playback
         run: |
@@ -274,6 +277,7 @@ jobs:
               <string name="title_activity_main">Talking Clock Date Reminder by Kula</string>
               <string name="package_name">com.kula.talkingclock</string>
               <string name="custom_url_scheme">com.kula.talkingclock</string>
+              <string name="volume_shortcut_accessibility_description">Detects configured double or triple volume button presses for Talking Clock announcements. Volume buttons continue to control device volume.</string>
               <string name="volume_shortcut_accessibility_description">Detects configured double or triple volume button presses for Talking Clock announcements. Volume buttons continue to control device volume.</string>
           </resources>
           EOF
