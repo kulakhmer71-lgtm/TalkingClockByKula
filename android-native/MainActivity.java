@@ -1068,10 +1068,10 @@ public class MainActivity extends BridgeActivity {
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
-        volumeUpAction = prefs.getString(VolumeShortcutAccessibilityService.KEY_UP_ACTION, "off");
-        volumeUpCount = prefs.getInt(VolumeShortcutAccessibilityService.KEY_UP_COUNT, 2) == 3 ? 3 : 2;
-        volumeDownAction = prefs.getString(VolumeShortcutAccessibilityService.KEY_DOWN_ACTION, "off");
-        volumeDownCount = prefs.getInt(VolumeShortcutAccessibilityService.KEY_DOWN_COUNT, 2) == 3 ? 3 : 2;
+        volumeUpAction = prefs.getString(TalkingClockForegroundService.KEY_UP_ACTION, "off");
+        volumeUpCount = prefs.getInt(TalkingClockForegroundService.KEY_UP_COUNT, 2) == 3 ? 3 : 2;
+        volumeDownAction = prefs.getString(TalkingClockForegroundService.KEY_DOWN_ACTION, "off");
+        volumeDownCount = prefs.getInt(TalkingClockForegroundService.KEY_DOWN_COUNT, 2) == 3 ? 3 : 2;
         vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
         backgroundEnabled = prefs.getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
         combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
@@ -1124,10 +1124,10 @@ public class MainActivity extends BridgeActivity {
         ed.putFloat(TimeAudioPlayer.KEY_TTS_SPEECH_RATE, ttsSpeechRate);
         ed.putInt(TimeAudioPlayer.KEY_DATE_DISPLAY_MODE, dateDisplayMode);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
-        ed.putString(VolumeShortcutAccessibilityService.KEY_UP_ACTION, volumeUpAction);
-        ed.putInt(VolumeShortcutAccessibilityService.KEY_UP_COUNT, volumeUpCount);
-        ed.putString(VolumeShortcutAccessibilityService.KEY_DOWN_ACTION, volumeDownAction);
-        ed.putInt(VolumeShortcutAccessibilityService.KEY_DOWN_COUNT, volumeDownCount);
+        ed.putString(TalkingClockForegroundService.KEY_UP_ACTION, volumeUpAction);
+        ed.putInt(TalkingClockForegroundService.KEY_UP_COUNT, volumeUpCount);
+        ed.putString(TalkingClockForegroundService.KEY_DOWN_ACTION, volumeDownAction);
+        ed.putInt(TalkingClockForegroundService.KEY_DOWN_COUNT, volumeDownCount);
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
         ed.putBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, backgroundEnabled);
         ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
@@ -2018,24 +2018,6 @@ public class MainActivity extends BridgeActivity {
         return count == 3 ? s("Triple press (3 times)", "ចុច ៣ ដងជាប់គ្នា") : s("Double press (2 times)", "ចុច ២ ដងជាប់គ្នា");
     }
 
-    private boolean isVolumeShortcutServiceEnabled() {
-        try {
-            String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            return enabled != null && enabled.contains(getPackageName() + "/" + VolumeShortcutAccessibilityService.class.getName());
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    private void openVolumeShortcutAccessibilitySettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            Toast.makeText(this, s("Find Talking Clock Volume Shortcuts and turn it ON.", "សូមរក Talking Clock Volume Shortcuts ហើយបើកវា។"), Toast.LENGTH_LONG).show();
-        } catch (Throwable error) {
-            Toast.makeText(this, s("Could not open Accessibility settings.", "មិនអាចបើកការកំណត់ Accessibility បានទេ។"), Toast.LENGTH_LONG).show();
-        }
-    }
-
     private String getChimeLabel(String file) {
         String norm = normalizeChimeSoundFile(file);
         if ("chime2.mp3".equals(norm)) return s("Chime 2", "ជួង ២");
@@ -2605,8 +2587,8 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnVolumeDownAction, getVolumeShortcutActionLabel(volumeDownAction));
         lblVolumeDownCount.setText(s("Volume Down press count", "ចំនួនចុចប៊ូតុង Volume Down"));
         setOptionButtonText(btnVolumeDownCount, getVolumeShortcutCountLabel(volumeDownCount));
-        lblVolumeShortcutService.setText(s("Temporary volume shortcut test", "សាកល្បងផ្លូវកាត់ប៊ូតុងសំឡេងបណ្ដោះអាសន្ន"));
-        setOptionButtonText(btnVolumeShortcutService, s("Start 10-minute test", "ចាប់ផ្ដើមសាកល្បង ១០ នាទី"));
+        lblVolumeShortcutService.setText(s("Volume button shortcut system", "ប្រព័ន្ធផ្លូវកាត់ប៊ូតុងសំឡេង"));
+        setOptionButtonText(btnVolumeShortcutService, s("Start 10-minute MediaSession test", "ចាប់ផ្ដើមសាកល្បង MediaSession ១០ នាទី"));
 
         lblDateMode.setText(s("Date Announcement Format", "ទម្រង់ការប្រាប់ថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
@@ -2879,9 +2861,10 @@ public class MainActivity extends BridgeActivity {
             });
         });
         btnVolumeShortcutService.setOnClickListener(v -> {
+            TalkingClockForegroundService.startVolumeShortcutTest(getApplicationContext());
             Toast.makeText(this,
-                    s("Volume shortcuts are active whenever the Talking Clock Accessibility Service is enabled. Double or triple press the configured volume key.",
-                      "ផ្លូវកាត់ប៊ូតុងសំឡេងដំណើរការនៅពេលបើកសេវា Accessibility របស់ Talking Clock។ សូមចុចប៊ូតុងសំឡេងដែលបានកំណត់ ២ ឬ ៣ ដងជាប់គ្នា។"),
+                    s("MediaSession shortcut test started for 10 minutes. Lock the screen and test the volume buttons.",
+                      "បានចាប់ផ្ដើមសាកល្បង MediaSession រយៈពេល ១០ នាទី។ សូមចាក់សោអេក្រង់ រួចសាកល្បងប៊ូតុងសំឡេង។"),
                     Toast.LENGTH_LONG).show();
         });
 
