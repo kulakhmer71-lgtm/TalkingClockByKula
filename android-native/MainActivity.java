@@ -2605,10 +2605,8 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnVolumeDownAction, getVolumeShortcutActionLabel(volumeDownAction));
         lblVolumeDownCount.setText(s("Volume Down press count", "ចំនួនចុចប៊ូតុង Volume Down"));
         setOptionButtonText(btnVolumeDownCount, getVolumeShortcutCountLabel(volumeDownCount));
-        lblVolumeShortcutService.setText(s("Enable volume shortcuts (Android Accessibility)", "បើកផ្លូវកាត់សំឡេង (Android Accessibility)"));
-        setOptionButtonText(btnVolumeShortcutService, isVolumeShortcutServiceEnabled()
-                ? s("Enabled in Android settings", "បានបើកក្នុងការកំណត់ Android")
-                : s("Not enabled — open Accessibility settings", "មិនទាន់បើក — ចូលការកំណត់ Accessibility"));
+        lblVolumeShortcutService.setText(s("Temporary volume shortcut test", "សាកល្បងផ្លូវកាត់ប៊ូតុងសំឡេងបណ្ដោះអាសន្ន"));
+        setOptionButtonText(btnVolumeShortcutService, s("Start 10-minute test", "ចាប់ផ្ដើមសាកល្បង ១០ នាទី"));
 
         lblDateMode.setText(s("Date Announcement Format", "ទម្រង់ការប្រាប់ថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
@@ -2880,7 +2878,13 @@ public class MainActivity extends BridgeActivity {
                 volumeDownCount = idx == 1 ? 3 : 2; autoApplyAndSave();
             });
         });
-        btnVolumeShortcutService.setOnClickListener(v -> openVolumeShortcutAccessibilitySettings());
+        btnVolumeShortcutService.setOnClickListener(v -> {
+            TalkingClockForegroundService.startVolumeShortcutTest(getApplicationContext());
+            Toast.makeText(this,
+                    s("Volume shortcut test starts for up to 10 minutes. You can lock the screen and test the configured volume buttons.",
+                      "ការសាកល្បងផ្លូវកាត់ប៊ូតុងសំឡេងនឹងដំណើរការរហូតដល់ ១០ នាទី។ អ្នកអាចចាក់សោអេក្រង់ ហើយសាកល្បងប៊ូតុងសំឡេងដែលបានកំណត់។"),
+                    Toast.LENGTH_LONG).show();
+        });
 
         btnDateMode.setOnClickListener(v -> {
             String[] opts = new String[]{
