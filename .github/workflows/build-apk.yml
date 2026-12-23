@@ -110,7 +110,7 @@ jobs:
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
           echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
 
-      - name: Verify optional volume shortcut service configuration
+      - name: Verify exclusive volume shortcuts and normal-volume fallback
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -119,16 +119,20 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
           required = [
               "onKeyEvent(KeyEvent event)", "KEYCODE_VOLUME_UP", "KEYCODE_VOLUME_DOWN",
-              "event.getRepeatCount() != 0", "return false;",
-              "VOLUME_SHORTCUT_KEY_EVENT", "VOLUME_SHORTCUT_TIME", "VOLUME_SHORTCUT_DATE",
+              "event.getRepeatCount() != 0", "recordConfiguredPress",
+              "pendingCount >= requiredCount", "announce(action)",
+              "replayPendingVolumeChanges", "adjustSuggestedStreamVolume",
+              "AudioManager.FLAG_SHOW_UI", "VOLUME_SHORTCUT_NORMAL_VOLUME_REPLAY",
               "playChimeAndSpeakTime", "speakCurrentDateWithChime"
           ]
           missing = [item for item in required if item not in service]
-          assert not missing, f"Volume shortcut key-filter service is missing: {missing}"
+          assert not missing, f"Volume shortcut exclusive-routing implementation is missing: {missing}"
           assert 'canRequestFilterKeyEvents="true"' in config
           assert "VolumeShortcutAccessibilityService" in manifest
           assert "MediaSession" not in service and "VolumeProvider" not in service
-          print("Verified non-consuming accessibility key observation, normal Android volume handling, and announcement paths.")
+          assert 'if (!shortcutEnabled) return false;' in service
+          assert 'if (event.getAction() != KeyEvent.ACTION_DOWN) return true;' in service
+          print("Verified: configured multi-press sequences suppress volume changes; incomplete sequences replay normal volume; OFF directions remain native.")
           PY
 
       - name: Verify interval rescheduling is independent of playback
