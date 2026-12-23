@@ -3,17 +3,15 @@ package com.kula.talkingclock;
 import android.accessibilityservice.AccessibilityService;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
-import android.media.VolumeProvider;
-import android.media.session.MediaSession;
+import android.view.KeyEvent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * Routes hardware volume keys through an active remote-volume MediaSession.
- * Every volume adjustment is forwarded to the phone's normal music stream,
- * while repeated presses can also trigger the user's configured announcement.
+ * Observes hardware volume-key presses through AccessibilityService without
+ * consuming them, allowing Android to retain its normal volume behavior.
  */
 public class VolumeShortcutAccessibilityService extends AccessibilityService {
     public static final String KEY_UP_ACTION = "volumeShortcutUpAction";
@@ -30,78 +28,36 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     private TimeAudioPlayer player;
     private PowerManager.WakeLock playbackWakeLock;
     private AudioManager audioManager;
-    private MediaSession volumeMediaSession;
-    private VolumeProvider volumeProvider;
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         player = new TimeAudioPlayer(getApplicationContext());
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        startVolumeMediaSession();
-        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_SERVICE_CONNECTED mediaSession="
-                + (volumeMediaSession != null && volumeMediaSession.isActive()));
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_SERVICE_CONNECTED keyFilter=true");
     }
 
-    private void startVolumeMediaSession() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.LOLLIPOP) {
-            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SESSION_UNAVAILABLE");
-            return;
+    @Override
+    protected boolean onKeyEvent(KeyEvent event) {
+        if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) {
+            return false;
         }
-        try {
-            if (audioManager == null) audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
-            if (audioManager == null) return;
-
-            volumeMediaSession = new MediaSession(getApplicationContext(), "KulaTalkingClockVolumeKeys");
-            volumeMediaSession.setCallback(new MediaSession.Callback() { }, handler);
-
-            final int initialVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
-            final int maxVolume = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-            volumeProvider = new VolumeProvider(
-                    VolumeProvider.VOLUME_CONTROL_RELATIVE, maxVolume, initialVolume) {
-                @Override
-                public void onAdjustVolume(int direction) {
-                    handleVolumeAdjustment(direction);
-                }
-            };
-
-            volumeMediaSession.setPlaybackToRemote(volumeProvider);
-            volumeMediaSession.setActive(true);
-            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SESSION_ACTIVE stream=MUSIC");
-        } catch (Throwable error) {
-            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SESSION_FAILED "
-                    + error.getClass().getSimpleName());
-            releaseVolumeMediaSession();
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            recordVolumePress(true);
+        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            recordVolumePress(false);
         }
+        // Important: do not consume the key. Android must still change volume normally.
+        return false;
     }
 
-    private void handleVolumeAdjustment(int direction) {
-        if (audioManager == null) audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        if (audioManager == null) return;
-
-        // Preserve the normal hardware-key behavior: each press still changes
-        // the phone's media volume and displays Android's standard volume UI.
-        if (direction == AudioManager.ADJUST_RAISE || direction == AudioManager.ADJUST_LOWER) {
-            try {
-                audioManager.adjustStreamVolume(
-                        AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
-            } catch (Throwable error) {
-                ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_FORWARD_FAILED "
-                        + error.getClass().getSimpleName());
-            }
-        }
-        if (volumeProvider != null) {
-            try {
-                volumeProvider.setCurrentVolume(
-                        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC));
-            } catch (Throwable ignored) { }
-        }
-
+    private void recordVolumePress(boolean volumeUp) {
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         boolean screenInteractive = powerManager == null || powerManager.isInteractive();
-        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_KEY direction=" + direction
-                + " screenInteractive=" + screenInteractive);
-        if (direction == AudioManager.ADJUST_RAISE) {
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_KEY_EVENT direction="
+                + (volumeUp ? "UP" : "DOWN") + " screenInteractive=" + screenInteractive);
+        if (volumeUp) {
             downCount = 0;
             if (downReset != null) handler.removeCallbacks(downReset);
             upCount++;
@@ -109,7 +65,7 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
             upReset = () -> upCount = 0;
             handler.postDelayed(upReset, SEQUENCE_TIMEOUT_MS);
             checkSequence(true);
-        } else if (direction == AudioManager.ADJUST_LOWER) {
+        } else {
             upCount = 0;
             if (upReset != null) handler.removeCallbacks(upReset);
             downCount++;
@@ -208,16 +164,6 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
         downReset = null;
     }
 
-    private void releaseVolumeMediaSession() {
-        try {
-            if (volumeMediaSession != null) {
-                volumeMediaSession.setActive(false);
-                volumeMediaSession.release();
-            }
-        } catch (Throwable ignored) { }
-        volumeMediaSession = null;
-        volumeProvider = null;
-    }
 
     @Override
     public void onDestroy() {
@@ -227,7 +173,6 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
             player = null;
         }
         releasePlaybackWakeLock();
-        releaseVolumeMediaSession();
         super.onDestroy();
     }
 }
