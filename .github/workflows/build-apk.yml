@@ -118,7 +118,10 @@ jobs:
           main = Path("android/app/src/main/java/com/kula/talkingclock/MainActivity.java").read_text()
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
           for required in ("MediaSession", "VolumeProvider", "setPlaybackToRemote",
-                           "onAdjustVolume", "handleMediaVolumeAdjustment",
+                           "onAdjustVolume", "onSetVolumeTo", "VOLUME_CONTROL_ABSOLUTE",
+                           "VOLUME_SHORTCUT_MEDIA_PROVIDER_ADJUST",
+                           "VOLUME_SHORTCUT_MEDIA_PROVIDER_SET",
+                           "handleMediaVolumeAdjustment",
                            "SEQUENCE_TIMEOUT_MS", "VOLUME_SHORTCUT_MEDIA_TRIGGER",
                            "announceVolumeShortcut", "playChimeAndSpeakTime",
                            "speakCurrentDateWithChime", "startVolumeShortcutTest"):
