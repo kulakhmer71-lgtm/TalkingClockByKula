@@ -103,6 +103,7 @@ jobs:
       - name: Verify injected native alarm sources
         run: |
           test -s android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
+          test -s android/app/src/main/java/com/kula/talkingclock/WelcomeSpeech.java
           grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
           grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/kula/talkingclock/MainActivity.java
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
