@@ -55,6 +55,7 @@ public class TalkingClockForegroundService extends Service {
     private Runnable pendingReset;
     private final ArrayDeque<String> shortcutAnnouncementQueue = new ArrayDeque<>();
     private boolean shortcutAnnouncementPlaying = false;
+    private int shortcutPlaybackGeneration = 0;
 
     public static void syncVolumeShortcutService(Context context) {
         if (context == null) return;
@@ -324,15 +325,30 @@ public class TalkingClockForegroundService extends Service {
 
     private void announceVolumeShortcut(String action) {
         if (!"time".equals(action) && !"date".equals(action)) return;
+
+        // Match the app buttons' exclusive playback behavior: the newest request
+        // replaces any current or pending shortcut announcement.
+        shortcutPlaybackGeneration++;
+        shortcutAnnouncementQueue.clear();
+        if (shortcutAnnouncementPlaying) {
+            if (player != null) player.stop();
+            shortcutAnnouncementPlaying = false;
+            stopService(getApplicationContext());
+            releasePlaybackWakeLock();
+            ClockAlarmReceiver.addDiagnostic(this,
+                    "VOLUME_SHORTCUT_PLAYBACK_REPLACED_BY_NEW_REQUEST action=" + action);
+        }
+
         shortcutAnnouncementQueue.addLast(action);
-        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_QUEUED action=" + action
-                + " queueSize=" + shortcutAnnouncementQueue.size());
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_REQUEST action=" + action
+                + " policy=LATEST_REQUEST_WINS");
         playNextVolumeShortcutAnnouncement();
     }
 
     private void playNextVolumeShortcutAnnouncement() {
         if (shortcutAnnouncementPlaying || shortcutAnnouncementQueue.isEmpty()) return;
         final String action = shortcutAnnouncementQueue.removeFirst();
+        final int generation = shortcutPlaybackGeneration;
         shortcutAnnouncementPlaying = true;
         if (player == null) player = new TimeAudioPlayer(getApplicationContext());
         try {
@@ -342,13 +358,16 @@ public class TalkingClockForegroundService extends Service {
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_PLAYBACK_START_FAILED "
                     + error.getClass().getSimpleName()
                     + " message=" + String.valueOf(error.getMessage()));
-            shortcutAnnouncementPlaying = false;
-            releasePlaybackWakeLock();
-            handler.post(this::playNextVolumeShortcutAnnouncement);
+            if (generation == shortcutPlaybackGeneration) {
+                shortcutAnnouncementPlaying = false;
+                releasePlaybackWakeLock();
+                stopService(getApplicationContext());
+            }
             return;
         }
         SharedPreferences prefs = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE);
         ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_PLAYBACK_START action=" + action
+                + " generation=" + generation
                 + " remainingQueue=" + shortcutAnnouncementQueue.size());
         if ("time".equals(action)) {
             player.setDiagnosticContext("VOLUME_SHORTCUT_TIME");
@@ -356,13 +375,15 @@ public class TalkingClockForegroundService extends Service {
             String style = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
             int chimeNumber = getConfiguredChimeNumber(prefs);
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_TIME chime=" + chimeNumber);
-            player.playChimeAndSpeakTime(this, chimeNumber, is24Hour, true, style, this::finishShortcutPlayback);
+            player.playChimeAndSpeakTime(this, chimeNumber, is24Hour, true, style,
+                    () -> finishShortcutPlayback(generation));
         } else {
             player.setDiagnosticContext("VOLUME_SHORTCUT_DATE");
             int mode = TimeAudioPlayer.resolveDateDisplayMode(prefs);
             int chimeNumber = getConfiguredChimeNumber(prefs);
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_DATE chime=" + chimeNumber);
-            player.speakCurrentDateWithChime(this, chimeNumber, mode, this::finishShortcutPlayback);
+            player.speakCurrentDateWithChime(this, chimeNumber, mode,
+                    () -> finishShortcutPlayback(generation));
         }
     }
 
@@ -372,7 +393,15 @@ public class TalkingClockForegroundService extends Service {
         return "chime2.mp3".equals(chime) ? 2 : ("chime3.mp3".equals(chime) ? 3 : 1);
     }
 
-    private void finishShortcutPlayback() {
+    private void finishShortcutPlayback(int generation) {
+        if (generation != shortcutPlaybackGeneration) {
+            ClockAlarmReceiver.addDiagnostic(this,
+                    "VOLUME_SHORTCUT_STALE_COMPLETION_IGNORED generation=" + generation
+                            + " currentGeneration=" + shortcutPlaybackGeneration);
+            return;
+        }
+        ClockAlarmReceiver.addDiagnostic(this,
+                "VOLUME_SHORTCUT_PLAYBACK_COMPLETED generation=" + generation);
         stopService(getApplicationContext());
         releasePlaybackWakeLock();
         shortcutAnnouncementPlaying = false;
