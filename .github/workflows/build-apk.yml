@@ -280,8 +280,8 @@ jobs:
           cat << 'EOF' > android/app/src/main/res/values/strings.xml
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <string name="app_name">Kula Time Assistant: Talking Clock & Reminders</string>
-              <string name="title_activity_main">Kula Time Assistant: Talking Clock & Reminders</string>
+              <string name="app_name">Kula Time Assistant</string>
+              <string name="title_activity_main">Kula Time Assistant</string>
               <string name="package_name">com.kula.talkingclock</string>
               <string name="custom_url_scheme">com.kula.talkingclock</string>
           </resources>
@@ -290,7 +290,7 @@ jobs:
           node -e '
             const fs = require("fs");
             const path = require("path");
-            const targetName = "Kula Time Assistant: Talking Clock & Reminders";
+            const targetName = "Kula Time Assistant";
 
             function walk(dir) {
               if (!fs.existsSync(dir)) return;
