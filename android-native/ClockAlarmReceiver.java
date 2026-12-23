@@ -229,6 +229,18 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
      * Clear only the log snapshot that was copied. If new events arrive while
      * the clipboard is being updated, preserve those events as the next session.
      */
+    public static synchronized void clearDiagnostics(Context context) {
+        if (context == null) return;
+        try {
+            Context appContext = context.getApplicationContext();
+            diagnosticSequence = 0L;
+            appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_DIAGNOSTIC_LOG, "")
+                    .putLong(KEY_DIAGNOSTIC_SEQUENCE, 0L)
+                    .apply();
+        } catch (Exception ignored) { }
+    }
+
     public static synchronized boolean clearDiagnosticsAfterCopy(Context context, String copiedLog) {
         if (context == null) return false;
         try {
