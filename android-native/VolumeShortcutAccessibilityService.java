@@ -10,8 +10,13 @@ import android.os.PowerManager;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * Observes hardware volume-key presses through AccessibilityService without
- * consuming them, allowing Android to retain its normal volume behavior.
+ * Handles configured volume-key shortcuts exclusively.
+ *
+ * A configured key is temporarily held while the multi-press window is open.
+ * If the shortcut count is reached, the key presses are consumed and only the
+ * announcement runs. If the window expires before the shortcut count is
+ * reached, the held presses are replayed as ordinary Android volume changes.
+ * When a direction is configured OFF, its keys are left to Android directly.
  */
 public class VolumeShortcutAccessibilityService extends AccessibilityService {
     public static final String KEY_UP_ACTION = "volumeShortcutUpAction";
@@ -21,10 +26,9 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     private static final long SEQUENCE_TIMEOUT_MS = 650L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private int upCount;
-    private int downCount;
-    private Runnable upReset;
-    private Runnable downReset;
+    private int pendingCount;
+    private int pendingDirection;
+    private Runnable pendingReset;
     private TimeAudioPlayer player;
     private PowerManager.WakeLock playbackWakeLock;
     private AudioManager audioManager;
@@ -39,58 +43,90 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
 
     @Override
     public boolean onKeyEvent(KeyEvent event) {
-        if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) {
+        if (event == null) return false;
+        int keyCode = event.getKeyCode();
+        if (keyCode != KeyEvent.KEYCODE_VOLUME_UP && keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) {
             return false;
         }
-        int keyCode = event.getKeyCode();
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
-            recordVolumePress(true);
-        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            recordVolumePress(false);
-        }
-        // Important: do not consume the key. Android must still change volume normally.
-        return false;
-    }
 
-    private void recordVolumePress(boolean volumeUp) {
-        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
-        boolean screenInteractive = powerManager == null || powerManager.isInteractive();
-        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_KEY_EVENT direction="
-                + (volumeUp ? "UP" : "DOWN") + " screenInteractive=" + screenInteractive);
-        if (volumeUp) {
-            downCount = 0;
-            if (downReset != null) handler.removeCallbacks(downReset);
-            upCount++;
-            if (upReset != null) handler.removeCallbacks(upReset);
-            upReset = () -> upCount = 0;
-            handler.postDelayed(upReset, SEQUENCE_TIMEOUT_MS);
-            checkSequence(true);
-        } else {
-            upCount = 0;
-            if (upReset != null) handler.removeCallbacks(upReset);
-            downCount++;
-            if (downReset != null) handler.removeCallbacks(downReset);
-            downReset = () -> downCount = 0;
-            handler.postDelayed(downReset, SEQUENCE_TIMEOUT_MS);
-            checkSequence(false);
-        }
-    }
-
-    @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) { }
-
-    @Override
-    public void onInterrupt() { resetSequences(); }
-
-    private void checkSequence(boolean volumeUp) {
+        boolean volumeUp = keyCode == KeyEvent.KEYCODE_VOLUME_UP;
         SharedPreferences prefs = getSharedPreferences(TimeAudioPlayer.PREFS_NAME, MODE_PRIVATE);
         String action = prefs.getString(volumeUp ? KEY_UP_ACTION : KEY_DOWN_ACTION, "off");
-        int required = prefs.getInt(volumeUp ? KEY_UP_COUNT : KEY_DOWN_COUNT, 2) == 3 ? 3 : 2;
-        int current = volumeUp ? upCount : downCount;
-        if (current == required && ("time".equals(action) || "date".equals(action))) {
-            resetSequences();
-            announce(action);
+        boolean shortcutEnabled = "time".equals(action) || "date".equals(action);
+
+        // Unconfigured directions retain Android's immediate native behavior.
+        if (!shortcutEnabled) return false;
+
+        // Consume the matching key-up and key-repeat events as part of this
+        // configured shortcut sequence; only the initial ACTION_DOWN is counted.
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        if (event.getRepeatCount() != 0) return true;
+
+        int direction = volumeUp ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
+        recordConfiguredPress(direction, action, prefs.getInt(
+                volumeUp ? KEY_UP_COUNT : KEY_DOWN_COUNT, 2) == 3 ? 3 : 2);
+        return true;
+    }
+
+    private void recordConfiguredPress(int direction, String action, int requiredCount) {
+        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+        boolean screenInteractive = powerManager == null || powerManager.isInteractive();
+
+        if (pendingCount > 0 && pendingDirection != direction) {
+            // A direction change ends the previous incomplete sequence. Replay
+            // those presses as ordinary volume adjustments before starting anew.
+            replayPendingVolumeChanges();
         }
+
+        if (pendingCount == 0) pendingDirection = direction;
+        pendingCount++;
+
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_KEY_EVENT direction="
+                + (direction == AudioManager.ADJUST_RAISE ? "UP" : "DOWN")
+                + " count=" + pendingCount + " screenInteractive=" + screenInteractive);
+
+        if (pendingCount >= requiredCount) {
+            clearPendingSequence();
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_TRIGGER action=" + action);
+            announce(action);
+            return;
+        }
+
+        if (pendingReset != null) handler.removeCallbacks(pendingReset);
+        pendingReset = this::replayPendingVolumeChanges;
+        handler.postDelayed(pendingReset, SEQUENCE_TIMEOUT_MS);
+    }
+
+    private void replayPendingVolumeChanges() {
+        int count = pendingCount;
+        int direction = pendingDirection;
+        clearPendingSequence();
+        if (count <= 0) return;
+
+        if (audioManager == null) {
+            audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        }
+        if (audioManager == null) {
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_REPLAY_FAILED audioManager=null");
+            return;
+        }
+
+        // Re-issue the held presses through Android's suggested-volume routing,
+        // preserving the normal volume UI and the appropriate active stream.
+        for (int i = 0; i < count; i++) {
+            audioManager.adjustSuggestedStreamVolume(direction,
+                    AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
+        }
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_NORMAL_VOLUME_REPLAY direction="
+                + (direction == AudioManager.ADJUST_RAISE ? "UP" : "DOWN")
+                + " presses=" + count);
+    }
+
+    private void clearPendingSequence() {
+        pendingCount = 0;
+        pendingDirection = 0;
+        if (pendingReset != null) handler.removeCallbacks(pendingReset);
+        pendingReset = null;
     }
 
     private void announce(String action) {
@@ -156,14 +192,14 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     }
 
     private void resetSequences() {
-        upCount = 0;
-        downCount = 0;
-        if (upReset != null) handler.removeCallbacks(upReset);
-        if (downReset != null) handler.removeCallbacks(downReset);
-        upReset = null;
-        downReset = null;
+        clearPendingSequence();
     }
 
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) { }
+
+    @Override
+    public void onInterrupt() { resetSequences(); }
 
     @Override
     public void onDestroy() {
