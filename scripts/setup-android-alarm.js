@@ -54,11 +54,18 @@ if (fs.existsSync(srcMainActivityPath)) {
 const javaDir = path.join(javaRoot, "com", "kula", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
 
-for (const file of ["ClockAlarmReceiver.java", "WelcomeSpeech.java"]) {
+for (const file of ["ClockAlarmReceiver.java", "WelcomeSpeech.java", "VolumeShortcutAccessibilityService.java"]) {
   const srcJava = path.join("android-native", file);
   if (fs.existsSync(srcJava)) {
     fs.copyFileSync(srcJava, path.join(javaDir, file));
   }
+}
+
+const shortcutXmlSource = path.join("android-native", "res", "xml", "volume_shortcut_accessibility_service.xml");
+const shortcutXmlTarget = path.join("android", "app", "src", "main", "res", "xml", "volume_shortcut_accessibility_service.xml");
+if (fs.existsSync(shortcutXmlSource)) {
+  fs.mkdirSync(path.dirname(shortcutXmlTarget), { recursive: true });
+  fs.copyFileSync(shortcutXmlSource, shortcutXmlTarget);
 }
 
 const stringsPath = path.join("android", "app", "src", "main", "res", "values", "strings.xml");
@@ -72,6 +79,12 @@ if (fs.existsSync(stringsPath)) {
     /<string name="title_activity_main">[^<]*<\/string>/,
     `<string name="title_activity_main">${appDisplayName}</string>`
   );
+  if (!stringsXml.includes('name="volume_shortcut_accessibility_description"')) {
+    stringsXml = stringsXml.replace(
+      /<\/resources>/,
+      '    <string name="volume_shortcut_accessibility_description">Detects configured double or triple volume button presses for Talking Clock announcements. Volume buttons continue to control device volume.</string>\n</resources>'
+    );
+  }
   fs.writeFileSync(stringsPath, stringsXml, "utf8");
 }
 
