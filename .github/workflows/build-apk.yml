@@ -205,7 +205,7 @@ jobs:
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
-          grep -q 'ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !volumeShortcutTestActive' "$SERVICE"
+          grep -q 'ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !volumeShortcutActive' "$SERVICE"
           ! grep -q 'ACTIVE_PLAYBACK_REQUESTS.set(0)' "$SERVICE"
           grep -q 'TalkingClockForegroundService.stopService(context.getApplicationContext())' "$RECEIVER"
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' "$MANIFEST"
