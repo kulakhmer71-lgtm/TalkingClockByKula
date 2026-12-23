@@ -1294,6 +1294,9 @@ public class MainActivity extends BridgeActivity {
         settingsTitleText.setTextColor(goldCol);
         settingsTitleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
         settingsTitleText.setTypeface(null, Typeface.BOLD);
+        settingsTitleText.setFocusable(true);
+        settingsTitleText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        if (Build.VERSION.SDK_INT >= 28) settingsTitleText.setAccessibilityHeading(true);
         settingsHeader.addView(settingsTitleText, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         ));
