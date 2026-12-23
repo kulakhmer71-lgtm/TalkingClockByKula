@@ -196,6 +196,31 @@ jobs:
           grep -q 'deliveryDelayMs=' "$RECEIVER"
           echo "Verified millisecond wall-clock stamps, monotonic uptime, event sequence, and measured alarm delivery delay."
 
+      - name: Verify classified diagnostics and one-hour retention
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          receiver = Path("android-native/ClockAlarmReceiver.java").read_text()
+          main = Path("android-native/MainActivity.java").read_text()
+          service = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
+          audio = Path("android/app/src/main/java/com/kula/talkingclock/TimeAudioPlayer.java").read_text()
+          for required in ("classifyDiagnostic", "TYPE=", "FEATURE=", "ORIGIN=", "SOURCE=", "STAGE=",
+                           "60L * 60L * 1000L", "ERROR receiver processing failed",
+                           "ERROR exact alarm fallback failed", "SOURCE=CUSTOM_TTS_REMINDER",
+                           "SOURCE=BATTERY_REMINDER", "outside_active_window", "custom_alarm_collision"):
+              assert required in receiver, f"Classified diagnostics/retention missing {required}"
+          for required in ("APP LIFECYCLE STARTED", "APP LIFECYCLE RESUMED",
+                           "SOURCE=SETTINGS_USER_CHANGE", "SOURCE=MANUAL_TEST_CHIME",
+                           "SOURCE=ANNOUNCE_TIME", "SOURCE=ANNOUNCE_DATE"):
+              assert required in main, f"User/app activity diagnostics missing {required}"
+          for required in ("VOLUME_SHORTCUT_MEDIA_TRIGGER", "VOLUME_SHORTCUT_TIME", "VOLUME_SHORTCUT_DATE"):
+              assert required in service, f"Volume shortcut diagnostics missing {required}"
+          for required in ("TTS INIT FAILED", "TTS PLAYBACK FAILED",
+                           "TIME VOICE ASSET PLAYBACK STARTED", "Failed to play audio asset"):
+              assert required in audio, f"Audio/TTS diagnostics missing {required}"
+          print("Verified: diagnostic entries classify type, feature, origin, source and stage; manual, automatic, lifecycle, audio and reminder events are covered; retention is one hour.")
+          PY
+
       - name: Verify foreground playback service lifecycle
         run: |
           MAIN="android/app/src/main/java/com/kula/talkingclock/MainActivity.java"
