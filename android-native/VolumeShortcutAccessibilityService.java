@@ -38,7 +38,7 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     }
 
     @Override
-    protected boolean onKeyEvent(KeyEvent event) {
+    public boolean onKeyEvent(KeyEvent event) {
         if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) {
             return false;
         }
