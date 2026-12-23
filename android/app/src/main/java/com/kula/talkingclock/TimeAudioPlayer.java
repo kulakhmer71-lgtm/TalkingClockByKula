@@ -903,6 +903,9 @@ public class TimeAudioPlayer {
             return;
         }
 
+        // All time/date entry points (app buttons and hardware volume shortcuts)
+        // share one exclusive playback session across TimeAudioPlayer instances.
+        stopOtherPlayers(this);
         int token = ++playbackToken;
         boolean shouldIncludeDate = includeDate || isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
