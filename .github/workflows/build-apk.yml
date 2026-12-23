@@ -118,16 +118,17 @@ jobs:
           config = Path("android/app/src/main/res/xml/volume_shortcut_accessibility_service.xml").read_text()
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
           required = [
-              "MediaSession", "setPlaybackToRemote", "VOLUME_CONTROL_RELATIVE",
-              "onAdjustVolume", "adjustStreamVolume", "STREAM_MUSIC",
-              "VOLUME_SHORTCUT_MEDIA_KEY", "VOLUME_SHORTCUT_TIME", "VOLUME_SHORTCUT_DATE",
+              "onKeyEvent(KeyEvent event)", "KEYCODE_VOLUME_UP", "KEYCODE_VOLUME_DOWN",
+              "event.getRepeatCount() != 0", "return false;",
+              "VOLUME_SHORTCUT_KEY_EVENT", "VOLUME_SHORTCUT_TIME", "VOLUME_SHORTCUT_DATE",
               "playChimeAndSpeakTime", "speakCurrentDateWithChime"
           ]
           missing = [item for item in required if item not in service]
-          assert not missing, f"Volume shortcut MediaSession service is missing: {missing}"
-          assert 'canRequestFilterKeyEvents="false"' in config
+          assert not missing, f"Volume shortcut key-filter service is missing: {missing}"
+          assert 'canRequestFilterKeyEvents="true"' in config
           assert "VolumeShortcutAccessibilityService" in manifest
-          print("Verified remote MediaSession volume interception, normal media-volume forwarding, and announcement paths.")
+          assert "MediaSession" not in service and "VolumeProvider" not in service
+          print("Verified non-consuming accessibility key observation, normal Android volume handling, and announcement paths.")
           PY
 
       - name: Verify interval rescheduling is independent of playback
