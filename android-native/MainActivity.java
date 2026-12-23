@@ -2863,8 +2863,8 @@ public class MainActivity extends BridgeActivity {
         btnVolumeShortcutService.setOnClickListener(v -> {
             TalkingClockForegroundService.startVolumeShortcutTest(getApplicationContext());
             Toast.makeText(this,
-                    s("MediaSession shortcut test started for 10 minutes. Lock the screen and test the volume buttons.",
-                      "បានចាប់ផ្ដើមសាកល្បង MediaSession រយៈពេល ១០ នាទី។ សូមចាក់សោអេក្រង់ រួចសាកល្បងប៊ូតុងសំឡេង។"),
+                    s("MediaSession test request sent. Check the ongoing notification before testing the volume buttons.",
+                      "បានផ្ញើសំណើសាកល្បង MediaSession។ សូមពិនិត្យការជូនដំណឹងដែលកំពុងបង្ហាញ មុនសាកល្បងប៊ូតុងសំឡេង។"),
                     Toast.LENGTH_LONG).show();
         });
 
