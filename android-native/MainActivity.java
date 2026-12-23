@@ -1743,8 +1743,27 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void setOptionButtonText(Button btn, String valueText) {
+        if (btn == null) return;
         btn.setText(valueText);
-        btn.setContentDescription(valueText);
+        String controlLabel = null;
+        if (btn.getParent() instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) btn.getParent();
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View child = parent.getChildAt(i);
+                if (child instanceof TextView && child != btn) {
+                    CharSequence label = ((TextView) child).getText();
+                    if (label != null && label.length() > 0) {
+                        controlLabel = label.toString();
+                        child.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                        break;
+                    }
+                }
+            }
+        }
+        String spokenLabel = (controlLabel == null || controlLabel.trim().isEmpty())
+                ? valueText : controlLabel + ". " + valueText;
+        btn.setContentDescription(spokenLabel);
+        btn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
     private interface ChoiceCallback {
@@ -1999,8 +2018,8 @@ public class MainActivity extends BridgeActivity {
                 s("Welcome messages and app appearance", "សារស្វាគមន៍ និងរូបរាងកម្មវិធី")
         };
         final String[] lessons = new String[]{
-                s("GETTING STARTED\n\n1. Open the app.\n2. Choose Speak Now to hear the current time.\n3. Choose Speak Date to hear the date.\n4. Open Settings to configure the app.\n\nTalkBack: swipe right or left to move between controls.",
-                  "ការចាប់ផ្តើមប្រើប្រាស់\n\n១. បើកកម្មវិធី។\n២. ចុច «អានម៉ោងឥឡូវនេះ» ដើម្បីស្តាប់ម៉ោងបច្ចុប្បន្ន។\n៣. ចុច «អានកាលបរិច្ឆេទ» ដើម្បីស្តាប់ថ្ងៃខែឆ្នាំ។\n៤. ចូល «ការកំណត់» ដើម្បីរៀបចំកម្មវិធី។\n\nTalkBack៖ អូសទៅស្តាំ ឬឆ្វេង ដើម្បីផ្លាស់ទីរវាងប៊ូតុងនីមួយៗ។"),
+                s("GETTING STARTED\n\n1. Open the app.\n2. Choose Speak Now to hear the current time.\n3. Choose Speak Date to hear the date.\n4. Open Settings to configure the app.",
+                  "ការចាប់ផ្តើមប្រើប្រាស់\n\n១. បើកកម្មវិធី។\n២. ចុច «អានម៉ោងឥឡូវនេះ» ដើម្បីស្តាប់ម៉ោងបច្ចុប្បន្ន។\n៣. ចុច «អានកាលបរិច្ឆេទ» ដើម្បីស្តាប់ថ្ងៃខែឆ្នាំ។\n៤. ចូល «ការកំណត់» ដើម្បីរៀបចំកម្មវិធី។"),
                 s("GENERAL SETTINGS\n\n1. Open Settings.\n2. Language changes the app menus.\n3. Time Format selects 12-hour AM/PM or 24-hour time.\n4. Speech Style selects “The time is” or “It is”.\n5. Select an option in each list; the app saves the selection automatically.",
                   "ការកំណត់ទូទៅ\n\n១. បើក «ការកំណត់»។\n២. Language សម្រាប់ប្តូរភាសាម៉ឺនុយកម្មវិធី។\n៣. Time Format ជ្រើសរើសទម្រង់ ១២ ម៉ោង AM/PM ឬ ២៤ ម៉ោង។\n៤. Speech Style ជ្រើសរើសពាក្យនាំមុខ «The time is» ឬ «It is»។\n៥. ជ្រើសរើសជម្រើសដែលចង់បាន។ កម្មវិធីរក្សាទុកដោយស្វ័យប្រវត្តិ។"),
                 s("ANNOUNCEMENT INTERVAL\n\nDefault: 60 minutes. The first automatic announcement is scheduled after a full 60 minutes, not immediately when the app opens. It then repeats at the selected interval.\n\n1. Open Settings.\n2. Find Every Interval / Announcement Interval.\n3. Choose 1, 15, 30, 45 or 60 minutes, or Off.\n4. Off cancels automatic time announcements.\n\nThe selected interval is saved automatically.",
@@ -2016,9 +2035,9 @@ public class MainActivity extends BridgeActivity {
                 s("CHIMES AND ALARMS\n\n1. Open the Chime or Alarm section.\n2. Select a sound from the available options.\n3. Use the Test button to listen before saving.\n4. Add an alarm and choose its time and repeat days.\n5. Confirm that the alarm is enabled. Use Edit or Delete to manage saved alarms.",
                   "សំឡេងជួង និងម៉ោងរោទ៍\n\n១. បើកផ្នែក Chime ឬ Alarm។\n២. ជ្រើសរើសសំឡេងពីជម្រើសដែលមាន។\n៣. ចុច Test ដើម្បីស្តាប់មុនពេលប្រើ។\n៤. បន្ថែមម៉ោងរោទ៍ ហើយកំណត់ម៉ោង និងថ្ងៃដែលត្រូវរោទ៍។\n៥. ពិនិត្យថាម៉ោងរោទ៍បានបើក។ ប្រើ Edit ឬ Delete ដើម្បីកែប្រែ ឬលុប។"),
                 s("TROUBLESHOOTING AND SUPPORT\n\nIf an announcement does not play: check that the feature is enabled, its time is correct, and required Android permissions are granted. For Phone TTS, confirm that the engine and language data are installed. Battery restrictions may delay alarms. Open Settings > Troubleshooting > Diagnostic Log and choose Copy Log to share diagnostic details with support. Use Contact (Telegram) for project support. About shows the app version.",
-                  "ដោះស្រាយបញ្ហា និងជំនួយ\n\nបើកម្មវិធីមិនអានសំឡេង សូមពិនិត្យថាមុខងារបានបើក ម៉ោងត្រឹមត្រូវ និងបានអនុញ្ញាតសិទ្ធិ Android ដែលត្រូវការ។ បើប្រើ Phone TTS សូមពិនិត្យម៉ាស៊ីន និងទិន្នន័យភាសាដែលបានដំឡើង។ ការរឹតត្បិតថ្មអាចធ្វើឱ្យម៉ោងរោទ៍យឺត។ ចូល Settings > Troubleshooting > Diagnostic Log រួចចុច Copy Log ដើម្បីចម្លងកំណត់ហេតុផ្ញើទៅក្រុមជំនួយ។ ប្រើ Contact (Telegram) ដើម្បីទាក់ទងជំនួយ។ About បង្ហាញលេខកំណែកម្មវិធី។")
-                s("WELCOME MESSAGES AND APP APPEARANCE\n\nWelcome messages appear immediately as text when the app opens. They follow your phone’s local time and the language selected in the app. No additional TTS greeting is played. From the home screen, press Back to view the thank-you message before confirming Exit. At night, the message includes a peaceful-night wish. TalkBack and other screen readers can read these messages.\n\nOpen Settings and use the welcome and thank-you switches to turn each message on or off independently. Choose Automatic (by time), Light, or Dark for the app appearance. Automatic is the default and follows your phone’s local time. These options do not change alarms, announcement intervals, audio playback, or Background Mode.",
-                  "សារស្វាគមន៍ និងរូបរាងកម្មវិធី\n\nសារស្វាគមន៍បង្ហាញជាអក្សរភ្លាមៗនៅពេលបើកកម្មវិធី។ វាផ្លាស់ប្តូរតាមម៉ោងក្នុងទូរសព្ទ និងភាសាដែលបានជ្រើសរើសក្នុងកម្មវិធី។ មិនមានសំឡេង TTS ស្វាគមន៍បន្ថែមទេ។ នៅទំព័រដើម ចុចប៊ូតុង Back ដើម្បីមើលសារអរគុណ មុនពេលបញ្ជាក់ការចាកចេញ។ នៅពេលយប់ សារនឹងបន្ថែមពាក្យជូនពរឱ្យមានរាត្រីសុខសាន្ត។ TalkBack និងកម្មវិធីអានអេក្រង់ផ្សេងៗអាចអានអត្ថបទទាំងនេះបាន។\n\nចូល Settings ហើយប្រើប៊ូតុងបើក/បិទសារស្វាគមន៍ និងសារអរគុណដោយឡែកពីគ្នា។ ជ្រើសរើស Automatic (by time), Light ឬ Dark សម្រាប់ពណ៌កម្មវិធី។ Automatic ជាជម្រើសលំនាំដើម ហើយប្រើម៉ោងក្នុងទូរសព្ទ។ ជម្រើសទាំងនេះមិនប៉ះពាល់ដល់ម៉ោងរោទ៍ ចន្លោះពេលប្រកាស ការចាក់សំឡេង ឬ Background Mode ទេ.")
+                  "ដោះស្រាយបញ្ហា និងជំនួយ\n\nបើកម្មវិធីមិនអានសំឡេង សូមពិនិត្យថាមុខងារបានបើក ម៉ោងត្រឹមត្រូវ និងបានអនុញ្ញាតសិទ្ធិ Android ដែលត្រូវការ។ បើប្រើ Phone TTS សូមពិនិត្យម៉ាស៊ីន និងទិន្នន័យភាសាដែលបានដំឡើង។ ការរឹតត្បិតថ្មអាចធ្វើឱ្យម៉ោងរោទ៍យឺត។ ចូល Settings > Troubleshooting > Diagnostic Log រួចចុច Copy Log ដើម្បីចម្លងកំណត់ហេតុផ្ញើទៅក្រុមជំនួយ។ ប្រើ Contact (Telegram) ដើម្បីទាក់ទងជំនួយ។ About បង្ហាញលេខកំណែកម្មវិធី។"),
+                s("WELCOME MESSAGES AND APP APPEARANCE\n\nWelcome messages appear immediately as text when the app opens. They follow your phone’s local time and the language selected in the app. No additional TTS greeting is played. From the home screen, press Back to view the thank-you message before confirming Exit. At night, the message includes a peaceful-night wish. The messages are displayed as text.\n\nOpen Settings and use the welcome and thank-you switches to turn each message on or off independently. Choose Automatic (by time), Light, or Dark for the app appearance. Automatic is the default and follows your phone’s local time. These options do not change alarms, announcement intervals, audio playback, or Background Mode.",
+                  "សារស្វាគមន៍ និងរូបរាងកម្មវិធី\n\nសារស្វាគមន៍បង្ហាញជាអក្សរភ្លាមៗនៅពេលបើកកម្មវិធី។ វាផ្លាស់ប្តូរតាមម៉ោងក្នុងទូរសព្ទ និងភាសាដែលបានជ្រើសរើសក្នុងកម្មវិធី។ មិនមានសំឡេង TTS ស្វាគមន៍បន្ថែមទេ។ នៅទំព័រដើម ចុចប៊ូតុង Back ដើម្បីមើលសារអរគុណ មុនពេលបញ្ជាក់ការចាកចេញ។ នៅពេលយប់ សារនឹងបន្ថែមពាក្យជូនពរឱ្យមានរាត្រីសុខសាន្ត។ សារទាំងនេះបង្ហាញជាអក្សរប៉ុណ្ណោះ។\n\nចូល Settings ហើយប្រើប៊ូតុងបើក/បិទសារស្វាគមន៍ និងសារអរគុណដោយឡែកពីគ្នា។ ជ្រើសរើស Automatic (by time), Light ឬ Dark សម្រាប់ពណ៌កម្មវិធី។ Automatic ជាជម្រើសលំនាំដើម ហើយប្រើម៉ោងក្នុងទូរសព្ទ។ ជម្រើសទាំងនេះមិនប៉ះពាល់ដល់ម៉ោងរោទ៍ ចន្លោះពេលប្រកាស ការចាក់សំឡេង ឬ Background Mode ទេ.")
         };
 
         ScrollView listScroll = new ScrollView(this);
@@ -2067,7 +2086,7 @@ public class MainActivity extends BridgeActivity {
                         + "\n\nOUR VISION\nA world where everyone can access essential time and date information easily, whether or not they can clearly see a screen."
                         + "\n\nOUR MISSION\nThis is an independent project created with a humanitarian purpose: to make spoken time information more accessible, encourage confidence and independence, and offer practical help in daily life."
                         + "\n\nMAIN FEATURES\n• Announces the current time and date.\n• Supports scheduled time announcements and daily or weekly alarms.\n• Provides custom voice reminders and battery alerts.\n• Offers settings for speech engine, language, speech rate, volume, chime and vibration."
-                        + "\n\nACCESSIBILITY AND USER CHOICE\nThe app aims to be straightforward to use and to support people who rely on spoken information and screen readers. It does not replace the phone's screen reader. Please keep your preferred accessibility settings enabled. Available voices and languages depend on the text-to-speech engines installed and selected on your device."
+                        + "\n\nACCESSIBILITY AND USER CHOICE\nThe app aims to present its controls and information clearly and consistently, with accessibility in mind. Available voices and languages depend on the text-to-speech engines installed and selected on your device."
                         + "\n\nA MESSAGE FROM THE CREATOR\nTime is valuable to everyone. We believe everyone should be able to receive time information easily, whether they can see the screen clearly or not. This app was made with care so that spoken information can become a helpful part of everyday life. We welcome feedback and ideas that can help us improve."
                         + "\n\nMade in Cambodia • 2026\n© Kula. All rights reserved.",
                 APP_BRAND_NAME + "\nកំណែ " + APP_VERSION_NAME
@@ -2075,7 +2094,7 @@ public class MainActivity extends BridgeActivity {
                         + "\n\nចក្ខុវិស័យរបស់យើង\nយើងចង់ឃើញពិភពលោកមួយដែលមនុស្សគ្រប់រូបអាចទទួលព័ត៌មានអំពីម៉ោង និងកាលបរិច្ឆេទបានយ៉ាងងាយស្រួល មិនថាពួកគេអាចមើលឃើញអេក្រង់បានច្បាស់ ឬមិនអាចក៏ដោយ។"
                         + "\n\nបេសកកម្មរបស់យើង\nនេះជាគម្រោងឯករាជ្យមួយដែលបង្កើតឡើងដោយមានគោលបំណងមនុស្សធម៌ ដើម្បីលើកកម្ពស់ភាពងាយស្រួលក្នុងការទទួលព័ត៌មានតាមសំឡេង ជួយបង្កើនទំនុកចិត្ត និងឯករាជ្យភាព ព្រមទាំងផ្តល់ជំនួយជាក់ស្តែងក្នុងជីវិតប្រចាំថ្ងៃ។"
                         + "\n\nមុខងារសំខាន់ៗ\n• ប្រកាសម៉ោងបច្ចុប្បន្ន និងកាលបរិច្ឆេទ។\n• កំណត់ពេលប្រកាសម៉ោង និងម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍។\n• បង្កើតការរំលឹកដោយសំឡេងផ្ទាល់ខ្លួន និងការជូនដំណឹងអំពីថ្ម។\n• កំណត់ម៉ាស៊ីនអានសំឡេង ភាសា ល្បឿនអាន កម្រិតសំឡេង សំឡេងជួង និងការរំញ័រ។"
-                        + "\n\nភាពងាយស្រួលប្រើ និងសិទ្ធិជ្រើសរើសរបស់អ្នកប្រើ\nកម្មវិធីនេះមានគោលបំណងរៀបចំឱ្យងាយប្រើ និងជួយអ្នកដែលពឹងផ្អែកលើព័ត៌មានជាសំឡេង និងកម្មវិធីអានអេក្រង់។ កម្មវិធីនេះមិនជំនួសកម្មវិធីអានអេក្រង់របស់ទូរស័ព្ទទេ។ សូមរក្សាការកំណត់ភាពងាយស្រួលប្រើដែលអ្នកពេញចិត្តឱ្យនៅដំណើរការ។ សំឡេង និងភាសាដែលអាចប្រើបាន អាស្រ័យលើម៉ាស៊ីន TTS ដែលបានដំឡើង និងជ្រើសរើសនៅលើទូរស័ព្ទ។"
+                        + "\n\nភាពងាយស្រួលប្រើ និងសិទ្ធិជ្រើសរើសរបស់អ្នកប្រើ\nកម្មវិធីនេះត្រូវបានរៀបចំឱ្យប៊ូតុង និងព័ត៌មានបង្ហាញយ៉ាងច្បាស់ និងមានលំដាប់លំដោយ ដោយគិតគូរពីភាពងាយស្រួលក្នុងការប្រើប្រាស់។ សំឡេង និងភាសាដែលអាចប្រើបាន អាស្រ័យលើម៉ាស៊ីន TTS ដែលបានដំឡើង និងជ្រើសរើសនៅលើទូរស័ព្ទ។"
                         + "\n\nសារពីអ្នកបង្កើត\nពេលវេលាមានតម្លៃសម្រាប់មនុស្សគ្រប់រូប។ យើងជឿថា មនុស្សគ្រប់គ្នាគួរតែអាចទទួលព័ត៌មានអំពីពេលវេលាបានដោយងាយស្រួល មិនថាពួកគេអាចមើលឃើញអេក្រង់បានច្បាស់ ឬមិនអាចមើលឃើញក៏ដោយ។ កម្មវិធីនេះត្រូវបានបង្កើតឡើងដោយក្តីយកចិត្តទុកដាក់ ដើម្បីឱ្យព័ត៌មានតាមសំឡេងក្លាយជាជំនួយដ៏មានប្រយោជន៍ក្នុងជីវិតប្រចាំថ្ងៃ។ យើងស្វាគមន៍មតិយោបល់ និងគំនិតថ្មីៗ ដើម្បីជួយកែលម្អកម្មវិធីនេះជាបន្តបន្ទាប់។"
                         + "\n\nផលិតនៅកម្ពុជា • ឆ្នាំ ២០២៦\n© Kula។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
         );
@@ -2108,6 +2127,7 @@ public class MainActivity extends BridgeActivity {
 
             TextView tv = new TextView(this);
             tv.setText(summary);
+            tv.setContentDescription(s("Reminder", "ការរំលឹក") + ", " + summary);
             tv.setTextColor(Color.WHITE);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             tv.setLineSpacing(dp(4), 1.2f);
@@ -2124,6 +2144,10 @@ public class MainActivity extends BridgeActivity {
             Button toggleBtn = new Button(this);
             toggleBtn.setAllCaps(false);
             toggleBtn.setText(item.enabled ? s("Turn OFF", "បិទ") : s("Turn ON", "បើក"));
+            toggleBtn.setContentDescription(s("Reminder", "ការរំលឹក") + " "
+                    + String.format(Locale.US, "%02d:%02d", item.hour, item.minute) + ", "
+                    + (item.enabled ? s("currently on. Turn off", "កំពុងបើក។ ចុចដើម្បីបិទ")
+                    : s("currently off. Turn on", "កំពុងបិទ។ ចុចដើម្បីបើក")));
             toggleBtn.setTextColor(Color.WHITE);
             toggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             toggleBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
@@ -2138,6 +2162,8 @@ public class MainActivity extends BridgeActivity {
             Button editBtn = new Button(this);
             editBtn.setAllCaps(false);
             editBtn.setText(s("Edit", "កែ"));
+            editBtn.setContentDescription(s("Edit reminder", "កែសម្រួលការរំលឹក") + " "
+                    + String.format(Locale.US, "%02d:%02d", item.hour, item.minute));
             editBtn.setTextColor(Color.parseColor("#F6C85F"));
             editBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             editBtn.setBackground(makeCardBg(Color.parseColor("#183650"), Color.parseColor("#37647A"), 10));
@@ -2150,6 +2176,8 @@ public class MainActivity extends BridgeActivity {
             Button delBtn = new Button(this);
             delBtn.setAllCaps(false);
             delBtn.setText(s("Delete", "លុប"));
+            delBtn.setContentDescription(s("Delete reminder", "លុបការរំលឹក") + " "
+                    + String.format(Locale.US, "%02d:%02d", item.hour, item.minute));
             delBtn.setTextColor(Color.parseColor("#FF9B9B"));
             delBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             delBtn.setBackground(makeCardBg(Color.parseColor("#321E2B"), Color.parseColor("#9C4650"), 10));
@@ -2259,6 +2287,7 @@ public class MainActivity extends BridgeActivity {
 
             TextView tv = new TextView(this);
             tv.setText(summary);
+            tv.setContentDescription(s("Battery alert", "ការជូនដំណឹងអំពីថ្ម") + ", " + summary);
             tv.setTextColor(Color.WHITE);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             tv.setLineSpacing(dp(4), 1.2f);
@@ -2381,12 +2410,19 @@ public class MainActivity extends BridgeActivity {
 
         appTitleText.setText(s(APP_BRAND_NAME, "នាឡិកាប្រាប់ម៉ោង និងថ្ងៃខែឆ្នាំ Kula"));
         openSettingsBtn.setText(s("Settings", "ការកំណត់"));
+        openSettingsBtn.setContentDescription(s("Open settings", "បើកការកំណត់"));
         backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
+        backBtn.setContentDescription(s("Return to the home screen", "ត្រឡប់ទៅទំព័រដើម"));
         settingsTitleText.setText(s("Settings", "ការកំណត់"));
+        settingsTitleText.setContentDescription(s("Settings screen", "ទំព័រការកំណត់"));
         speakNowBtn.setText(s("ANNOUNCE TIME", "ប្រាប់ម៉ោងឥឡូវនេះ"));
+        speakNowBtn.setContentDescription(s("Announce the current time", "ប្រកាសម៉ោងបច្ចុប្បន្ន"));
         speakDateBtn.setText(s("ANNOUNCE DATE", "ប្រាប់ថ្ងៃខែឆ្នាំ"));
+        speakDateBtn.setContentDescription(s("Announce the current date", "ប្រកាសថ្ងៃខែឆ្នាំបច្ចុប្បន្ន"));
         testChimeBtn.setText(s("Test Chime", "សាកល្បងសំឡេងជួង"));
+        testChimeBtn.setContentDescription(s("Play a test chime", "ចាក់សំឡេងជួងសាកល្បង"));
         testBeatBtn.setText(s("Test Alarm", "សាកល្បងសំឡេងម៉ោងរោទ៍"));
+        testBeatBtn.setContentDescription(s("Play a test alarm sound", "ចាក់សំឡេងម៉ោងរោទ៍សាកល្បង"));
 
         lblLanguage.setText(s("Language", "ភាសា"));
         setOptionButtonText(btnLanguage, isKm() ? "ខ្មែរ" : "English");
@@ -3127,7 +3163,7 @@ public class MainActivity extends BridgeActivity {
             detail.setText(time + "\n" + getCustomAlarmDaysLabel(item.daysMask));
             detail.setTextColor(Color.WHITE);
             detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            detail.setContentDescription(time + ", " + getCustomAlarmDaysLabel(item.daysMask));
+            detail.setContentDescription(s("Alarm schedule", "កាលវិភាគម៉ោងរោទ៍") + ", " + time + ", " + getCustomAlarmDaysLabel(item.daysMask));
             detail.setGravity(Gravity.CENTER_VERTICAL);
             detail.setOnClickListener(v -> showCustomAlarmDialog(customAlarms.get(index)));
             row.addView(detail, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -3135,7 +3171,9 @@ public class MainActivity extends BridgeActivity {
             Button toggle = new Button(this);
             toggle.setAllCaps(false);
             toggle.setText(item.enabled ? s("ON", "បើក") : s("OFF", "បិទ"));
-            toggle.setContentDescription(s("Toggle alarm", "បើក ឬ បិទម៉ោងរោទ៍"));
+            toggle.setContentDescription(s("Alarm", "ម៉ោងរោទ៍") + " " + time + ", "
+                    + (item.enabled ? s("currently on. Turn off", "កំពុងបើក។ ចុចដើម្បីបិទ")
+                    : s("currently off. Turn on", "កំពុងបិទ។ ចុចដើម្បីបើក")));
             toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             toggle.setPadding(dp(5), dp(4), dp(5), dp(4));
             toggle.setOnClickListener(v -> {
@@ -3150,6 +3188,7 @@ public class MainActivity extends BridgeActivity {
             Button delete = new Button(this);
             delete.setAllCaps(false);
             delete.setText(s("Delete", "លុប"));
+            delete.setContentDescription(s("Delete alarm", "លុបម៉ោងរោទ៍") + " " + time);
             delete.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             delete.setPadding(dp(5), dp(4), dp(5), dp(4));
             delete.setOnClickListener(v -> new AlertDialog.Builder(this)
