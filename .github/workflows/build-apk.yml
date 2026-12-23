@@ -119,7 +119,7 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
           for required in ("MediaSession", "VolumeProvider", "setPlaybackToRemote",
                            "onAdjustVolume", "handleMediaVolumeAdjustment",
-                           "MULTI_PRESS_WINDOW_MS", "VOLUME_SHORTCUT_MEDIA_TRIGGER",
+                           "SEQUENCE_TIMEOUT_MS", "VOLUME_SHORTCUT_MEDIA_TRIGGER",
                            "announceVolumeShortcut", "playChimeAndSpeakTime",
                            "speakCurrentDateWithChime", "startVolumeShortcutTest"):
               assert required in service, f"MediaSession shortcut implementation missing {required}"
