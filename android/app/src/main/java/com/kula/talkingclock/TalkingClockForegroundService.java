@@ -44,6 +44,7 @@ public class TalkingClockForegroundService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private AudioManager audioManager;
     private MediaSession volumeMediaSession;
+    private int remoteVolumeLevel = 50;
     private TimeAudioPlayer player;
     private PowerManager.WakeLock playbackWakeLock;
     private int pendingCount;
@@ -133,6 +134,7 @@ public class TalkingClockForegroundService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, buildNotification());
         if (intent != null && ACTION_START_VOLUME_TEST.equals(intent.getAction())) {
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_TEST_START_INTENT_RECEIVED");
             startVolumeMediaSession();
         }
         boolean backgroundEnabled = getSharedPreferences(
@@ -149,24 +151,55 @@ public class TalkingClockForegroundService extends Service {
             volumeMediaSession = new MediaSession(this, "TalkingClockVolumeShortcutTest");
             volumeMediaSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
                     | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
-            volumeMediaSession.setPlaybackToRemote(new VolumeProvider(
-                    VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
+            volumeMediaSession.setCallback(new MediaSession.Callback() {
                 @Override
-                public void onAdjustVolume(int direction) {
-                    handler.post(() -> handleMediaVolumeAdjustment(direction));
+                public void onPlay() {
+                    ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                            "VOLUME_SHORTCUT_MEDIA_SESSION_CALLBACK_PLAY");
+                }
+
+                @Override
+                public void onPause() {
+                    ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                            "VOLUME_SHORTCUT_MEDIA_SESSION_CALLBACK_PAUSE");
                 }
             });
             volumeMediaSession.setPlaybackState(new PlaybackState.Builder()
                     .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE)
                     .setState(PlaybackState.STATE_PLAYING, 0L, 1.0f)
                     .build());
+            volumeMediaSession.setPlaybackToRemote(new VolumeProvider(
+                    VolumeProvider.VOLUME_CONTROL_ABSOLUTE, 100, remoteVolumeLevel) {
+                @Override
+                public void onAdjustVolume(int direction) {
+                    ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                            "VOLUME_SHORTCUT_MEDIA_PROVIDER_ADJUST direction=" + direction);
+                    remoteVolumeLevel = Math.max(0, Math.min(100, remoteVolumeLevel + direction));
+                    setCurrentVolume(remoteVolumeLevel);
+                    handler.post(() -> handleMediaVolumeAdjustment(direction));
+                }
+
+                @Override
+                public void onSetVolumeTo(int volume) {
+                    ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                            "VOLUME_SHORTCUT_MEDIA_PROVIDER_SET volume=" + volume);
+                    remoteVolumeLevel = Math.max(0, Math.min(100, volume));
+                    setCurrentVolume(remoteVolumeLevel);
+                }
+            });
             volumeMediaSession.setActive(true);
         }
         volumeShortcutTestActive = true;
         volumeTestTimeout = this::stopVolumeMediaSession;
         handler.postDelayed(volumeTestTimeout, VOLUME_TEST_WINDOW_MS);
         ClockAlarmReceiver.addDiagnostic(this,
-                "VOLUME_SHORTCUT_MEDIA_SESSION_ACTIVE testWindowMinutes=10 remoteVolume=true");
+                "VOLUME_SHORTCUT_MEDIA_SESSION_ACTIVE testWindowMinutes=10 remoteVolume=true"
+                        + " active=" + volumeMediaSession.isActive()
+                        + " playbackState=PLAYING control=ABSOLUTE"
+                        + " upAction=" + getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
+                                .getString(KEY_UP_ACTION, "off")
+                        + " downAction=" + getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
+                                .getString(KEY_DOWN_ACTION, "off"));
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
     }
