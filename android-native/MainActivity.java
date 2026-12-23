@@ -411,6 +411,12 @@ public class MainActivity extends BridgeActivity {
 
         applyTextViewTypeface(lblLanguage, true);
         applyTextViewTypeface(btnLanguage, true);
+        applyTextViewTypeface(lblWelcomeSpeech, true);
+        applyTextViewTypeface(btnWelcomeSpeech, true);
+        applyTextViewTypeface(lblGoodbyeSpeech, true);
+        applyTextViewTypeface(btnGoodbyeSpeech, true);
+        applyTextViewTypeface(lblThemeMode, true);
+        applyTextViewTypeface(btnThemeMode, true);
         applyTextViewTypeface(lblFormat, true);
         applyTextViewTypeface(btnFormat, true);
         applyTextViewTypeface(lblSpeechStyle, true);
@@ -2879,6 +2885,7 @@ public class MainActivity extends BridgeActivity {
         int second = now.get(Calendar.SECOND);
 
         String welcomeText = getWelcomeMessage(now);
+        if (welcomeMessageText != null) welcomeMessageText.setVisibility(welcomeSpeechEnabled ? View.VISIBLE : View.GONE);
         if (welcomeMessageText != null && !welcomeText.equals(lastWelcomeText)) {
             welcomeMessageText.setText(welcomeText);
             welcomeMessageText.setContentDescription(welcomeText);
@@ -2955,6 +2962,8 @@ public class MainActivity extends BridgeActivity {
             top = Color.parseColor("#071426"); bottom = Color.parseColor("#0A1D32");
         }
         rootContainer.setBackground(makeGradientBg(top, bottom, Color.TRANSPARENT, 0));
+        boolean darkSurface = "dark".equals(themeMode) || "evening".equals(period) || "night".equals(period);
+        if (welcomeMessageText != null) welcomeMessageText.setTextColor(Color.parseColor(darkSurface ? "#F6C85F" : "#654B27"));
         if (mainScreen != null) mainScreen.setBackgroundColor(Color.TRANSPARENT);
         if (settingsScreen != null) settingsScreen.setBackgroundColor(Color.TRANSPARENT);
     }
