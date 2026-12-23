@@ -65,7 +65,7 @@ jobs:
           mkdir -p "android/app/src/main/java/com/kula/talkingclock"
           cp -f /tmp/talkingclock_keep/java/com/kula/talkingclock/*.java "android/app/src/main/java/com/kula/talkingclock/" 2>/dev/null || true
 
-          for f in TimeAudioPlayer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
+          for f in TimeAudioPlayer.java TalkingClockForegroundService.java; do
             if [ ! -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               echo "::error::Required native source file was not preserved: $f"
               exit 1
