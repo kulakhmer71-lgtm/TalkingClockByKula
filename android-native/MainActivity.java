@@ -222,6 +222,20 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblVolumeStream;
     private Button btnVolumeStream;
+    private TextView lblVolumeUpAction;
+    private Button btnVolumeUpAction;
+    private TextView lblVolumeUpCount;
+    private Button btnVolumeUpCount;
+    private TextView lblVolumeDownAction;
+    private Button btnVolumeDownAction;
+    private TextView lblVolumeDownCount;
+    private Button btnVolumeDownCount;
+    private TextView lblVolumeShortcutService;
+    private Button btnVolumeShortcutService;
+    private String volumeUpAction = "off";
+    private int volumeUpCount = 2;
+    private String volumeDownAction = "off";
+    private int volumeDownCount = 2;
 
     private TextView lblVibrate;
     private Button btnVibrate;
@@ -447,6 +461,16 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnBackgroundMode, true);
         applyTextViewTypeface(lblVolumeStream, true);
         applyTextViewTypeface(btnVolumeStream, true);
+        applyTextViewTypeface(lblVolumeUpAction, true);
+        applyTextViewTypeface(btnVolumeUpAction, true);
+        applyTextViewTypeface(lblVolumeUpCount, true);
+        applyTextViewTypeface(btnVolumeUpCount, true);
+        applyTextViewTypeface(lblVolumeDownAction, true);
+        applyTextViewTypeface(btnVolumeDownAction, true);
+        applyTextViewTypeface(lblVolumeDownCount, true);
+        applyTextViewTypeface(btnVolumeDownCount, true);
+        applyTextViewTypeface(lblVolumeShortcutService, true);
+        applyTextViewTypeface(btnVolumeShortcutService, true);
         applyTextViewTypeface(lblVibrate, true);
         applyTextViewTypeface(btnVibrate, true);
         applyTextViewTypeface(lblDateMode, true);
@@ -1044,6 +1068,10 @@ public class MainActivity extends BridgeActivity {
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
+        volumeUpAction = prefs.getString(VolumeShortcutAccessibilityService.KEY_UP_ACTION, "off");
+        volumeUpCount = prefs.getInt(VolumeShortcutAccessibilityService.KEY_UP_COUNT, 2) == 3 ? 3 : 2;
+        volumeDownAction = prefs.getString(VolumeShortcutAccessibilityService.KEY_DOWN_ACTION, "off");
+        volumeDownCount = prefs.getInt(VolumeShortcutAccessibilityService.KEY_DOWN_COUNT, 2) == 3 ? 3 : 2;
         vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
         backgroundEnabled = prefs.getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
         combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
@@ -1096,6 +1124,10 @@ public class MainActivity extends BridgeActivity {
         ed.putFloat(TimeAudioPlayer.KEY_TTS_SPEECH_RATE, ttsSpeechRate);
         ed.putInt(TimeAudioPlayer.KEY_DATE_DISPLAY_MODE, dateDisplayMode);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
+        ed.putString(VolumeShortcutAccessibilityService.KEY_UP_ACTION, volumeUpAction);
+        ed.putInt(VolumeShortcutAccessibilityService.KEY_UP_COUNT, volumeUpCount);
+        ed.putString(VolumeShortcutAccessibilityService.KEY_DOWN_ACTION, volumeDownAction);
+        ed.putInt(VolumeShortcutAccessibilityService.KEY_DOWN_COUNT, volumeDownCount);
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
         ed.putBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, backgroundEnabled);
         ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
@@ -1443,6 +1475,23 @@ public class MainActivity extends BridgeActivity {
         SelectorField fVibrate = addSettingBox(settingsBody);
         lblVibrate = fVibrate.label;
         btnVibrate = fVibrate.button;
+
+        addSettingsSection(settingsBody, "Volume Button Shortcuts", "ផ្លូវកាត់ប៊ូតុងបង្កើន/បន្ថយសំឡេង");
+        SelectorField fVolUpAction = addSettingBox(settingsBody);
+        lblVolumeUpAction = fVolUpAction.label;
+        btnVolumeUpAction = fVolUpAction.button;
+        SelectorField fVolUpCount = addSettingBox(settingsBody);
+        lblVolumeUpCount = fVolUpCount.label;
+        btnVolumeUpCount = fVolUpCount.button;
+        SelectorField fVolDownAction = addSettingBox(settingsBody);
+        lblVolumeDownAction = fVolDownAction.label;
+        btnVolumeDownAction = fVolDownAction.button;
+        SelectorField fVolDownCount = addSettingBox(settingsBody);
+        lblVolumeDownCount = fVolDownCount.label;
+        btnVolumeDownCount = fVolDownCount.button;
+        SelectorField fVolService = addSettingBox(settingsBody);
+        lblVolumeShortcutService = fVolService.label;
+        btnVolumeShortcutService = fVolService.button;
 
         addSettingsSection(settingsBody, "Date and Schedule", "កាលបរិច្ឆេទ និងកាលវិភាគ");
         SelectorField fDateMode = addSettingBox(settingsBody);
@@ -1957,6 +2006,34 @@ public class MainActivity extends BridgeActivity {
             return s("Alarm", "ម៉ោងរោទ៍ (Alarm)");
         }
         return s("Media", "មេឌៀ (Media)");
+    }
+
+    private String getVolumeShortcutActionLabel(String action) {
+        if ("time".equals(action)) return s("Speak current time", "អានម៉ោងបច្ចុប្បន្ន");
+        if ("date".equals(action)) return s("Speak current date", "អានថ្ងៃខែឆ្នាំបច្ចុប្បន្ន");
+        return s("Off", "បិទ");
+    }
+
+    private String getVolumeShortcutCountLabel(int count) {
+        return count == 3 ? s("Triple press (3 times)", "ចុច ៣ ដងជាប់គ្នា") : s("Double press (2 times)", "ចុច ២ ដងជាប់គ្នា");
+    }
+
+    private boolean isVolumeShortcutServiceEnabled() {
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            return enabled != null && enabled.contains(getPackageName() + "/" + VolumeShortcutAccessibilityService.class.getName());
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void openVolumeShortcutAccessibilitySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            Toast.makeText(this, s("Find Talking Clock Volume Shortcuts and turn it ON.", "សូមរក Talking Clock Volume Shortcuts ហើយបើកវា។"), Toast.LENGTH_LONG).show();
+        } catch (Throwable error) {
+            Toast.makeText(this, s("Could not open Accessibility settings.", "មិនអាចបើកការកំណត់ Accessibility បានទេ។"), Toast.LENGTH_LONG).show();
+        }
     }
 
     private String getChimeLabel(String file) {
@@ -2520,6 +2597,19 @@ public class MainActivity extends BridgeActivity {
         lblVibrate.setText(s("Vibrate", "រំញ័រ"));
         setOptionButtonText(btnVibrate, vibrateEnabled ? onWord : offWord);
 
+        lblVolumeUpAction.setText(s("Volume Up action", "សកម្មភាពប៊ូតុង Volume Up"));
+        setOptionButtonText(btnVolumeUpAction, getVolumeShortcutActionLabel(volumeUpAction));
+        lblVolumeUpCount.setText(s("Volume Up press count", "ចំនួនចុចប៊ូតុង Volume Up"));
+        setOptionButtonText(btnVolumeUpCount, getVolumeShortcutCountLabel(volumeUpCount));
+        lblVolumeDownAction.setText(s("Volume Down action", "សកម្មភាពប៊ូតុង Volume Down"));
+        setOptionButtonText(btnVolumeDownAction, getVolumeShortcutActionLabel(volumeDownAction));
+        lblVolumeDownCount.setText(s("Volume Down press count", "ចំនួនចុចប៊ូតុង Volume Down"));
+        setOptionButtonText(btnVolumeDownCount, getVolumeShortcutCountLabel(volumeDownCount));
+        lblVolumeShortcutService.setText(s("Enable volume shortcuts (Android Accessibility)", "បើកផ្លូវកាត់សំឡេង (Android Accessibility)"));
+        setOptionButtonText(btnVolumeShortcutService, isVolumeShortcutServiceEnabled()
+                ? s("Enabled in Android settings", "បានបើកក្នុងការកំណត់ Android")
+                : s("Not enabled — open Accessibility settings", "មិនទាន់បើក — ចូលការកំណត់ Accessibility"));
+
         lblDateMode.setText(s("Date Announcement Format", "ទម្រង់ការប្រាប់ថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
         lblDateScheduleEnabled.setText(s("Scheduled Date Announcements", "បើក/បិទការអានថ្ងៃខែឆ្នាំតាមកាលវិភាគ"));
@@ -2763,6 +2853,34 @@ public class MainActivity extends BridgeActivity {
                 autoApplyAndSave();
             });
         });
+
+        btnVolumeUpAction.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Off", "បិទ"), s("Speak current time", "អានម៉ោងបច្ចុប្បន្ន"), s("Speak current date", "អានថ្ងៃខែឆ្នាំបច្ចុប្បន្ន")};
+            int cur = "time".equals(volumeUpAction) ? 1 : ("date".equals(volumeUpAction) ? 2 : 0);
+            showDialogList(lblVolumeUpAction.getText().toString(), opts, cur, idx -> {
+                volumeUpAction = idx == 1 ? "time" : (idx == 2 ? "date" : "off"); autoApplyAndSave();
+            });
+        });
+        btnVolumeUpCount.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Double press (2 times)", "ចុច ២ ដងជាប់គ្នា"), s("Triple press (3 times)", "ចុច ៣ ដងជាប់គ្នា")};
+            showDialogList(lblVolumeUpCount.getText().toString(), opts, volumeUpCount == 3 ? 1 : 0, idx -> {
+                volumeUpCount = idx == 1 ? 3 : 2; autoApplyAndSave();
+            });
+        });
+        btnVolumeDownAction.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Off", "បិទ"), s("Speak current time", "អានម៉ោងបច្ចុប្បន្ន"), s("Speak current date", "អានថ្ងៃខែឆ្នាំបច្ចុប្បន្ន")};
+            int cur = "time".equals(volumeDownAction) ? 1 : ("date".equals(volumeDownAction) ? 2 : 0);
+            showDialogList(lblVolumeDownAction.getText().toString(), opts, cur, idx -> {
+                volumeDownAction = idx == 1 ? "time" : (idx == 2 ? "date" : "off"); autoApplyAndSave();
+            });
+        });
+        btnVolumeDownCount.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Double press (2 times)", "ចុច ២ ដងជាប់គ្នា"), s("Triple press (3 times)", "ចុច ៣ ដងជាប់គ្នា")};
+            showDialogList(lblVolumeDownCount.getText().toString(), opts, volumeDownCount == 3 ? 1 : 0, idx -> {
+                volumeDownCount = idx == 1 ? 3 : 2; autoApplyAndSave();
+            });
+        });
+        btnVolumeShortcutService.setOnClickListener(v -> openVolumeShortcutAccessibilitySettings());
 
         btnDateMode.setOnClickListener(v -> {
             String[] opts = new String[]{
