@@ -894,6 +894,17 @@ public class MainActivity extends BridgeActivity {
                 .setTitle(s("Diagnostic Log", "កំណត់ហេតុពិនិត្យបញ្ហា"))
                 .setMessage(body)
                 .setPositiveButton(s("Close", "បិទ"), null)
+                .setNegativeButton(s("Clear Log", "សម្អាតកំណត់ហេតុ"), (d, which) -> {
+                    new AlertDialog.Builder(this)
+                            .setMessage(s("Clear all diagnostic log entries?", "តើអ្នកចង់សម្អាតកំណត់ហេតុទាំងអស់មែនទេ?"))
+                            .setNegativeButton(s("Cancel", "បោះបង់"), null)
+                            .setPositiveButton(s("Clear", "សម្អាត"), (confirm, selected) -> {
+                                ClockAlarmReceiver.clearDiagnostics(this);
+                                Toast.makeText(this,
+                                        s("Diagnostic log cleared.", "បានសម្អាតកំណត់ហេតុរួចរាល់។"),
+                                        Toast.LENGTH_SHORT).show();
+                            }).show();
+                })
                 .setNeutralButton(s("Copy Log", "ចម្លងកំណត់ហេតុ"), (d, which) -> {
                     android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                     if (clipboard == null) {
