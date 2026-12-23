@@ -2755,26 +2755,32 @@ public class MainActivity extends BridgeActivity {
 
         testChimeBtn.setOnClickListener(v -> {
             stopPlayback();
+            ClockAlarmReceiver.addDiagnostic(this, "SOURCE=MANUAL_TEST_CHIME | START");
             if (timeAudioPlayer != null) {
                 chimeSound = normalizeChimeSoundFile(chimeSound);
                 int chimeNum = extractChimeNumber(chimeSound);
                 updateStatusText();
-                timeAudioPlayer.playChime(this, chimeNum, () ->
-                        runOnUiThread(this::updateStatusText)
-                );
+                timeAudioPlayer.setDiagnosticContext("MANUAL_TEST_CHIME");
+                timeAudioPlayer.playChime(this, chimeNum, () -> {
+                    ClockAlarmReceiver.addDiagnostic(this, "SOURCE=MANUAL_TEST_CHIME | COMPLETED");
+                    runOnUiThread(this::updateStatusText);
+                });
             }
         });
 
         testBeatBtn.setOnClickListener(v -> {
             stopPlayback();
+            ClockAlarmReceiver.addDiagnostic(this, "SOURCE=MANUAL_TEST_ALARM_SOUND | START");
             if (timeAudioPlayer != null) {
                 String selectedAlarm = (alarmSound == null || alarmSound.trim().isEmpty())
                         ? TimeAudioPlayer.ALARM_ROOSTER
                         : alarmSound;
                 updateStatusText();
-                timeAudioPlayer.testAlarmSound(this, selectedAlarm, () ->
-                        runOnUiThread(this::updateStatusText)
-                );
+                timeAudioPlayer.setDiagnosticContext("MANUAL_TEST_ALARM_SOUND");
+                timeAudioPlayer.testAlarmSound(this, selectedAlarm, () -> {
+                    ClockAlarmReceiver.addDiagnostic(this, "SOURCE=MANUAL_TEST_ALARM_SOUND | COMPLETED");
+                    runOnUiThread(this::updateStatusText);
+                });
             }
         });
     }
@@ -2861,6 +2867,8 @@ public class MainActivity extends BridgeActivity {
     private void announceCurrentTime(boolean withChime) {
         stopPlayback();
         if (timeAudioPlayer == null) return;
+        timeAudioPlayer.setDiagnosticContext("ANNOUNCE_TIME");
+        ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_TIME | START");
         chimeSound = normalizeChimeSoundFile(chimeSound);
 
         boolean is24Hour = "24h".equals(timeFormat);
@@ -2870,27 +2878,32 @@ public class MainActivity extends BridgeActivity {
         statusDisplayText.setTextColor(Color.parseColor("#58D6D0"));
         statusDisplayText.setText(s("Speaking...", "កំពុងប្រាប់ម៉ោង..."));
         if (chimeNum > 0) {
-            timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includeIntro, speechStyle, false, () ->
-                    runOnUiThread(this::updateStatusText)
-            );
+            timeAudioPlayer.playChimeAndSpeakTime(this, chimeNum, is24Hour, includeIntro, speechStyle, false, () -> {
+                ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_TIME | COMPLETED");
+                runOnUiThread(this::updateStatusText);
+            });
         } else {
-            timeAudioPlayer.speakCurrentTime(this, is24Hour, includeIntro, speechStyle, () ->
-                    runOnUiThread(this::updateStatusText)
-            );
+            timeAudioPlayer.speakCurrentTime(this, is24Hour, includeIntro, speechStyle, () -> {
+                ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_TIME | COMPLETED");
+                runOnUiThread(this::updateStatusText);
+            });
         }
     }
 
     private void announceCurrentDate() {
         stopPlayback();
         if (timeAudioPlayer == null) return;
+        timeAudioPlayer.setDiagnosticContext("ANNOUNCE_DATE");
+        ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_DATE | START");
         chimeSound = normalizeChimeSoundFile(chimeSound);
         int chimeNum = chimeEnabled ? extractChimeNumber(chimeSound) : 0;
 
         statusDisplayText.setTextColor(Color.parseColor("#58D6D0"));
         statusDisplayText.setText(s("Speaking date...", "កំពុងប្រាប់ថ្ងៃខែឆ្នាំ..."));
-        timeAudioPlayer.speakCurrentDateWithChime(this, chimeNum, dateDisplayMode, () ->
-                runOnUiThread(this::updateStatusText)
-        );
+        timeAudioPlayer.speakCurrentDateWithChime(this, chimeNum, dateDisplayMode, () -> {
+            ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_DATE | COMPLETED");
+            runOnUiThread(this::updateStatusText);
+        });
     }
 
     private void stopPlayback() {
