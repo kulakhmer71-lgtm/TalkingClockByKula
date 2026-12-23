@@ -181,6 +181,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static Context activeScreenReceiverContext;
     private static boolean activeAlarmStartedWithScreenOn;
     private static final long ALARM_REPEAT_GAP_MS = 100L;
+    private static final long ALARM_RING_DURATION_MS = 60_000L;
 
     private static final Object BATTERY_LOCK = new Object();
     private static BroadcastReceiver dynamicBatteryReceiver;
@@ -1394,12 +1395,16 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         registerScreenStopReceiver(appCtx);
 
+        addDiagnostic(appCtx, "ALARM_RING_START durationMs=" + ALARM_RING_DURATION_MS
+                + " vibrateEnabled=" + prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true));
+
         final Runnable[] repeatToneTask = new Runnable[1];
         repeatToneTask[0] = () -> {
             synchronized (ALARM_LOCK) {
                 if (activeAlarmHandler != handler) return;
             }
-            player.playAlarmTone(appCtx, selectedAlarm, () -> {
+            addDiagnostic(appCtx, "ALARM_RING_REPEAT tonePair=true");
+            player.playAlarmToneTwice(appCtx, selectedAlarm, () -> {
                 synchronized (ALARM_LOCK) {
                     if (activeAlarmHandler != handler) return;
                 }
@@ -1407,9 +1412,17 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             });
         };
 
-        // Play the chosen alarm sound twice, then announce the time once.
-        // After the announcement, repeat only the alarm sound at a steady pace
-        // until the user stops it using the existing screen/power behavior.
+        // Give the alarm a clear one-minute ringing window: play the sound twice,
+        // announce the time once, then repeat the sound in pairs until the minute
+        // window ends or the user wakes/unlocks the phone using the existing stop behavior.
+        handler.postDelayed(() -> {
+            synchronized (ALARM_LOCK) {
+                if (activeAlarmHandler != handler) return;
+            }
+            addDiagnostic(appCtx, "ALARM_RING_AUTO_STOP elapsedMs=" + ALARM_RING_DURATION_MS);
+            stopActiveCustomAlarm();
+        }, ALARM_RING_DURATION_MS);
+
         player.playAlarmTwiceThenSpeakTime(appCtx, selectedAlarm, is24h, true,
                 speechStyle, false, () -> {
                     synchronized (ALARM_LOCK) {
