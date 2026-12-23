@@ -1,0 +1,118 @@
+package com.kula.talkingclock;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.KeyEvent;
+import android.view.accessibility.AccessibilityEvent;
+
+/** Optional global volume-key shortcut listener. Key events are never consumed. */
+public class VolumeShortcutAccessibilityService extends AccessibilityService {
+    public static final String KEY_UP_ACTION = "volumeShortcutUpAction";
+    public static final String KEY_UP_COUNT = "volumeShortcutUpCount";
+    public static final String KEY_DOWN_ACTION = "volumeShortcutDownAction";
+    public static final String KEY_DOWN_COUNT = "volumeShortcutDownCount";
+    private static final long SEQUENCE_TIMEOUT_MS = 650L;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private int upCount;
+    private int downCount;
+    private Runnable upReset;
+    private Runnable downReset;
+    private TimeAudioPlayer player;
+
+    @Override
+    protected void onServiceConnected() {
+        super.onServiceConnected();
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info != null) {
+            info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+            setServiceInfo(info);
+        }
+        player = new TimeAudioPlayer(getApplicationContext());
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_SERVICE_CONNECTED");
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) { }
+
+    @Override
+    public void onInterrupt() { resetSequences(); }
+
+    @Override
+    protected boolean onKeyEvent(KeyEvent event) {
+        if (event == null || event.getAction() != KeyEvent.ACTION_UP || event.getRepeatCount() != 0) return false;
+        if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP) {
+            downCount = 0;
+            if (downReset != null) handler.removeCallbacks(downReset);
+            upCount++;
+            if (upReset != null) handler.removeCallbacks(upReset);
+            upReset = () -> upCount = 0;
+            handler.postDelayed(upReset, SEQUENCE_TIMEOUT_MS);
+            checkSequence(true);
+        } else if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            upCount = 0;
+            if (upReset != null) handler.removeCallbacks(upReset);
+            downCount++;
+            if (downReset != null) handler.removeCallbacks(downReset);
+            downReset = () -> downCount = 0;
+            handler.postDelayed(downReset, SEQUENCE_TIMEOUT_MS);
+            checkSequence(false);
+        }
+        return false; // Preserve Android's normal volume adjustment.
+    }
+
+    private void checkSequence(boolean volumeUp) {
+        SharedPreferences prefs = getSharedPreferences(TimeAudioPlayer.PREFS_NAME, MODE_PRIVATE);
+        String action = prefs.getString(volumeUp ? KEY_UP_ACTION : KEY_DOWN_ACTION, "off");
+        int required = prefs.getInt(volumeUp ? KEY_UP_COUNT : KEY_DOWN_COUNT, 2) == 3 ? 3 : 2;
+        int current = volumeUp ? upCount : downCount;
+        if (current == required && ("time".equals(action) || "date".equals(action))) {
+            resetSequences();
+            announce(action);
+        }
+    }
+
+    private void announce(String action) {
+        if (player == null) player = new TimeAudioPlayer(getApplicationContext());
+        try {
+            TalkingClockForegroundService.startOrUpdate(getApplicationContext());
+        } catch (Throwable error) {
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_FOREGROUND_START_FAILED " + error.getClass().getSimpleName());
+            return;
+        }
+        player.stop();
+        SharedPreferences prefs = getSharedPreferences(TimeAudioPlayer.PREFS_NAME, MODE_PRIVATE);
+        if ("time".equals(action)) {
+            player.setDiagnosticContext("VOLUME_SHORTCUT_TIME");
+            boolean is24Hour = "24h".equals(prefs.getString("timeFormat", "12h"));
+            String style = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
+            player.speakCurrentTime(this, is24Hour, true, style,
+                    () -> TalkingClockForegroundService.stopService(getApplicationContext()));
+        } else {
+            player.setDiagnosticContext("VOLUME_SHORTCUT_DATE");
+            int mode = TimeAudioPlayer.resolveDateDisplayMode(prefs);
+            String chime = prefs.getString("chimeSound", "chime1.mp3");
+            int chimeNumber = "chime2.mp3".equals(chime) ? 2 : ("chime3.mp3".equals(chime) ? 3 : 1);
+            if (!prefs.getBoolean("chimeEnabled", true)) chimeNumber = 0;
+            player.speakCurrentDateWithChime(this, chimeNumber, mode,
+                    () -> TalkingClockForegroundService.stopService(getApplicationContext()));
+        }
+    }
+
+    private void resetSequences() {
+        upCount = 0; downCount = 0;
+        if (upReset != null) handler.removeCallbacks(upReset);
+        if (downReset != null) handler.removeCallbacks(downReset);
+        upReset = null; downReset = null;
+    }
+
+    @Override
+    public void onDestroy() {
+        resetSequences();
+        if (player != null) { player.release(); player = null; }
+        super.onDestroy();
+    }
+}
