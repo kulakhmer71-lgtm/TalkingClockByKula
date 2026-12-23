@@ -118,7 +118,7 @@ jobs:
           config = Path("android/app/src/main/res/xml/volume_shortcut_accessibility_service.xml").read_text()
           media = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
           main = Path("android/app/src/main/java/com/kula/talkingclock/MainActivity.java").read_text()
-          for required in ("canRequestFilterKeyEvents=\\"true\\"", "flagRequestFilterKeyEvents"):
+          for required in ('canRequestFilterKeyEvents="true"', "flagRequestFilterKeyEvents"):
               assert required in config, f"Accessibility service config missing {required}"
           for required in ("FLAG_REQUEST_FILTER_KEY_EVENTS", "onKeyEvent", "KEYCODE_VOLUME_UP",
                            "KEYCODE_VOLUME_DOWN", "ACTION_DOWN", "getRepeatCount() != 0",
