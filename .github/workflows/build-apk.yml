@@ -120,7 +120,7 @@ jobs:
           required = [
               "KEYCODE_VOLUME_UP", "KEYCODE_VOLUME_DOWN",
               "VOLUME_SHORTCUT_TIME", "VOLUME_SHORTCUT_DATE",
-              "return false;", "speakCurrentTime", "speakCurrentDateWithChime"
+              "return false;", "playChimeAndSpeakTime", "speakCurrentDateWithChime"
           ]
           missing = [item for item in required if item not in service]
           assert not missing, f"Volume shortcut service is missing: {missing}"
