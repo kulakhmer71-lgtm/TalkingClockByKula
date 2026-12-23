@@ -36,7 +36,7 @@ public class TalkingClockForegroundService extends Service {
     public static final String KEY_UP_COUNT = "volumeShortcutUpCount";
     public static final String KEY_DOWN_ACTION = "volumeShortcutDownAction";
     public static final String KEY_DOWN_COUNT = "volumeShortcutDownCount";
-    private static final long SEQUENCE_TIMEOUT_MS = 650L;
+    private static final long SEQUENCE_TIMEOUT_MS = 400L;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
     private static volatile boolean volumeShortcutActive = false;
 
