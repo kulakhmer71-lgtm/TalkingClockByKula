@@ -40,20 +40,41 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             Context appContext = context.getApplicationContext();
             SharedPreferences p = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             String old = p.getString(KEY_DIAGNOSTIC_LOG, "");
+            long now = System.currentTimeMillis();
             String stamp = new java.text.SimpleDateFormat(
                     "yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault())
-                    .format(new java.util.Date());
+                    .format(new java.util.Date(now));
             long elapsedMs = SystemClock.elapsedRealtime();
             // Keep eventSeq monotonic across Android process restarts.
             long sequence = Math.max(diagnosticSequence,
                     p.getLong(KEY_DIAGNOSTIC_SEQUENCE, 0L)) + 1L;
             diagnosticSequence = sequence;
-            String row = stamp + " | uptimeMs=" + elapsedMs
+            String row = stamp + " | epochMs=" + now + " | uptimeMs=" + elapsedMs
                     + " | eventSeq=" + sequence + " | " + message + "\n";
-            String[] rows = (old + row).split("\n");
             StringBuilder keep = new StringBuilder();
-            for (int i = Math.max(0, rows.length - 250); i < rows.length; i++) {
-                if (!rows[i].isEmpty()) keep.append(rows[i]).append("\n");
+            String[] rows = (old + row).split("\n");
+            for (String existing : rows) {
+                if (existing == null || existing.trim().isEmpty()) continue;
+                try {
+                    int marker = existing.indexOf(" | epochMs=");
+                    long eventTime;
+                    if (marker >= 0) {
+                        int valueStart = marker + " | epochMs=".length();
+                        int valueEnd = existing.indexOf(" |", valueStart);
+                        eventTime = Long.parseLong(existing.substring(valueStart, valueEnd));
+                    } else {
+                        java.util.Date parsed = new java.text.SimpleDateFormat(
+                                "yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault())
+                                .parse(existing.substring(0, Math.min(23, existing.length())));
+                        if (parsed == null) continue;
+                        eventTime = parsed.getTime();
+                    }
+                    if (eventTime >= now - 24L * 60L * 60L * 1000L && eventTime <= now + 60_000L) {
+                        keep.append(existing).append("\n");
+                    }
+                } catch (Exception ignoredRow) {
+                    keep.append(existing).append("\n");
+                }
             }
             p.edit()
                     .putLong(KEY_DIAGNOSTIC_SEQUENCE, sequence)
@@ -64,6 +85,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     public static synchronized String getDiagnostics(Context context) {
         if (context == null) return "";
+        addDiagnostic(context, "DIAGNOSTIC LOG VIEWED");
         return context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_DIAGNOSTIC_LOG, "");
     }
 
@@ -703,7 +725,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
                     startPlaybackService(appCtx);
                     TimeAudioPlayer combinedPlayer = new TimeAudioPlayer(appCtx);
+                    combinedPlayer.setDiagnosticContext("SCHEDULED_DATE");
+                    addDiagnostic(appCtx, "SOURCE=SCHEDULED_DATE | START");
                     combinedPlayer.playChimeAndSpeakTime(appCtx, chimeNum, is24h, true, speechStyle, true, () -> {
+                        addDiagnostic(appCtx, "SOURCE=SCHEDULED_DATE | COMPLETED");
                         combinedPlayer.release();
                         stopPlaybackService(appCtx);
                         releaseWakeLock(finalWakeLock);
@@ -1568,7 +1593,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         final PowerManager.WakeLock finalWakeLock = wakeLock;
 
         TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
+        player.setDiagnosticContext("PERIODIC_ANNOUNCEMENT");
+        addDiagnostic(appCtx, "SOURCE=PERIODIC_ANNOUNCEMENT | START");
         player.playChimeAndSpeakTime(appCtx, chimeNum, is24h, true, speechStyle, false, () -> {
+            addDiagnostic(appCtx, "SOURCE=PERIODIC_ANNOUNCEMENT | COMPLETED");
             player.release();
             releaseWakeLock(finalWakeLock);
             if (listener != null) {
