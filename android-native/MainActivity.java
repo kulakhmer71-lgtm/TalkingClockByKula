@@ -230,8 +230,6 @@ public class MainActivity extends BridgeActivity {
     private Button btnVolumeDownAction;
     private TextView lblVolumeDownCount;
     private Button btnVolumeDownCount;
-    private TextView lblVolumeShortcutService;
-    private Button btnVolumeShortcutService;
     private String volumeUpAction = "off";
     private int volumeUpCount = 2;
     private String volumeDownAction = "off";
@@ -469,8 +467,6 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnVolumeDownAction, true);
         applyTextViewTypeface(lblVolumeDownCount, true);
         applyTextViewTypeface(btnVolumeDownCount, true);
-        applyTextViewTypeface(lblVolumeShortcutService, true);
-        applyTextViewTypeface(btnVolumeShortcutService, true);
         applyTextViewTypeface(lblVibrate, true);
         applyTextViewTypeface(btnVibrate, true);
         applyTextViewTypeface(lblDateMode, true);
@@ -696,6 +692,7 @@ public class MainActivity extends BridgeActivity {
 
     private void syncBackgroundServicesAndAlarms() {
         Context appContext = getApplicationContext();
+        TalkingClockForegroundService.syncVolumeShortcutService(appContext);
         if (!backgroundEnabled) {
             // Background OFF stops the persistent idle service only.
             // Keep all user-configured AlarmManager schedules active; the receiver
@@ -1489,9 +1486,6 @@ public class MainActivity extends BridgeActivity {
         SelectorField fVolDownCount = addSettingBox(settingsBody);
         lblVolumeDownCount = fVolDownCount.label;
         btnVolumeDownCount = fVolDownCount.button;
-        SelectorField fVolService = addSettingBox(settingsBody);
-        lblVolumeShortcutService = fVolService.label;
-        btnVolumeShortcutService = fVolService.button;
 
         addSettingsSection(settingsBody, "Date and Schedule", "កាលបរិច្ឆេទ និងកាលវិភាគ");
         SelectorField fDateMode = addSettingBox(settingsBody);
@@ -2587,8 +2581,6 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnVolumeDownAction, getVolumeShortcutActionLabel(volumeDownAction));
         lblVolumeDownCount.setText(s("Volume Down press count", "ចំនួនចុចប៊ូតុង Volume Down"));
         setOptionButtonText(btnVolumeDownCount, getVolumeShortcutCountLabel(volumeDownCount));
-        lblVolumeShortcutService.setText(s("Volume button shortcut system", "ប្រព័ន្ធផ្លូវកាត់ប៊ូតុងសំឡេង"));
-        setOptionButtonText(btnVolumeShortcutService, s("Start 10-minute MediaSession test", "ចាប់ផ្ដើមសាកល្បង MediaSession ១០ នាទី"));
 
         lblDateMode.setText(s("Date Announcement Format", "ទម្រង់ការប្រាប់ថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
@@ -2859,13 +2851,6 @@ public class MainActivity extends BridgeActivity {
             showDialogList(lblVolumeDownCount.getText().toString(), opts, volumeDownCount == 3 ? 1 : 0, idx -> {
                 volumeDownCount = idx == 1 ? 3 : 2; autoApplyAndSave();
             });
-        });
-        btnVolumeShortcutService.setOnClickListener(v -> {
-            TalkingClockForegroundService.startVolumeShortcutTest(getApplicationContext());
-            Toast.makeText(this,
-                    s("MediaSession test request sent. Check the ongoing notification before testing the volume buttons.",
-                      "បានផ្ញើសំណើសាកល្បង MediaSession។ សូមពិនិត្យការជូនដំណឹងដែលកំពុងបង្ហាញ មុនសាកល្បងប៊ូតុងសំឡេង។"),
-                    Toast.LENGTH_LONG).show();
         });
 
         btnDateMode.setOnClickListener(v -> {
