@@ -25,15 +25,19 @@ import java.io.IOException;
 import java.text.DateFormatSymbols;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 public class TimeAudioPlayer {
     private static final String TAG = "TimeAudioPlayer";
+    private static final Map<TimeAudioPlayer, Boolean> PLAYER_INSTANCES =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     public static final String PREFS_NAME = "TalkingClockPrefs";
     public static final String KEY_VOLUME_STREAM = "volumeStream";
@@ -135,12 +139,26 @@ public class TimeAudioPlayer {
     };
 
     public TimeAudioPlayer() {
+        PLAYER_INSTANCES.put(this, Boolean.TRUE);
     }
 
     public TimeAudioPlayer(Context context) {
         if (context != null) {
             this.context = context.getApplicationContext();
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
+            PLAYER_INSTANCES.put(this, Boolean.TRUE);
+        }
+    }
+
+    private static void stopOtherPlayers(TimeAudioPlayer current) {
+        ArrayList<TimeAudioPlayer> others;
+        synchronized (PLAYER_INSTANCES) {
+            others = new ArrayList<>(PLAYER_INSTANCES.keySet());
+        }
+        for (TimeAudioPlayer other : others) {
+            if (other != null && other != current) {
+                other.stop();
+            }
         }
     }
 
@@ -177,6 +195,7 @@ public class TimeAudioPlayer {
     private Context resolveContext(Context ctx) {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
+            PLAYER_INSTANCES.put(this, Boolean.TRUE);
         }
         if (this.context != null && this.audioManager == null) {
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
@@ -745,6 +764,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
+        stopOtherPlayers(this);
         int token = ++playbackToken;
         boolean shouldIncludeDate = includeDate || isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
@@ -836,6 +856,7 @@ public class TimeAudioPlayer {
             return;
         }
 
+        stopOtherPlayers(this);
         int token = ++playbackToken;
         boolean shouldIncludeDate = isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
@@ -947,6 +968,7 @@ public class TimeAudioPlayer {
             return;
         }
 
+        stopOtherPlayers(this);
         int token = ++playbackToken;
         String chimePath = (chimeNum > 0) ? resolveFirstAvailableChimePath(resolved, chimeNum) : null;
 
