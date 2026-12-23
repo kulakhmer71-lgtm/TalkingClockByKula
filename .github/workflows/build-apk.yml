@@ -453,11 +453,11 @@ jobs:
           ls -la "$APK_DIR"
 
           if [ -f "$APK_DIR/app-release.apk" ]; then
-            mv "$APK_DIR/app-release.apk" "$APK_DIR/Kula_Time_Assistant_v${VERSION_NAME}_release.apk"
+            mv "$APK_DIR/app-release.apk" "$APK_DIR/Kula_Time_Assistant_v${VERSION_NAME}_Release.apk"
           else
             for apk in "$APK_DIR"/*.apk; do
               [ -f "$apk" ] || continue
-              mv "$apk" "$APK_DIR/Kula_Time_Assistant_v${VERSION_NAME}_release.apk"
+              mv "$apk" "$APK_DIR/Kula_Time_Assistant_v${VERSION_NAME}_Release.apk"
               break
             done
           fi
@@ -465,8 +465,8 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kula Time Assistant v1.28
-          path: android/app/build/outputs/apk/release/Kula_Time_Assistant_v*_release.apk
+          name: Kula Time Assistant v1.28 Release
+          path: android/app/build/outputs/apk/release/Kula_Time_Assistant_v*_Release.apk
           if-no-files-found: error
 
 # Build v1.28 with separated Telegram contacts and approved existing features.
