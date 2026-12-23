@@ -474,15 +474,28 @@ public class TimeAudioPlayer {
     }
 
     private void triggerStrongOneShotVibrateIfEnabled(Context ctx, long durationMs) {
-        if (!isVibrateEnabled(ctx)) {
+        boolean enabled = isVibrateEnabled(ctx);
+        if (!enabled) {
+            if ("CUSTOM_ALARM".equals(diagnosticSource)) {
+                ClockAlarmReceiver.addDiagnostic(resolveContext(ctx),
+                        "ALARM_VIBRATION skipped reason=global_setting_off");
+            }
             return;
         }
         Vibrator v = resolveVibrator(ctx);
         if (v == null) {
+            if ("CUSTOM_ALARM".equals(diagnosticSource)) {
+                ClockAlarmReceiver.addDiagnostic(resolveContext(ctx),
+                        "ALARM_VIBRATION skipped reason=vibrator_service_unavailable");
+            }
             return;
         }
         try {
             if (!v.hasVibrator()) {
+                if ("CUSTOM_ALARM".equals(diagnosticSource)) {
+                    ClockAlarmReceiver.addDiagnostic(resolveContext(ctx),
+                            "ALARM_VIBRATION skipped reason=device_has_no_vibrator");
+                }
                 return;
             }
             long safeDuration = Math.max(50L, durationMs);
@@ -496,7 +509,16 @@ public class TimeAudioPlayer {
                 long legacyMs = safeDuration;
                 v.vibrate(legacyMs);
             }
-        } catch (Throwable ignored) {
+            if ("CUSTOM_ALARM".equals(diagnosticSource)) {
+                ClockAlarmReceiver.addDiagnostic(resolveContext(ctx),
+                        "ALARM_VIBRATION requested durationMs=" + safeDuration
+                                + " amplitudeControl=" + v.hasAmplitudeControl());
+            }
+        } catch (Throwable error) {
+            if ("CUSTOM_ALARM".equals(diagnosticSource)) {
+                ClockAlarmReceiver.addDiagnostic(resolveContext(ctx),
+                        "ALARM_VIBRATION failed error=" + error.getClass().getSimpleName());
+            }
         }
     }
 
@@ -764,6 +786,25 @@ public class TimeAudioPlayer {
             return;
         }
         playQueueSeamless(resolved, fullQueue, -1, 0L, VIBRATE_DURATION_ALARM_MS, token, () -> notifyComplete(listener));
+    }
+
+    public void playAlarmToneTwice(Context ctx, String alarmName, OnCompleteListener listener) {
+        Context resolved = resolveContext(ctx);
+        if (resolved == null) {
+            notifyComplete(listener);
+            return;
+        }
+        String alarmPath = resolveAlarmAssetPath(alarmName);
+        if (alarmPath == null) {
+            notifyComplete(listener);
+            return;
+        }
+        int token = ++playbackToken;
+        List<String> queue = new ArrayList<>();
+        queue.add(alarmPath);
+        queue.add(alarmPath);
+        playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_ALARM_MS,
+                token, () -> notifyComplete(listener));
     }
 
     public void playAlarmTone(Context ctx, String alarmName, OnCompleteListener listener) {

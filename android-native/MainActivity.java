@@ -222,6 +222,18 @@ public class MainActivity extends BridgeActivity {
 
     private TextView lblVolumeStream;
     private Button btnVolumeStream;
+    private TextView lblVolumeUpAction;
+    private Button btnVolumeUpAction;
+    private TextView lblVolumeUpCount;
+    private Button btnVolumeUpCount;
+    private TextView lblVolumeDownAction;
+    private Button btnVolumeDownAction;
+    private TextView lblVolumeDownCount;
+    private Button btnVolumeDownCount;
+    private String volumeUpAction = "off";
+    private int volumeUpCount = 2;
+    private String volumeDownAction = "off";
+    private int volumeDownCount = 2;
 
     private TextView lblVibrate;
     private Button btnVibrate;
@@ -447,6 +459,14 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(btnBackgroundMode, true);
         applyTextViewTypeface(lblVolumeStream, true);
         applyTextViewTypeface(btnVolumeStream, true);
+        applyTextViewTypeface(lblVolumeUpAction, true);
+        applyTextViewTypeface(btnVolumeUpAction, true);
+        applyTextViewTypeface(lblVolumeUpCount, true);
+        applyTextViewTypeface(btnVolumeUpCount, true);
+        applyTextViewTypeface(lblVolumeDownAction, true);
+        applyTextViewTypeface(btnVolumeDownAction, true);
+        applyTextViewTypeface(lblVolumeDownCount, true);
+        applyTextViewTypeface(btnVolumeDownCount, true);
         applyTextViewTypeface(lblVibrate, true);
         applyTextViewTypeface(btnVibrate, true);
         applyTextViewTypeface(lblDateMode, true);
@@ -672,6 +692,7 @@ public class MainActivity extends BridgeActivity {
 
     private void syncBackgroundServicesAndAlarms() {
         Context appContext = getApplicationContext();
+        TalkingClockForegroundService.syncVolumeShortcutService(appContext);
         if (!backgroundEnabled) {
             // Background OFF stops the persistent idle service only.
             // Keep all user-configured AlarmManager schedules active; the receiver
@@ -1044,6 +1065,10 @@ public class MainActivity extends BridgeActivity {
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
+        volumeUpAction = prefs.getString(TalkingClockForegroundService.KEY_UP_ACTION, "off");
+        volumeUpCount = prefs.getInt(TalkingClockForegroundService.KEY_UP_COUNT, 2) == 3 ? 3 : 2;
+        volumeDownAction = prefs.getString(TalkingClockForegroundService.KEY_DOWN_ACTION, "off");
+        volumeDownCount = prefs.getInt(TalkingClockForegroundService.KEY_DOWN_COUNT, 2) == 3 ? 3 : 2;
         vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
         backgroundEnabled = prefs.getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
         combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
@@ -1096,6 +1121,10 @@ public class MainActivity extends BridgeActivity {
         ed.putFloat(TimeAudioPlayer.KEY_TTS_SPEECH_RATE, ttsSpeechRate);
         ed.putInt(TimeAudioPlayer.KEY_DATE_DISPLAY_MODE, dateDisplayMode);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
+        ed.putString(TalkingClockForegroundService.KEY_UP_ACTION, volumeUpAction);
+        ed.putInt(TalkingClockForegroundService.KEY_UP_COUNT, volumeUpCount);
+        ed.putString(TalkingClockForegroundService.KEY_DOWN_ACTION, volumeDownAction);
+        ed.putInt(TalkingClockForegroundService.KEY_DOWN_COUNT, volumeDownCount);
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
         ed.putBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, backgroundEnabled);
         ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
@@ -1443,6 +1472,20 @@ public class MainActivity extends BridgeActivity {
         SelectorField fVibrate = addSettingBox(settingsBody);
         lblVibrate = fVibrate.label;
         btnVibrate = fVibrate.button;
+
+        addSettingsSection(settingsBody, "Volume Button Shortcuts", "ផ្លូវកាត់ប៊ូតុងបង្កើន/បន្ថយសំឡេង");
+        SelectorField fVolUpAction = addSettingBox(settingsBody);
+        lblVolumeUpAction = fVolUpAction.label;
+        btnVolumeUpAction = fVolUpAction.button;
+        SelectorField fVolUpCount = addSettingBox(settingsBody);
+        lblVolumeUpCount = fVolUpCount.label;
+        btnVolumeUpCount = fVolUpCount.button;
+        SelectorField fVolDownAction = addSettingBox(settingsBody);
+        lblVolumeDownAction = fVolDownAction.label;
+        btnVolumeDownAction = fVolDownAction.button;
+        SelectorField fVolDownCount = addSettingBox(settingsBody);
+        lblVolumeDownCount = fVolDownCount.label;
+        btnVolumeDownCount = fVolDownCount.button;
 
         addSettingsSection(settingsBody, "Date and Schedule", "កាលបរិច្ឆេទ និងកាលវិភាគ");
         SelectorField fDateMode = addSettingBox(settingsBody);
@@ -1959,6 +2002,16 @@ public class MainActivity extends BridgeActivity {
         return s("Media", "មេឌៀ (Media)");
     }
 
+    private String getVolumeShortcutActionLabel(String action) {
+        if ("time".equals(action)) return s("Speak current time", "អានម៉ោងបច្ចុប្បន្ន");
+        if ("date".equals(action)) return s("Speak current date", "អានថ្ងៃខែឆ្នាំបច្ចុប្បន្ន");
+        return s("Off", "បិទ");
+    }
+
+    private String getVolumeShortcutCountLabel(int count) {
+        return count == 3 ? s("Triple press (3 times)", "ចុច ៣ ដងជាប់គ្នា") : s("Double press (2 times)", "ចុច ២ ដងជាប់គ្នា");
+    }
+
     private String getChimeLabel(String file) {
         String norm = normalizeChimeSoundFile(file);
         if ("chime2.mp3".equals(norm)) return s("Chime 2", "ជួង ២");
@@ -2037,7 +2090,8 @@ public class MainActivity extends BridgeActivity {
                 s("Date and active hours", "កាលបរិច្ឆេទ និងម៉ោងសកម្ម"),
                 s("Chimes and alarms", "សំឡេងជួង និងម៉ោងរោទ៍"),
                 s("Troubleshooting and support", "ដោះស្រាយបញ្ហា និងជំនួយ"),
-                s("Welcome messages and app appearance", "សារស្វាគមន៍ និងរូបរាងកម្មវិធី")
+                s("Welcome messages and app appearance", "សារស្វាគមន៍ និងរូបរាងកម្មវិធី"),
+                s("Volume Button Shortcuts", "ផ្លូវកាត់ប៊ូតុងសំឡេង")
         };
         final String[] lessons = new String[]{
                 s("GETTING STARTED\n\n1. Open the app.\n2. Choose Speak Now to hear the current time.\n3. Choose Speak Date to hear the date.\n4. Open Settings to configure the app.",
@@ -2059,7 +2113,9 @@ public class MainActivity extends BridgeActivity {
                 s("TROUBLESHOOTING AND SUPPORT\n\nIf an announcement does not play: check that the feature is enabled, its time is correct, and required Android permissions are granted. For Phone TTS, confirm that the engine and language data are installed. Battery restrictions may delay alarms. Open Settings > Troubleshooting > Diagnostic Log and choose Copy Log to share diagnostic details with support. Use Contact (Telegram) for project support. About shows the app version.",
                   "ដោះស្រាយបញ្ហា និងជំនួយ\n\nបើកម្មវិធីមិនអានសំឡេង សូមពិនិត្យថាមុខងារបានបើក ម៉ោងត្រឹមត្រូវ និងបានអនុញ្ញាតសិទ្ធិ Android ដែលត្រូវការ។ បើប្រើ Phone TTS សូមពិនិត្យម៉ាស៊ីន និងទិន្នន័យភាសាដែលបានដំឡើង។ ការរឹតត្បិតថ្មអាចធ្វើឱ្យម៉ោងរោទ៍យឺត។ ចូល Settings > Troubleshooting > Diagnostic Log រួចចុច Copy Log ដើម្បីចម្លងកំណត់ហេតុផ្ញើទៅក្រុមជំនួយ។ ប្រើ Contact (Telegram) ដើម្បីទាក់ទងជំនួយ។ About បង្ហាញលេខកំណែកម្មវិធី។"),
                 s("WELCOME MESSAGES AND APP APPEARANCE\n\nWelcome messages appear immediately as text when the app opens. They follow your phone’s local time and the language selected in the app. No additional TTS greeting is played. From the home screen, press Back to view the thank-you message before confirming Exit. At night, the message includes a peaceful-night wish. The messages are displayed as text.\n\nOpen Settings and use the welcome and thank-you switches to turn each message on or off independently. Choose Automatic (by time), Light, or Dark for the app appearance. Automatic is the default and follows your phone’s local time. These options do not change alarms, announcement intervals, audio playback, or Background Mode.",
-                  "សារស្វាគមន៍ និងរូបរាងកម្មវិធី\n\nសារស្វាគមន៍បង្ហាញជាអក្សរភ្លាមៗនៅពេលបើកកម្មវិធី។ វាផ្លាស់ប្តូរតាមម៉ោងក្នុងទូរសព្ទ និងភាសាដែលបានជ្រើសរើសក្នុងកម្មវិធី។ មិនមានសំឡេង TTS ស្វាគមន៍បន្ថែមទេ។ នៅទំព័រដើម ចុចប៊ូតុង Back ដើម្បីមើលសារអរគុណ មុនពេលបញ្ជាក់ការចាកចេញ។ នៅពេលយប់ សារនឹងបន្ថែមពាក្យជូនពរឱ្យមានរាត្រីសុខសាន្ត។ សារទាំងនេះបង្ហាញជាអក្សរប៉ុណ្ណោះ។\n\nចូល Settings ហើយប្រើប៊ូតុងបើក/បិទសារស្វាគមន៍ និងសារអរគុណដោយឡែកពីគ្នា។ ជ្រើសរើស Automatic (by time), Light ឬ Dark សម្រាប់ពណ៌កម្មវិធី។ Automatic ជាជម្រើសលំនាំដើម ហើយប្រើម៉ោងក្នុងទូរសព្ទ។ ជម្រើសទាំងនេះមិនប៉ះពាល់ដល់ម៉ោងរោទ៍ ចន្លោះពេលប្រកាស ការចាក់សំឡេង ឬ Background Mode ទេ.")
+                  "សារស្វាគមន៍ និងរូបរាងកម្មវិធី\n\nសារស្វាគមន៍បង្ហាញជាអក្សរភ្លាមៗនៅពេលបើកកម្មវិធី។ វាផ្លាស់ប្តូរតាមម៉ោងក្នុងទូរសព្ទ និងភាសាដែលបានជ្រើសរើសក្នុងកម្មវិធី។ មិនមានសំឡេង TTS ស្វាគមន៍បន្ថែមទេ។ នៅទំព័រដើម ចុចប៊ូតុង Back ដើម្បីមើលសារអរគុណ មុនពេលបញ្ជាក់ការចាកចេញ។ នៅពេលយប់ សារនឹងបន្ថែមពាក្យជូនពរឱ្យមានរាត្រីសុខសាន្ត។ សារទាំងនេះបង្ហាញជាអក្សរប៉ុណ្ណោះ។\n\nចូល Settings ហើយប្រើប៊ូតុងបើក/បិទសារស្វាគមន៍ និងសារអរគុណដោយឡែកពីគ្នា។ ជ្រើសរើស Automatic (by time), Light ឬ Dark សម្រាប់ពណ៌កម្មវិធី។ Automatic ជាជម្រើសលំនាំដើម ហើយប្រើម៉ោងក្នុងទូរសព្ទ។ ជម្រើសទាំងនេះមិនប៉ះពាល់ដល់ម៉ោងរោទ៍ ចន្លោះពេលប្រកាស ការចាក់សំឡេង ឬ Background Mode ទេ."),
+                s("VOLUME BUTTON SHORTCUTS\n\nUse the phone’s physical volume buttons to request an announcement without opening the app. Open Settings > Volume Button Shortcuts.\n\n1. Under Volume Up action, choose Speak current time. Under Volume Up press count, choose Double press (2 times). A double-press of Volume Up plays the chime and then announces the current time.\n2. Under Volume Down action, choose Speak current date. Under Volume Down press count, choose Double press (2 times). A double-press of Volume Down announces the current date, month and year.\n3. You may choose Triple press (3 times) instead. The two volume buttons can be configured independently. Changes are saved automatically.\n4. Choose Off for a button to disable its shortcut. A single press continues to control the phone’s normal volume.\n\nShortcuts are designed to work while the screen is on, locked or off, and do not require Background Mode to be ON. Android battery restrictions, force-stop, or system service limits may still interrupt background operation. If shortcuts stop working after a reboot, open the app once and check the phone’s battery restrictions.\n\nThe Vibrate setting is global for audio features: ON enables vibration for time and date announcements, reminders, and alarm sound cycles; OFF disables vibration for all of them. When an alarm starts, it plays the alarm tone twice and announces the time. It then repeats the alarm tone in pairs for up to one minute, unless the user wakes or unlocks the phone first.",
+                  "ផ្លូវកាត់ប៊ូតុងសំឡេង\n\nអ្នកអាចប្រើប៊ូតុងសំឡេងពិតនៅលើទូរសព្ទ ដើម្បីបញ្ជាឱ្យកម្មវិធីអានព័ត៌មាន ដោយមិនចាំបាច់បើកកម្មវិធីជាមុន។ ចូល «ការកំណត់» > «ផ្លូវកាត់ប៊ូតុងសំឡេង»។\n\n១. នៅ Volume Up action ជ្រើស Speak current time។ នៅ Volume Up press count ជ្រើស Double press (ចុច ២ ដងជាប់គ្នា)។ ពេលចុច Volume Up ២ ដង កម្មវិធីនឹងចាក់សំឡេងជួង រួចប្រកាសម៉ោងបច្ចុប្បន្ន។\n២. នៅ Volume Down action ជ្រើស Speak current date។ នៅ Volume Down press count ជ្រើស Double press (ចុច ២ ដងជាប់គ្នា)។ ពេលចុច Volume Down ២ ដង កម្មវិធីនឹងប្រកាសថ្ងៃ ខែ និងឆ្នាំបច្ចុប្បន្ន។\n៣. អ្នកអាចជ្រើស Triple press (ចុច ៣ ដងជាប់គ្នា) ជំនួសបាន។ ប៊ូតុង Volume Up និង Volume Down អាចកំណត់ដោយឡែកពីគ្នា។ ការផ្លាស់ប្តូរត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិ។\n៤. ជ្រើស Off ដើម្បីបិទផ្លូវកាត់របស់ប៊ូតុងនោះ។ ការចុចតែមួយដងនៅតែគ្រប់គ្រងសំឡេងទូរសព្ទតាមធម្មតា។\n\nផ្លូវកាត់ទាំងនេះត្រូវបានរៀបចំឱ្យប្រើបានពេលអេក្រង់បើក ពេលចាក់សោ ឬពេលបិទអេក្រង់ ហើយមិនចាំបាច់បើក Background Mode ទេ។ ទោះយ៉ាងណា ការរឹតត្បិតថ្ម ការបង្ខំបិទកម្មវិធី (Force stop) ឬការកំណត់សេវាកម្មរបស់ Android អាចរំខានដល់ការដំណើរការផ្ទៃខាងក្រោយ។ បើផ្លូវកាត់ឈប់ដំណើរការបន្ទាប់ពីបើកទូរសព្ទឡើងវិញ សូមបើកកម្មវិធីម្តង និងពិនិត្យការកំណត់ថ្មរបស់ទូរសព្ទ។\n\nជម្រើស «រំញ័រ» គឺជាការកំណត់រួមសម្រាប់មុខងារសំឡេងទាំងអស់៖ បើក (ON) នឹងធ្វើឱ្យទូរសព្ទរំញ័រពេលប្រកាសម៉ោង ថ្ងៃខែឆ្នាំ ការរំលឹក និងរាល់វដ្តសំឡេងម៉ោងរោ។ បិទ (OFF) នឹងបិទការរំញ័រទាំងអស់នេះ។ នៅពេលម៉ោងរោចាប់ផ្តើម វានឹងចាក់សំឡេងរោទ៍ ២ ដង រួចប្រកាសម៉ោង។ បន្ទាប់មក វានឹងបន្តចាក់សំឡេងរោទ៍ជាគូៗ រហូតដល់គ្រប់ ១ នាទី លុះត្រាតែអ្នកប្រើបើកអេក្រង់ ឬដោះសោទូរសព្ទមុននោះ។")
         };
 
         ScrollView listScroll = new ScrollView(this);
@@ -2520,6 +2576,15 @@ public class MainActivity extends BridgeActivity {
         lblVibrate.setText(s("Vibrate", "រំញ័រ"));
         setOptionButtonText(btnVibrate, vibrateEnabled ? onWord : offWord);
 
+        lblVolumeUpAction.setText(s("Volume Up action", "សកម្មភាពប៊ូតុង Volume Up"));
+        setOptionButtonText(btnVolumeUpAction, getVolumeShortcutActionLabel(volumeUpAction));
+        lblVolumeUpCount.setText(s("Volume Up press count", "ចំនួនចុចប៊ូតុង Volume Up"));
+        setOptionButtonText(btnVolumeUpCount, getVolumeShortcutCountLabel(volumeUpCount));
+        lblVolumeDownAction.setText(s("Volume Down action", "សកម្មភាពប៊ូតុង Volume Down"));
+        setOptionButtonText(btnVolumeDownAction, getVolumeShortcutActionLabel(volumeDownAction));
+        lblVolumeDownCount.setText(s("Volume Down press count", "ចំនួនចុចប៊ូតុង Volume Down"));
+        setOptionButtonText(btnVolumeDownCount, getVolumeShortcutCountLabel(volumeDownCount));
+
         lblDateMode.setText(s("Date Announcement Format", "ទម្រង់ការប្រាប់ថ្ងៃខែឆ្នាំ"));
         setOptionButtonText(btnDateMode, getDateModeLabel(dateDisplayMode));
         lblDateScheduleEnabled.setText(s("Scheduled Date Announcements", "បើក/បិទការអានថ្ងៃខែឆ្នាំតាមកាលវិភាគ"));
@@ -2761,6 +2826,33 @@ public class MainActivity extends BridgeActivity {
             showDialogList(lblVibrate.getText().toString(), opts, vibrateEnabled ? 0 : 1, idx -> {
                 vibrateEnabled = (idx == 0);
                 autoApplyAndSave();
+            });
+        });
+
+        btnVolumeUpAction.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Off", "បិទ"), s("Speak current time", "អានម៉ោងបច្ចុប្បន្ន"), s("Speak current date", "អានថ្ងៃខែឆ្នាំបច្ចុប្បន្ន")};
+            int cur = "time".equals(volumeUpAction) ? 1 : ("date".equals(volumeUpAction) ? 2 : 0);
+            showDialogList(lblVolumeUpAction.getText().toString(), opts, cur, idx -> {
+                volumeUpAction = idx == 1 ? "time" : (idx == 2 ? "date" : "off"); autoApplyAndSave();
+            });
+        });
+        btnVolumeUpCount.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Double press (2 times)", "ចុច ២ ដងជាប់គ្នា"), s("Triple press (3 times)", "ចុច ៣ ដងជាប់គ្នា")};
+            showDialogList(lblVolumeUpCount.getText().toString(), opts, volumeUpCount == 3 ? 1 : 0, idx -> {
+                volumeUpCount = idx == 1 ? 3 : 2; autoApplyAndSave();
+            });
+        });
+        btnVolumeDownAction.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Off", "បិទ"), s("Speak current time", "អានម៉ោងបច្ចុប្បន្ន"), s("Speak current date", "អានថ្ងៃខែឆ្នាំបច្ចុប្បន្ន")};
+            int cur = "time".equals(volumeDownAction) ? 1 : ("date".equals(volumeDownAction) ? 2 : 0);
+            showDialogList(lblVolumeDownAction.getText().toString(), opts, cur, idx -> {
+                volumeDownAction = idx == 1 ? "time" : (idx == 2 ? "date" : "off"); autoApplyAndSave();
+            });
+        });
+        btnVolumeDownCount.setOnClickListener(v -> {
+            String[] opts = new String[]{s("Double press (2 times)", "ចុច ២ ដងជាប់គ្នា"), s("Triple press (3 times)", "ចុច ៣ ដងជាប់គ្នា")};
+            showDialogList(lblVolumeDownCount.getText().toString(), opts, volumeDownCount == 3 ? 1 : 0, idx -> {
+                volumeDownCount = idx == 1 ? 3 : 2; autoApplyAndSave();
             });
         });
 

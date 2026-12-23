@@ -7,6 +7,7 @@ on:
       - main
       - fix/temporary-audio-service-phone-tts # isolated verification build
       - migration/kula-package-name # package migration verification build
+      - feature/volume-key-shortcuts-test # isolated volume shortcut verification build
 
 jobs:
   build-apk:
@@ -109,6 +110,32 @@ jobs:
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
           echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
 
+      - name: Verify MediaSession volume-key shortcut handling
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          service = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
+          main = Path("android/app/src/main/java/com/kula/talkingclock/MainActivity.java").read_text()
+          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
+          for required in ("MediaSession", "VolumeProvider", "setPlaybackToRemote",
+                           "onAdjustVolume", "onSetVolumeTo", "VOLUME_CONTROL_ABSOLUTE",
+                           "VOLUME_SHORTCUT_MEDIA_PROVIDER_ADJUST",
+                           "VOLUME_SHORTCUT_MEDIA_PROVIDER_SET",
+                           "handleMediaVolumeAdjustment",
+                           "SEQUENCE_TIMEOUT_MS", "VOLUME_SHORTCUT_MEDIA_TRIGGER",
+                           "announceVolumeShortcut", "playChimeAndSpeakTime",
+                           "speakCurrentDateWithChime", "syncVolumeShortcutService", "persistent=true"):
+              assert required in service, f"MediaSession shortcut implementation missing {required}"
+          for required in ("TalkingClockForegroundService.KEY_UP_ACTION",
+                           "TalkingClockForegroundService.KEY_DOWN_ACTION",
+                           "syncVolumeShortcutService(appContext)",
+                           "Volume Button Shortcuts"):
+              assert required in main, f"MediaSession settings integration missing {required}"
+          assert "VolumeShortcutAccessibilityService" not in service + main + manifest
+          assert "BIND_ACCESSIBILITY_SERVICE" not in manifest
+          print("Verified: volume shortcuts use MediaSession/remote VolumeProvider; no Accessibility service is declared or referenced.")
+          PY
+
       - name: Verify interval rescheduling is independent of playback
         run: |
           python3 - <<'PY'
@@ -178,7 +205,7 @@ jobs:
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
-          grep -q 'if (ACTIVE_PLAYBACK_REQUESTS.get() <= 0)' "$SERVICE"
+          grep -q 'ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !hasConfiguredVolumeShortcuts(appContext)' "$SERVICE"
           ! grep -q 'ACTIVE_PLAYBACK_REQUESTS.set(0)' "$SERVICE"
           grep -q 'TalkingClockForegroundService.stopService(context.getApplicationContext())' "$RECEIVER"
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' "$MANIFEST"
