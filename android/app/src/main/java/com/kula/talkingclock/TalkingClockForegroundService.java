@@ -22,6 +22,7 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.ArrayDeque;
 
 /**
  * Foreground playback service and persistent MediaSession volume-key shortcuts.
@@ -52,6 +53,8 @@ public class TalkingClockForegroundService extends Service {
     private int pendingRequiredCount;
     private String pendingAction = "off";
     private Runnable pendingReset;
+    private final ArrayDeque<String> shortcutAnnouncementQueue = new ArrayDeque<>();
+    private boolean shortcutAnnouncementPlaying = false;
 
     public static void syncVolumeShortcutService(Context context) {
         if (context == null) return;
@@ -320,6 +323,17 @@ public class TalkingClockForegroundService extends Service {
     }
 
     private void announceVolumeShortcut(String action) {
+        if (!"time".equals(action) && !"date".equals(action)) return;
+        shortcutAnnouncementQueue.addLast(action);
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_QUEUED action=" + action
+                + " queueSize=" + shortcutAnnouncementQueue.size());
+        playNextVolumeShortcutAnnouncement();
+    }
+
+    private void playNextVolumeShortcutAnnouncement() {
+        if (shortcutAnnouncementPlaying || shortcutAnnouncementQueue.isEmpty()) return;
+        final String action = shortcutAnnouncementQueue.removeFirst();
+        shortcutAnnouncementPlaying = true;
         if (player == null) player = new TimeAudioPlayer(getApplicationContext());
         try {
             acquirePlaybackWakeLock();
@@ -328,11 +342,14 @@ public class TalkingClockForegroundService extends Service {
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_PLAYBACK_START_FAILED "
                     + error.getClass().getSimpleName()
                     + " message=" + String.valueOf(error.getMessage()));
+            shortcutAnnouncementPlaying = false;
             releasePlaybackWakeLock();
+            handler.post(this::playNextVolumeShortcutAnnouncement);
             return;
         }
-        player.stop();
         SharedPreferences prefs = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE);
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_PLAYBACK_START action=" + action
+                + " remainingQueue=" + shortcutAnnouncementQueue.size());
         if ("time".equals(action)) {
             player.setDiagnosticContext("VOLUME_SHORTCUT_TIME");
             boolean is24Hour = "24h".equals(prefs.getString("timeFormat", "12h"));
@@ -340,7 +357,7 @@ public class TalkingClockForegroundService extends Service {
             int chimeNumber = getConfiguredChimeNumber(prefs);
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_TIME chime=" + chimeNumber);
             player.playChimeAndSpeakTime(this, chimeNumber, is24Hour, true, style, this::finishShortcutPlayback);
-        } else if ("date".equals(action)) {
+        } else {
             player.setDiagnosticContext("VOLUME_SHORTCUT_DATE");
             int mode = TimeAudioPlayer.resolveDateDisplayMode(prefs);
             int chimeNumber = getConfiguredChimeNumber(prefs);
@@ -358,6 +375,10 @@ public class TalkingClockForegroundService extends Service {
     private void finishShortcutPlayback() {
         stopService(getApplicationContext());
         releasePlaybackWakeLock();
+        shortcutAnnouncementPlaying = false;
+        if (!shortcutAnnouncementQueue.isEmpty()) {
+            handler.post(this::playNextVolumeShortcutAnnouncement);
+        }
     }
 
     private void acquirePlaybackWakeLock() {
@@ -405,6 +426,8 @@ public class TalkingClockForegroundService extends Service {
     public void onDestroy() {
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
         clearPendingSequence();
+        shortcutAnnouncementQueue.clear();
+        shortcutAnnouncementPlaying = false;
         if (volumeMediaSession != null) {
             volumeMediaSession.setActive(false);
             volumeMediaSession.release();
