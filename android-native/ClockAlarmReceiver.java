@@ -1380,6 +1380,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
         final Handler handler = new Handler(Looper.getMainLooper());
         final TimeAudioPlayer player = new TimeAudioPlayer(appCtx);
+        player.setDiagnosticContext("CUSTOM_ALARM");
         PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
         final boolean startedWithScreenOn = pm != null
                 && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH
