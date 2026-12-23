@@ -1,15 +1,20 @@
 package com.kula.talkingclock;
 
 import android.accessibilityservice.AccessibilityService;
-import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.SharedPreferences;
+import android.media.AudioManager;
+import android.media.VolumeProvider;
+import android.media.session.MediaSession;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
-import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
-/** Optional global volume-key shortcut listener. Key events are never consumed. */
+/**
+ * Routes hardware volume keys through an active remote-volume MediaSession.
+ * Every volume adjustment is forwarded to the phone's normal music stream,
+ * while repeated presses can also trigger the user's configured announcement.
+ */
 public class VolumeShortcutAccessibilityService extends AccessibilityService {
     public static final String KEY_UP_ACTION = "volumeShortcutUpAction";
     public static final String KEY_UP_COUNT = "volumeShortcutUpCount";
@@ -24,34 +29,79 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     private Runnable downReset;
     private TimeAudioPlayer player;
     private PowerManager.WakeLock playbackWakeLock;
+    private AudioManager audioManager;
+    private MediaSession volumeMediaSession;
+    private VolumeProvider volumeProvider;
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        AccessibilityServiceInfo info = getServiceInfo();
-        if (info != null) {
-            info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
-            setServiceInfo(info);
-        }
         player = new TimeAudioPlayer(getApplicationContext());
-        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_SERVICE_CONNECTED");
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        startVolumeMediaSession();
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_SERVICE_CONNECTED mediaSession="
+                + (volumeMediaSession != null && volumeMediaSession.isActive()));
     }
 
-    @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) { }
+    private void startVolumeMediaSession() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.LOLLIPOP) {
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SESSION_UNAVAILABLE");
+            return;
+        }
+        try {
+            if (audioManager == null) audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (audioManager == null) return;
 
-    @Override
-    public void onInterrupt() { resetSequences(); }
+            volumeMediaSession = new MediaSession(getApplicationContext(), "KulaTalkingClockVolumeKeys");
+            volumeMediaSession.setCallback(new MediaSession.Callback() { }, handler);
 
-    @Override
-    protected boolean onKeyEvent(KeyEvent event) {
-        if (event == null || event.getAction() != KeyEvent.ACTION_UP || event.getRepeatCount() != 0) return false;
+            final int initialVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+            final int maxVolume = Math.max(1, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+            volumeProvider = new VolumeProvider(
+                    VolumeProvider.VOLUME_CONTROL_RELATIVE, maxVolume, initialVolume) {
+                @Override
+                public void onAdjustVolume(int direction) {
+                    handleVolumeAdjustment(direction);
+                }
+            };
+
+            volumeMediaSession.setPlaybackToRemote(volumeProvider);
+            volumeMediaSession.setActive(true);
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SESSION_ACTIVE stream=MUSIC");
+        } catch (Throwable error) {
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SESSION_FAILED "
+                    + error.getClass().getSimpleName());
+            releaseVolumeMediaSession();
+        }
+    }
+
+    private void handleVolumeAdjustment(int direction) {
+        if (audioManager == null) audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (audioManager == null) return;
+
+        // Preserve the normal hardware-key behavior: each press still changes
+        // the phone's media volume and displays Android's standard volume UI.
+        if (direction == AudioManager.ADJUST_RAISE || direction == AudioManager.ADJUST_LOWER) {
+            try {
+                audioManager.adjustStreamVolume(
+                        AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
+            } catch (Throwable error) {
+                ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_FORWARD_FAILED "
+                        + error.getClass().getSimpleName());
+            }
+        }
+        if (volumeProvider != null) {
+            try {
+                volumeProvider.setCurrentVolume(
+                        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC));
+            } catch (Throwable ignored) { }
+        }
+
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         boolean screenInteractive = powerManager == null || powerManager.isInteractive();
-        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_KEY key=" + event.getKeyCode()
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_KEY direction=" + direction
                 + " screenInteractive=" + screenInteractive);
-
-        if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP) {
+        if (direction == AudioManager.ADJUST_RAISE) {
             downCount = 0;
             if (downReset != null) handler.removeCallbacks(downReset);
             upCount++;
@@ -59,7 +109,7 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
             upReset = () -> upCount = 0;
             handler.postDelayed(upReset, SEQUENCE_TIMEOUT_MS);
             checkSequence(true);
-        } else if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
+        } else if (direction == AudioManager.ADJUST_LOWER) {
             upCount = 0;
             if (upReset != null) handler.removeCallbacks(upReset);
             downCount++;
@@ -68,8 +118,13 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
             handler.postDelayed(downReset, SEQUENCE_TIMEOUT_MS);
             checkSequence(false);
         }
-        return false; // Preserve Android's normal volume adjustment.
     }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) { }
+
+    @Override
+    public void onInterrupt() { resetSequences(); }
 
     private void checkSequence(boolean volumeUp) {
         SharedPreferences prefs = getSharedPreferences(TimeAudioPlayer.PREFS_NAME, MODE_PRIVATE);
@@ -88,7 +143,8 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
             acquirePlaybackWakeLock();
             TalkingClockForegroundService.startOrUpdate(getApplicationContext());
         } catch (Throwable error) {
-            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_FOREGROUND_START_FAILED " + error.getClass().getSimpleName());
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_FOREGROUND_START_FAILED "
+                    + error.getClass().getSimpleName());
             releasePlaybackWakeLock();
             return;
         }
@@ -125,42 +181,53 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
         try {
             PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
             if (powerManager == null) return;
-            if (playbackWakeLock != null && playbackWakeLock.isHeld()) {
-                playbackWakeLock.release();
-            }
+            if (playbackWakeLock != null && playbackWakeLock.isHeld()) playbackWakeLock.release();
             playbackWakeLock = powerManager.newWakeLock(
-                    PowerManager.PARTIAL_WAKE_LOCK,
-                    getPackageName() + ":VolumeShortcutPlayback"
-            );
+                    PowerManager.PARTIAL_WAKE_LOCK, getPackageName() + ":VolumeShortcutPlayback");
             playbackWakeLock.setReferenceCounted(false);
             playbackWakeLock.acquire(3 * 60 * 1000L);
         } catch (Throwable error) {
-            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_WAKELOCK_FAILED " + error.getClass().getSimpleName());
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_WAKELOCK_FAILED "
+                    + error.getClass().getSimpleName());
         }
     }
 
     private void releasePlaybackWakeLock() {
         try {
-            if (playbackWakeLock != null && playbackWakeLock.isHeld()) {
-                playbackWakeLock.release();
-            }
-        } catch (Throwable ignored) {
-        }
+            if (playbackWakeLock != null && playbackWakeLock.isHeld()) playbackWakeLock.release();
+        } catch (Throwable ignored) { }
         playbackWakeLock = null;
     }
 
     private void resetSequences() {
-        upCount = 0; downCount = 0;
+        upCount = 0;
+        downCount = 0;
         if (upReset != null) handler.removeCallbacks(upReset);
         if (downReset != null) handler.removeCallbacks(downReset);
-        upReset = null; downReset = null;
+        upReset = null;
+        downReset = null;
+    }
+
+    private void releaseVolumeMediaSession() {
+        try {
+            if (volumeMediaSession != null) {
+                volumeMediaSession.setActive(false);
+                volumeMediaSession.release();
+            }
+        } catch (Throwable ignored) { }
+        volumeMediaSession = null;
+        volumeProvider = null;
     }
 
     @Override
     public void onDestroy() {
         resetSequences();
-        if (player != null) { player.release(); player = null; }
+        if (player != null) {
+            player.release();
+            player = null;
+        }
         releasePlaybackWakeLock();
+        releaseVolumeMediaSession();
         super.onDestroy();
     }
 }
