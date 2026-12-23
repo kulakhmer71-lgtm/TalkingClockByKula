@@ -214,19 +214,23 @@ jobs:
           grep -q 'android:foregroundServiceType="mediaPlayback"' "$MANIFEST"
           echo "Verified v1.27 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
 
-      - name: Verify Background notification visibility and text
+      - name: Verify quiet foreground notification for volume shortcuts
         run: |
           python3 - <<'PY'
           from pathlib import Path
           source = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
           assert 'Kula Time Assistant is running in the background.' in source
-          assert 'Volume button shortcuts are active.' not in source
-          assert 'Scheduled announcements are enabled.' not in source
-          assert 'updateForegroundNotification();' in source
+          assert 'SHORTCUT_CHANNEL_ID' in source
+          assert 'NotificationManager.IMPORTANCE_MIN' in source
+          assert '.setSilent(true)' in source
+          assert '.setPriority(NotificationCompat.PRIORITY_MIN)' in source
+          assert '.setVisibility(NotificationCompat.VISIBILITY_SECRET)' in source
+          assert 'startForeground(NOTIFICATION_ID, buildNotification());' in source
           assert 'removeForegroundNotification();' in source
-          assert 'if (isBackgroundModeEnabled()) {' in source
-          assert 'if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());' in source
-          print("Verified: Background notification has one concise status and is removed when Background mode is OFF.")
+          quiet_block = source.split('} else {', 1)[-1]
+          assert 'builder.setPriority(NotificationCompat.PRIORITY_MIN);' in source
+          assert 'builder.setContentText(' not in source[source.index('private Notification buildNotification()'):source.index('return builder.build();', source.index('private Notification buildNotification()'))]
+          print("Verified: shortcut-only mode keeps a foreground service with a silent, minimum-importance, text-free, action-free notification.")
           PY
 
       - name: Verify custom alarm stops when user wakes or unlocks phone
