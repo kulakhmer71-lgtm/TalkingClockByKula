@@ -34,9 +34,115 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     // Wall-clock time is human-readable; elapsedRealtime is monotonic and is
     // suitable for measuring event-to-event delays without clock adjustments.
+    private static String classifyDiagnostic(String message) {
+        String upper = message == null ? "" : message.toUpperCase(java.util.Locale.US);
+        String source = "UNKNOWN";
+        int sourceAt = upper.indexOf("SOURCE=");
+        if (sourceAt >= 0) {
+            int start = sourceAt + "SOURCE=".length();
+            int end = start;
+            while (end < message.length() && message.charAt(end) != '|' 
+                    && message.charAt(end) != ',' && !Character.isWhitespace(message.charAt(end))) end++;
+            if (end > start) source = message.substring(start, end).trim();
+        } else if (upper.contains("ACTION=")) {
+            int start = upper.indexOf("ACTION=") + "ACTION=".length();
+            int end = start;
+            while (end < message.length() && message.charAt(end) != ',' 
+                    && !Character.isWhitespace(message.charAt(end))) end++;
+            if (end > start) source = message.substring(start, end).trim();
+        } else if (upper.contains("VOLUME_SHORTCUT")) {
+            source = "VOLUME_SHORTCUT";
+        } else if (upper.contains("MANUAL_TEST")) {
+            source = "MANUAL_TEST";
+        } else if (upper.contains("FOREGROUND SERVICE") || upper.contains("APP LIFECYCLE")) {
+            source = "APP_OR_SERVICE_LIFECYCLE";
+        } else if (upper.contains("EXACT ALARM") || upper.contains("NEXT PERIODIC ALARM")) {
+            source = "ALARM_SCHEDULER";
+        } else if (upper.contains("DIAGNOSTIC LOG VIEWED")) {
+            source = "LOG_VIEW";
+        }
+
+        String origin = "UNKNOWN";
+        String normalizedSource = source.toUpperCase(java.util.Locale.US);
+        if (normalizedSource.startsWith("MANUAL_TEST")
+                || normalizedSource.startsWith("ANNOUNCE_TIME")
+                || normalizedSource.startsWith("ANNOUNCE_DATE")
+                || normalizedSource.startsWith("VOLUME_SHORTCUT")
+                || "LOG_VIEW".equals(normalizedSource)
+                || upper.contains("SETTINGS_USER_CHANGE")) {
+            origin = "USER_ACTION";
+        } else if (normalizedSource.contains("PERIODIC")
+                || normalizedSource.contains("SCHEDULED")
+                || normalizedSource.contains("CUSTOM_ALARM")
+                || normalizedSource.contains("CUSTOM_TTS")
+                || normalizedSource.contains("BATTERY")
+                || normalizedSource.contains("ALARM_SCHEDULER")
+                || upper.contains("ALARM RECEIVED")) {
+            origin = "AUTOMATIC";
+        } else if ("APP_OR_SERVICE_LIFECYCLE".equals(normalizedSource)
+                || upper.contains("RECEIVER ENTER")
+                || upper.contains("FOREGROUND")) {
+            origin = "SYSTEM";
+        }
+
+        String type = "EVENT";
+        if (upper.contains("ERROR") || upper.contains("FAILED")
+                || upper.contains("FAILURE") || upper.contains("REJECTED")
+                || upper.contains("EXCEPTION") || upper.contains("CRASH")
+                || upper.contains("UNABLE TO")) {
+            type = "ERROR";
+        } else if (upper.contains("WARNING") || upper.contains("FALLBACK")
+                || upper.contains("PERMISSION MISSING")) {
+            type = "WARNING";
+        }
+
+        String feature = "GENERAL";
+        if (upper.contains("AUDIO") || upper.contains("TTS") || upper.contains("CHIME")
+                || upper.contains("SPEAK") || upper.contains("PLAYBACK") || upper.contains("VIBRATION")) {
+            feature = "AUDIO_TTS";
+        } else if (upper.contains("VOLUME_SHORTCUT") || upper.contains("MEDIA_SESSION")) {
+            feature = "VOLUME_SHORTCUT";
+        } else if (upper.contains("BATTERY")) {
+            feature = "BATTERY_REMINDER";
+        } else if (upper.contains("CUSTOM_TTS_REMINDER") || upper.contains("REMINDER")) {
+            feature = "REMINDERS";
+        } else if (upper.contains("CUSTOM_ALARM") || upper.contains("ALARM_RING")
+                || upper.contains("ALARM SCHEDULE") || upper.contains("ALARM RECEIVED")) {
+            feature = "ALARMS";
+        } else if (upper.contains("PERIODIC") || upper.contains("SCHEDULED_DATE")
+                || upper.contains("DATE SCHEDULE")) {
+            feature = "SCHEDULES";
+        } else if (upper.contains("BACKGROUND") || upper.contains("FOREGROUND SERVICE")) {
+            feature = "BACKGROUND_SERVICE";
+        } else if (upper.contains("EXACT ALARM") || upper.contains("SCHEDUL")) {
+            feature = "ALARM_SCHEDULER";
+        } else if (upper.contains("SETTINGS")) {
+            feature = "SETTINGS";
+        } else if (upper.contains("PERMISSION")) {
+            feature = "PERMISSIONS";
+        } else if (upper.contains("APP LIFECYCLE") || upper.contains("RECEIVER ENTER")) {
+            feature = "APP_LIFECYCLE";
+        }
+
+        String stage = "EVENT";
+        if (upper.contains("START")) stage = "START";
+        else if (upper.contains("COMPLETED") || upper.contains("COMPLETE")) stage = "COMPLETED";
+        else if (upper.contains("FAILED") || upper.contains("ERROR") || upper.contains("REJECTED")) stage = "FAILED";
+        else if (upper.contains("SCHEDULED") || upper.contains("SCHEDULE")) stage = "SCHEDULED";
+        else if (upper.contains("RECEIVED") || upper.contains("RECEIVER ENTER")) stage = "RECEIVED";
+        else if (upper.contains("AUTO_STOP") || upper.contains("AUTO STOP")) stage = "AUTO_STOP";
+        else if (upper.contains("REPEAT")) stage = "REPEAT";
+        else if (upper.contains("DESTROYED") || upper.contains("STOPPED")) stage = "STOPPED";
+        else if (upper.contains("CREATED")) stage = "CREATED";
+
+        return "TYPE=" + type + " | FEATURE=" + feature + " | ORIGIN=" + origin
+                + " | SOURCE=" + source + " | STAGE=" + stage + " | " + message;
+    }
+
     public static synchronized void addDiagnostic(Context context, String message) {
         if (context == null || message == null) return;
         try {
+            message = classifyDiagnostic(message);
             Context appContext = context.getApplicationContext();
             SharedPreferences p = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             String old = p.getString(KEY_DIAGNOSTIC_LOG, "");
@@ -814,11 +920,18 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 cancelAlarm(appCtx);
                 releaseWakeLock(finalWakeLock);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
+            android.util.Log.e("ClockAlarmReceiver", "Receiver processing failed for action=" + action, error);
+            addDiagnostic(appCtx, "ERROR receiver processing failed action=" + action
+                    + " exception=" + error.getClass().getSimpleName()
+                    + " message=" + String.valueOf(error.getMessage()));
             if (interval > 0) {
                 try {
                     scheduleNextAlarm(appCtx, interval);
-                } catch (Throwable ignored2) {
+                } catch (Throwable rescheduleError) {
+                    addDiagnostic(appCtx, "ERROR receiver recovery reschedule failed exception="
+                            + rescheduleError.getClass().getSimpleName()
+                            + " message=" + String.valueOf(rescheduleError.getMessage()));
                 }
             }
             stopPlaybackService(appCtx);
@@ -1254,6 +1367,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             } catch (Throwable fallbackError) {
                 android.util.Log.e("ClockAlarmReceiver",
                         "Unable to schedule alarm, including inexact fallback.", fallbackError);
+                addDiagnostic(appCtx, "ERROR exact alarm fallback failed exception="
+                        + fallbackError.getClass().getSimpleName()
+                        + " message=" + String.valueOf(fallbackError.getMessage()));
             }
         } catch (Throwable error) {
             android.util.Log.e("ClockAlarmReceiver", "Unable to schedule alarm.", error);
