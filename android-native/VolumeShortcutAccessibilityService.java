@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
@@ -22,6 +23,7 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     private Runnable upReset;
     private Runnable downReset;
     private TimeAudioPlayer player;
+    private PowerManager.WakeLock playbackWakeLock;
 
     @Override
     protected void onServiceConnected() {
@@ -44,6 +46,11 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         if (event == null || event.getAction() != KeyEvent.ACTION_UP || event.getRepeatCount() != 0) return false;
+        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+        boolean screenInteractive = powerManager == null || powerManager.isInteractive();
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_KEY key=" + event.getKeyCode()
+                + " screenInteractive=" + screenInteractive);
+
         if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP) {
             downCount = 0;
             if (downReset != null) handler.removeCallbacks(downReset);
@@ -78,6 +85,7 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     private void announce(String action) {
         if (player == null) player = new TimeAudioPlayer(getApplicationContext());
         try {
+            acquirePlaybackWakeLock();
             TalkingClockForegroundService.startOrUpdate(getApplicationContext());
         } catch (Throwable error) {
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_FOREGROUND_START_FAILED " + error.getClass().getSimpleName());
@@ -89,8 +97,15 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
             player.setDiagnosticContext("VOLUME_SHORTCUT_TIME");
             boolean is24Hour = "24h".equals(prefs.getString("timeFormat", "12h"));
             String style = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
-            player.speakCurrentTime(this, is24Hour, true, style,
-                    () -> TalkingClockForegroundService.stopService(getApplicationContext()));
+            String chime = prefs.getString("chimeSound", "chime1.mp3");
+            int chimeNumber = "chime2.mp3".equals(chime) ? 2 : ("chime3.mp3".equals(chime) ? 3 : 1);
+            if (!prefs.getBoolean("chimeEnabled", true)) chimeNumber = 0;
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_TIME chime=" + chimeNumber);
+            player.playChimeAndSpeakTime(this, chimeNumber, is24Hour, true, style,
+                    () -> {
+                        TalkingClockForegroundService.stopService(getApplicationContext());
+                        releasePlaybackWakeLock();
+                    });
         } else {
             player.setDiagnosticContext("VOLUME_SHORTCUT_DATE");
             int mode = TimeAudioPlayer.resolveDateDisplayMode(prefs);
@@ -98,8 +113,39 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
             int chimeNumber = "chime2.mp3".equals(chime) ? 2 : ("chime3.mp3".equals(chime) ? 3 : 1);
             if (!prefs.getBoolean("chimeEnabled", true)) chimeNumber = 0;
             player.speakCurrentDateWithChime(this, chimeNumber, mode,
-                    () -> TalkingClockForegroundService.stopService(getApplicationContext()));
+                    () -> {
+                        TalkingClockForegroundService.stopService(getApplicationContext());
+                        releasePlaybackWakeLock();
+                    });
         }
+    }
+
+    private void acquirePlaybackWakeLock() {
+        try {
+            PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+            if (powerManager == null) return;
+            if (playbackWakeLock != null && playbackWakeLock.isHeld()) {
+                playbackWakeLock.release();
+            }
+            playbackWakeLock = powerManager.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK,
+                    getPackageName() + ":VolumeShortcutPlayback"
+            );
+            playbackWakeLock.setReferenceCounted(false);
+            playbackWakeLock.acquire(3 * 60 * 1000L);
+        } catch (Throwable error) {
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_WAKELOCK_FAILED " + error.getClass().getSimpleName());
+        }
+    }
+
+    private void releasePlaybackWakeLock() {
+        try {
+            if (playbackWakeLock != null && playbackWakeLock.isHeld()) {
+                playbackWakeLock.release();
+            }
+        } catch (Throwable ignored) {
+        }
+        playbackWakeLock = null;
     }
 
     private void resetSequences() {
@@ -113,6 +159,7 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
     public void onDestroy() {
         resetSequences();
         if (player != null) { player.release(); player = null; }
+        releasePlaybackWakeLock();
         super.onDestroy();
     }
 }
