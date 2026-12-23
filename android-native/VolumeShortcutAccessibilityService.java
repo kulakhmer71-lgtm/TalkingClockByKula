@@ -89,6 +89,7 @@ public class VolumeShortcutAccessibilityService extends AccessibilityService {
             TalkingClockForegroundService.startOrUpdate(getApplicationContext());
         } catch (Throwable error) {
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_FOREGROUND_START_FAILED " + error.getClass().getSimpleName());
+            releasePlaybackWakeLock();
             return;
         }
         player.stop();
