@@ -297,6 +297,7 @@ public class MainActivity extends BridgeActivity {
     private final List<String[]> settingsSectionTitles = new ArrayList<>();
     private final List<LinearLayout> settingsSectionBodies = new ArrayList<>();
     private LinearLayout currentSettingsSection;
+    private int settingsCategoryIndex = -1;
 
     private String language = "en";
     private boolean welcomeSpeechEnabled = true;
@@ -724,7 +725,7 @@ public class MainActivity extends BridgeActivity {
         settingsScreen.clearAnimation();
         mainScreen.setVisibility(View.GONE);
         settingsScreen.setVisibility(View.VISIBLE);
-        settingsScreen.scrollTo(0, 0);
+        showSettingsMenu();
     }
 
     private void refreshInstalledTtsEnginesAsync() {
@@ -745,6 +746,7 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         autoApplyAndSave();
+        settingsCategoryIndex = -1;
         settingsScreen.clearAnimation();
         mainScreen.clearAnimation();
         settingsScreen.setVisibility(View.GONE);
@@ -1711,31 +1713,88 @@ public class MainActivity extends BridgeActivity {
         settingsSectionHeaders.add(heading);
         settingsSectionTitles.add(new String[]{english, khmer});
         settingsSectionBodies.add(sectionBody);
-        heading.setOnClickListener(v -> {
-            boolean expand = sectionBody.getVisibility() != View.VISIBLE;
-            sectionBody.setVisibility(expand ? View.VISIBLE : View.GONE);
-            refreshSettingsSectionTitles();
-        });
+        heading.setOnClickListener(v -> showSettingsCategory(sectionIndex));
         currentSettingsSection = sectionBody;
         refreshSettingsSectionTitles();
+    }
+
+    private void showSettingsMenu() {
+        settingsCategoryIndex = -1;
+        for (int i = 0; i < settingsSectionHeaders.size(); i++) {
+            settingsSectionHeaders.get(i).setVisibility(View.VISIBLE);
+            settingsSectionBodies.get(i).setVisibility(View.GONE);
+        }
+        if (settingsTitleText != null) {
+            settingsTitleText.setText(s("Settings", "ការកំណត់"));
+            settingsTitleText.setContentDescription(s("Settings categories", "ប្រភេទការកំណត់"));
+        }
+        if (backBtn != null) {
+            backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
+            backBtn.setContentDescription(s("Return to the home screen", "ត្រឡប់ទៅទំព័រដើម"));
+        }
+        if (settingsScreen != null) settingsScreen.scrollTo(0, 0);
+        refreshSettingsSectionTitles();
+    }
+
+    private void showSettingsCategory(int index) {
+        if (index < 0 || index >= settingsSectionHeaders.size()) return;
+        settingsCategoryIndex = index;
+        for (int i = 0; i < settingsSectionHeaders.size(); i++) {
+            settingsSectionHeaders.get(i).setVisibility(View.GONE);
+            settingsSectionBodies.get(i).setVisibility(i == index ? View.VISIBLE : View.GONE);
+        }
+        String[] pair = settingsSectionTitles.get(index);
+        String title = s(pair[0], pair[1]);
+        if (settingsTitleText != null) {
+            settingsTitleText.setText(title);
+            settingsTitleText.setContentDescription(title + s(" settings", " ការកំណត់"));
+        }
+        if (backBtn != null) {
+            backBtn.setText(s("All Settings", "ប្រភេទការកំណត់ទាំងអស់"));
+            backBtn.setContentDescription(s("Return to all settings categories", "ត្រឡប់ទៅប្រភេទការកំណត់ទាំងអស់"));
+        }
+        if (settingsScreen != null) settingsScreen.scrollTo(0, 0);
+        refreshSettingsSectionTitles();
+        if (settingsTitleText != null) settingsTitleText.requestFocus();
     }
 
     private void refreshSettingsSectionTitles() {
         for (int i = 0; i < settingsSectionHeaders.size() && i < settingsSectionTitles.size(); i++) {
             String[] pair = settingsSectionTitles.get(i);
-            boolean expanded = settingsSectionBodies.get(i).getVisibility() == View.VISIBLE;
             String title = s(pair[0], pair[1]);
             String sectionIcon = "•";
             if ("General".equals(pair[0])) sectionIcon = "⚙";
+            else if ("Welcome and Appearance".equals(pair[0])) sectionIcon = "🎨";
             else if ("Speech and Voice".equals(pair[0])) sectionIcon = "🔊";
             else if ("Reminders and Alerts".equals(pair[0])) sectionIcon = "🔔";
             else if ("Background and Accessibility".equals(pair[0])) sectionIcon = "♿";
+            else if ("Volume Button Shortcuts".equals(pair[0])) sectionIcon = "🔉";
             else if ("Date and Schedule".equals(pair[0])) sectionIcon = "📅";
             else if ("Sounds and Alarm".equals(pair[0])) sectionIcon = "⏰";
             else if ("Support and About".equals(pair[0])) sectionIcon = "✦";
-            settingsSectionHeaders.get(i).setText(sectionIcon + "   " + title + (expanded ? "   ▾" : "   ▸"));
-            settingsSectionHeaders.get(i).setContentDescription(title
-                    + (expanded ? s(", expanded", ", បានបើក") : s(", collapsed", ", បានបិទ")));
+            settingsSectionHeaders.get(i).setText(sectionIcon + "   " + title);
+            settingsSectionHeaders.get(i).setContentDescription(title + s(", open settings category", ", បើកប្រភេទការកំណត់"));
+        }
+        if (settingsCategoryIndex >= 0 && settingsCategoryIndex < settingsSectionTitles.size()) {
+            String[] pair = settingsSectionTitles.get(settingsCategoryIndex);
+            String title = s(pair[0], pair[1]);
+            if (settingsTitleText != null) {
+                settingsTitleText.setText(title);
+                settingsTitleText.setContentDescription(title + s(" settings", " ការកំណត់"));
+            }
+            if (backBtn != null) {
+                backBtn.setText(s("All Settings", "ប្រភេទការកំណត់ទាំងអស់"));
+                backBtn.setContentDescription(s("Return to all settings categories", "ត្រឡប់ទៅប្រភេទការកំណត់ទាំងអស់"));
+            }
+        } else {
+            if (settingsTitleText != null) {
+                settingsTitleText.setText(s("Settings", "ការកំណត់"));
+                settingsTitleText.setContentDescription(s("Settings categories", "ប្រភេទការកំណត់"));
+            }
+            if (backBtn != null) {
+                backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
+                backBtn.setContentDescription(s("Return to the home screen", "ត្រឡប់ទៅទំព័រដើម"));
+            }
         }
     }
 
@@ -2498,10 +2557,7 @@ public class MainActivity extends BridgeActivity {
         appTitleText.setText(s(APP_BRAND_NAME, "Kula Time Assistant"));
         openSettingsBtn.setText(s("Settings", "ការកំណត់"));
         openSettingsBtn.setContentDescription(s("Open settings", "បើកការកំណត់"));
-        backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
-        backBtn.setContentDescription(s("Return to the home screen", "ត្រឡប់ទៅទំព័រដើម"));
-        settingsTitleText.setText(s("Settings", "ការកំណត់"));
-        settingsTitleText.setContentDescription(s("Settings screen", "ទំព័រការកំណត់"));
+        refreshSettingsSectionTitles();
         speakNowBtn.setText(s("ANNOUNCE TIME", "ប្រាប់ម៉ោងឥឡូវនេះ"));
         speakNowBtn.setContentDescription(s("Announce the current time", "ប្រកាសម៉ោងបច្ចុប្បន្ន"));
         speakDateBtn.setText(s("ANNOUNCE DATE", "ប្រាប់ថ្ងៃខែឆ្នាំ"));
@@ -2662,7 +2718,10 @@ public class MainActivity extends BridgeActivity {
     private void bindListeners() {
         openSettingsBtn.setOnClickListener(v -> openSettingsView());
 
-        backBtn.setOnClickListener(v -> closeSettingsView());
+        backBtn.setOnClickListener(v -> {
+            if (settingsCategoryIndex >= 0) showSettingsMenu();
+            else closeSettingsView();
+        });
 
         btnCreatorTelegram.setOnClickListener(v -> openTelegramLink(CREATOR_TELEGRAM_URL));
         btnTeamGroupTelegram.setOnClickListener(v -> openTelegramLink(TEAM_GROUP_TELEGRAM_URL));
