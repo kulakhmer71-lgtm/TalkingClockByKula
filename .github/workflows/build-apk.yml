@@ -7,6 +7,7 @@ on:
       - main
       - fix/temporary-audio-service-phone-tts # isolated verification build
       - migration/kula-package-name # package migration verification build
+      - feature/volume-key-shortcuts-test # isolated volume shortcut verification build
 
 jobs:
   build-apk:
@@ -44,7 +45,7 @@ jobs:
           mkdir -p /tmp/talkingclock_keep/java/com/kula/talkingclock
           mkdir -p /tmp/talkingclock_keep/assets
 
-          for f in TimeAudioPlayer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
+          for f in TimeAudioPlayer.java TalkingClockForegroundService.java WelcomeSpeech.java VolumeShortcutAccessibilityService.java; do
             if [ -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               cp "android/app/src/main/java/com/kula/talkingclock/$f" /tmp/talkingclock_keep/java/com/kula/talkingclock/
             fi
@@ -108,6 +109,23 @@ jobs:
           grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/kula/talkingclock/MainActivity.java
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
           echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
+
+      - name: Verify optional volume shortcut service configuration
+        run: |
+          SERVICE="android/app/src/main/java/com/kula/talkingclock/VolumeShortcutAccessibilityService.java"
+          CONFIG="android/app/src/main/res/xml/volume_shortcut_accessibility_service.xml"
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          test -s "$SERVICE"
+          test -s "$CONFIG"
+          grep -q 'canRequestFilterKeyEvents="true"' "$CONFIG"
+          grep -q 'flagRequestFilterKeyEvents' "$CONFIG"
+          grep -q 'VolumeShortcutAccessibilityService' "$MANIFEST"
+          grep -q 'return false;' "$SERVICE"
+          grep -q 'KEYCODE_VOLUME_UP' "$SERVICE"
+          grep -q 'KEYCODE_VOLUME_DOWN' "$SERVICE"
+          grep -q 'VOLUME_SHORTCUT_TIME' "$SERVICE"
+          grep -q 'VOLUME_SHORTCUT_DATE' "$SERVICE"
+          echo "Verified optional accessibility-based volume shortcuts; key events remain unconsumed."
 
       - name: Verify interval rescheduling is independent of playback
         run: |
