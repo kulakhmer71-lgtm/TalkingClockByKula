@@ -2387,7 +2387,7 @@ public class MainActivity extends BridgeActivity {
 
         lblLanguage.setText(s("Language", "ភាសា"));
         setOptionButtonText(btnLanguage, isKm() ? "ខ្មែរ" : "English");
-        welcomeSpeech.setLanguage(language);
+        if (welcomeSpeech != null) welcomeSpeech.setLanguage(language);
         lblWelcomeSpeech.setText(s("Time-based welcome", "ការស្វាគមន៍តាមពេលវេលា"));
         setOptionButtonText(btnWelcomeSpeech, welcomeSpeechEnabled ? onWord : offWord);
         lblGoodbyeSpeech.setText(s("Thank-you message on exit", "ពាក្យអរគុណពេលចាកចេញ"));
