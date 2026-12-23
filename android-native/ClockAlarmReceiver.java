@@ -97,11 +97,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
 
         String feature = "GENERAL";
-        if (upper.contains("AUDIO") || upper.contains("TTS") || upper.contains("CHIME")
+        if (upper.contains("VOLUME_SHORTCUT") || upper.contains("MEDIA_SESSION")) {
+            feature = "VOLUME_SHORTCUT";
+        } else if (upper.contains("AUDIO") || upper.contains("TTS") || upper.contains("CHIME")
                 || upper.contains("SPEAK") || upper.contains("PLAYBACK") || upper.contains("VIBRATION")) {
             feature = "AUDIO_TTS";
-        } else if (upper.contains("VOLUME_SHORTCUT") || upper.contains("MEDIA_SESSION")) {
-            feature = "VOLUME_SHORTCUT";
         } else if (upper.contains("BATTERY")) {
             feature = "BATTERY_REMINDER";
         } else if (upper.contains("CUSTOM_TTS_REMINDER") || upper.contains("REMINDER")) {
@@ -854,6 +854,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             if (ACTION_CUSTOM_TTS_REMINDER.equals(action)) {
                 scheduleNextCustomTtsReminder(appCtx);
                 List<CustomTtsReminderItem> dueItems = collectDueCustomRemindersNow(prefs);
+                addDiagnostic(appCtx, "SOURCE=CUSTOM_TTS_REMINDER | DUE_COUNT=" + dueItems.size());
                 if (dueItems.isEmpty()) {
                     releaseWakeLock(finalWakeLock);
                 } else {
@@ -903,6 +904,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
             if (interval > 0) {
                 if (isPeriodicCoincidingWithAlarm(prefs)) {
+                    addDiagnostic(appCtx, "SOURCE=PERIODIC_ANNOUNCEMENT | SKIPPED reason=custom_alarm_collision");
                     releaseWakeLock(finalWakeLock);
                 } else if (isWithinActiveWindow(activeWindow, startHour, endHour)) {
                     addDiagnostic(appCtx, "PERIODIC PLAYBACK START requested; screenInteractive="
@@ -914,9 +916,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                         releaseWakeLock(finalWakeLock);
                     });
                 } else {
+                    addDiagnostic(appCtx, "SOURCE=PERIODIC_ANNOUNCEMENT | SKIPPED reason=outside_active_window");
                     releaseWakeLock(finalWakeLock);
                 }
             } else {
+                addDiagnostic(appCtx, "SOURCE=PERIODIC_ANNOUNCEMENT | SKIPPED reason=interval_disabled");
                 cancelAlarm(appCtx);
                 releaseWakeLock(finalWakeLock);
             }
@@ -1101,12 +1105,14 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 || (status == BatteryManager.BATTERY_STATUS_FULL);
 
         if (level < 0 || scale <= 0) {
+            addDiagnostic(appCtx, "WARNING SOURCE=BATTERY_REMINDER | invalid battery reading level=" + level + " scale=" + scale);
             return;
         }
         int pct = (level * 100) / scale;
 
         if (isCharging) {
             prefs.edit().putStringSet(KEY_TRIGGERED_BATTERY_LEVELS, new HashSet<>()).apply();
+            addDiagnostic(appCtx, "SOURCE=BATTERY_REMINDER | CHARGING levelPercent=" + pct + " triggeredLevelsReset=true");
             return;
         }
 
@@ -1130,6 +1136,8 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         prefs.edit().putStringSet(KEY_TRIGGERED_BATTERY_LEVELS, updatedTriggered).apply();
 
         if (!matching.isEmpty()) {
+            addDiagnostic(appCtx, "SOURCE=BATTERY_REMINDER | TRIGGERED levelPercent=" + pct
+                    + " reminderCount=" + matching.size());
             List<CustomTtsReminderItem> asQueue = new ArrayList<>();
             for (BatteryReminderItem b : matching) {
                 asQueue.add(new CustomTtsReminderItem(b.id, 0, 0, b.message, b.language, true));
