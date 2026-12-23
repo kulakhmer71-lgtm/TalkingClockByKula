@@ -125,9 +125,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
 
         String stage = "EVENT";
-        if (upper.contains("START")) stage = "START";
+        if (upper.contains("FAILED") || upper.contains("ERROR") || upper.contains("REJECTED")) stage = "FAILED";
         else if (upper.contains("COMPLETED") || upper.contains("COMPLETE")) stage = "COMPLETED";
-        else if (upper.contains("FAILED") || upper.contains("ERROR") || upper.contains("REJECTED")) stage = "FAILED";
+        else if (upper.contains("START")) stage = "START";
         else if (upper.contains("SCHEDULED") || upper.contains("SCHEDULE")) stage = "SCHEDULED";
         else if (upper.contains("RECEIVED") || upper.contains("RECEIVER ENTER")) stage = "RECEIVED";
         else if (upper.contains("AUTO_STOP") || upper.contains("AUTO STOP")) stage = "AUTO_STOP";
@@ -946,7 +946,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static void startPlaybackService(Context context) {
         try {
             TalkingClockForegroundService.startOrUpdate(context);
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
+            android.util.Log.e("ClockAlarmReceiver", "Unable to start foreground playback service.", error);
+            addDiagnostic(context, "ERROR foreground playback service start failed exception="
+                    + error.getClass().getSimpleName()
+                    + " message=" + String.valueOf(error.getMessage()));
         }
     }
 
