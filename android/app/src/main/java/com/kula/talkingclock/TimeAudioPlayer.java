@@ -121,6 +121,8 @@ public class TimeAudioPlayer {
     private volatile OnDiagnosticListener diagnosticListener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
+    private volatile String diagnosticSource = "UNSPECIFIED";
+    private final String diagnosticSessionId = UUID.randomUUID().toString();
 
     private final AudioManager.OnAudioFocusChangeListener audioFocusChangeListener = focusChange -> {
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
@@ -146,9 +148,16 @@ public class TimeAudioPlayer {
         diagnosticListener = listener;
     }
 
+    public void setDiagnosticContext(String source) {
+        diagnosticSource = (source == null || source.trim().isEmpty()) ? "UNSPECIFIED" : source.trim();
+    }
+
     private void recordPlaybackEvent(String message) {
         Context app = context;
-        if (app != null && message != null) ClockAlarmReceiver.addDiagnostic(app, "AUDIO " + message);
+        if (app != null && message != null) {
+            ClockAlarmReceiver.addDiagnostic(app, "AUDIO | source=" + diagnosticSource
+                    + " | session=" + diagnosticSessionId + " | " + message);
+        }
     }
 
     private void reportDiagnostic(String message, boolean isError) {
