@@ -285,9 +285,7 @@ public class MainActivity extends BridgeActivity {
     private boolean goodbyeSpeechEnabled = true;
     private String themeMode = "auto";
     private String lastAppliedThemeKey = "";
-    private boolean exitSpeechInProgress = false;
-    private boolean welcomePlayedThisLaunch = false;
-    private WelcomeSpeech welcomeSpeech;
+    private boolean exitDialogShowing = false;
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int intervalMinutes = 60;
@@ -489,9 +487,6 @@ public class MainActivity extends BridgeActivity {
         updateClockUI();
 
         timeAudioPlayer = new TimeAudioPlayer(this);
-        welcomeSpeech = new WelcomeSpeech(this, ttsEnginePackage);
-        welcomeSpeech.setLanguage(language);
-        clockHandler.postDelayed(this::speakWelcomeOnLaunch, 1800L);
         new Handler(Looper.getMainLooper()).postDelayed(this::startPermissionSetupIfNeeded, 500);
         ClockAlarmReceiver.ensureBatteryMonitoringRegistered(this);
 
@@ -962,7 +957,6 @@ public class MainActivity extends BridgeActivity {
         if (timeAudioPlayer != null) {
             timeAudioPlayer.release();
         }
-        if (welcomeSpeech != null) welcomeSpeech.shutdown();
         bgExecutor.shutdownNow();
         super.onDestroy();
     }
@@ -2001,7 +1995,8 @@ public class MainActivity extends BridgeActivity {
                 s("Permissions and background", "សិទ្ធិ និងដំណើរការផ្ទៃខាងក្រោយ"),
                 s("Date and active hours", "កាលបរិច្ឆេទ និងម៉ោងសកម្ម"),
                 s("Chimes and alarms", "សំឡេងជួង និងម៉ោងរោទ៍"),
-                s("Troubleshooting and support", "ដោះស្រាយបញ្ហា និងជំនួយ")
+                s("Troubleshooting and support", "ដោះស្រាយបញ្ហា និងជំនួយ"),
+                s("Welcome messages and app appearance", "សារស្វាគមន៍ និងរូបរាងកម្មវិធី")
         };
         final String[] lessons = new String[]{
                 s("GETTING STARTED\n\n1. Open the app.\n2. Choose Speak Now to hear the current time.\n3. Choose Speak Date to hear the date.\n4. Open Settings to configure the app.\n\nTalkBack: swipe right or left to move between controls.",
@@ -2020,8 +2015,10 @@ public class MainActivity extends BridgeActivity {
                   "កាលបរិច្ឆេទ និងម៉ោងសកម្ម\\n\\n១. បើក ការកំណត់ > កាលបរិច្ឆេទ និងកាលវិភាគ។\\n២. ជ្រើសរើសទម្រង់ការអានថ្ងៃខែឆ្នាំ។\\n៣. Scheduled Date Announcements លំនាំដើមគឺបិទ។ បើកវាតែនៅពេលអ្នកចង់ឱ្យកម្មវិធីអានថ្ងៃខែឆ្នាំតាមកាលវិភាគ។\\n៤. ជ្រើសរើស Automatic ដើម្បីកំណត់ចំនួន ១ ដល់ ២៤ ដងក្នុងមួយថ្ងៃ ហើយកម្មវិធីនឹងចែកម៉ោងឱ្យស្មើៗគ្នា។ ជ្រើសរើស Manual ដើម្បីបន្ថែមម៉ោងជាក់លាក់ច្រើនម៉ោង។ ចុច + Add time ដើម្បីបន្ថែមម៉ោង ឬចុចលើម៉ោងដែលបានរក្សាទុកដើម្បីលុប។\\n៥. បើក Days of the Week ហើយធីកតែថ្ងៃដែលអ្នកចង់ឱ្យអាន។ ថ្ងៃទាំង ៧ លំនាំដើមគឺបិទ។ ចុច Save ដើម្បីរក្សាទុក។\\n៦. កំណត់ម៉ោង និងនាទីចាប់ផ្ដើមសម្រាប់ Automatic។ របៀប Manual ប្រើម៉ោងជាក់លាក់ដែលអ្នកបានបន្ថែម។\\n៧. Active Hours កំណត់ម៉ោងចាប់ផ្ដើម និងម៉ោងបញ្ចប់សម្រាប់ការប្រកាសដែលគាំទ្រ។"),
                 s("CHIMES AND ALARMS\n\n1. Open the Chime or Alarm section.\n2. Select a sound from the available options.\n3. Use the Test button to listen before saving.\n4. Add an alarm and choose its time and repeat days.\n5. Confirm that the alarm is enabled. Use Edit or Delete to manage saved alarms.",
                   "សំឡេងជួង និងម៉ោងរោទ៍\n\n១. បើកផ្នែក Chime ឬ Alarm។\n២. ជ្រើសរើសសំឡេងពីជម្រើសដែលមាន។\n៣. ចុច Test ដើម្បីស្តាប់មុនពេលប្រើ។\n៤. បន្ថែមម៉ោងរោទ៍ ហើយកំណត់ម៉ោង និងថ្ងៃដែលត្រូវរោទ៍។\n៥. ពិនិត្យថាម៉ោងរោទ៍បានបើក។ ប្រើ Edit ឬ Delete ដើម្បីកែប្រែ ឬលុប។"),
-                s("TROUBLESHOOTING AND SUPPORT\n\nIf an announcement does not play: check that the feature is enabled, its time is correct, and required Android permissions are granted. For Phone TTS, confirm that the engine and language data are installed. Battery restrictions may delay alarms. Use Contact (Telegram) for project support. About shows the app version.",
-                  "ដោះស្រាយបញ្ហា និងជំនួយ\n\nបើកម្មវិធីមិនអានសំឡេង សូមពិនិត្យថាមុខងារបានបើក ម៉ោងត្រឹមត្រូវ និងបានអនុញ្ញាតសិទ្ធិ Android ដែលត្រូវការ។ បើប្រើ Phone TTS សូមពិនិត្យម៉ាស៊ីន និងទិន្នន័យភាសាដែលបានដំឡើង។ ការរឹតត្បិតថ្មអាចធ្វើឱ្យម៉ោងរោទ៍យឺត។ ប្រើ Contact (Telegram) ដើម្បីទាក់ទងជំនួយ។ About បង្ហាញលេខកំណែកម្មវិធី។")
+                s("TROUBLESHOOTING AND SUPPORT\n\nIf an announcement does not play: check that the feature is enabled, its time is correct, and required Android permissions are granted. For Phone TTS, confirm that the engine and language data are installed. Battery restrictions may delay alarms. Open Settings > Troubleshooting > Diagnostic Log and choose Copy Log to share diagnostic details with support. Use Contact (Telegram) for project support. About shows the app version.",
+                  "ដោះស្រាយបញ្ហា និងជំនួយ\n\nបើកម្មវិធីមិនអានសំឡេង សូមពិនិត្យថាមុខងារបានបើក ម៉ោងត្រឹមត្រូវ និងបានអនុញ្ញាតសិទ្ធិ Android ដែលត្រូវការ។ បើប្រើ Phone TTS សូមពិនិត្យម៉ាស៊ីន និងទិន្នន័យភាសាដែលបានដំឡើង។ ការរឹតត្បិតថ្មអាចធ្វើឱ្យម៉ោងរោទ៍យឺត។ ចូល Settings > Troubleshooting > Diagnostic Log រួចចុច Copy Log ដើម្បីចម្លងកំណត់ហេតុផ្ញើទៅក្រុមជំនួយ។ ប្រើ Contact (Telegram) ដើម្បីទាក់ទងជំនួយ។ About បង្ហាញលេខកំណែកម្មវិធី។")
+                s("WELCOME MESSAGES AND APP APPEARANCE\\n\\nWelcome messages appear immediately as text when the app opens. They follow your phone’s local time and the language selected in the app. No additional TTS greeting is played. From the home screen, press Back to view the thank-you message before confirming Exit. At night, the message includes a peaceful-night wish. TalkBack and other screen readers can read these messages.\\n\\nOpen Settings and use the welcome and thank-you switches to turn each message on or off independently. Choose Automatic (by time), Light, or Dark for the app appearance. Automatic is the default and follows your phone’s local time. These options do not change alarms, announcement intervals, audio playback, or Background Mode.",
+                  "សារស្វាគមន៍ និងរូបរាងកម្មវិធី\\n\\nសារស្វាគមន៍បង្ហាញជាអក្សរភ្លាមៗនៅពេលបើកកម្មវិធី។ វាផ្លាស់ប្តូរតាមម៉ោងក្នុងទូរសព្ទ និងភាសាដែលបានជ្រើសរើសក្នុងកម្មវិធី។ មិនមានសំឡេង TTS ស្វាគមន៍បន្ថែមទេ។ នៅទំព័រដើម ចុចប៊ូតុង Back ដើម្បីមើលសារអរគុណ មុនពេលបញ្ជាក់ការចាកចេញ។ នៅពេលយប់ សារនឹងបន្ថែមពាក្យជូនពរឱ្យមានរាត្រីសុខសាន្ត។ TalkBack និងកម្មវិធីអានអេក្រង់ផ្សេងៗអាចអានអត្ថបទទាំងនេះបាន។\\n\\nចូល Settings ហើយប្រើប៊ូតុងបើក/បិទសារស្វាគមន៍ និងសារអរគុណដោយឡែកពីគ្នា។ ជ្រើសរើស Automatic (by time), Light ឬ Dark សម្រាប់ពណ៌កម្មវិធី។ Automatic ជាជម្រើសលំនាំដើម ហើយប្រើម៉ោងក្នុងទូរសព្ទ។ ជម្រើសទាំងនេះមិនប៉ះពាល់ដល់ម៉ោងរោទ៍ ចន្លោះពេលប្រកាស ការចាក់សំឡេង ឬ Background Mode ទេ.")
         };
 
         ScrollView listScroll = new ScrollView(this);
@@ -2393,10 +2390,9 @@ public class MainActivity extends BridgeActivity {
 
         lblLanguage.setText(s("Language", "ភាសា"));
         setOptionButtonText(btnLanguage, isKm() ? "ខ្មែរ" : "English");
-        if (welcomeSpeech != null) welcomeSpeech.setLanguage(language);
-        lblWelcomeSpeech.setText(s("Time-based welcome", "ការស្វាគមន៍តាមពេលវេលា"));
+        lblWelcomeSpeech.setText(s("Time-based welcome message (text only)", "សារស្វាគមន៍តាមពេលវេលា (បង្ហាញជាអក្សរ)"));
         setOptionButtonText(btnWelcomeSpeech, welcomeSpeechEnabled ? onWord : offWord);
-        lblGoodbyeSpeech.setText(s("Thank-you message on exit", "ពាក្យអរគុណពេលចាកចេញ"));
+        lblGoodbyeSpeech.setText(s("Thank-you message before exit (text only)", "សារអរគុណមុនចាកចេញ (បង្ហាញជាអក្សរ)"));
         setOptionButtonText(btnGoodbyeSpeech, goodbyeSpeechEnabled ? onWord : offWord);
         lblThemeMode.setText(s("App appearance", "រូបរាងកម្មវិធី"));
         setOptionButtonText(btnThemeMode, getThemeModeLabel());
@@ -2984,12 +2980,6 @@ public class MainActivity extends BridgeActivity {
         return "Good evening! Welcome to our application.";
     }
 
-    private void speakWelcomeOnLaunch() {
-        if (welcomePlayedThisLaunch || !welcomeSpeechEnabled || isFinishing() || welcomeSpeech == null) return;
-        welcomePlayedThisLaunch = true;
-        welcomeSpeech.speak(getWelcomeMessage(Calendar.getInstance()), null);
-    }
-
     private String getGoodbyeMessage(Calendar now) {
         boolean night = now.get(Calendar.HOUR_OF_DAY) >= 21 || now.get(Calendar.HOUR_OF_DAY) < 5;
         if (isKm()) {
@@ -3003,15 +2993,20 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void exitApplicationWithThanks() {
-        if (exitSpeechInProgress) return;
-        exitSpeechInProgress = true;
+        if (exitDialogShowing || isFinishing()) return;
         stopPlayback();
-        if (!goodbyeSpeechEnabled || welcomeSpeech == null) {
+        if (!goodbyeSpeechEnabled) {
             finish();
             return;
         }
-        welcomeSpeech.speak(getGoodbyeMessage(Calendar.getInstance()), () -> runOnUiThread(this::finish));
-        clockHandler.postDelayed(() -> { if (!isFinishing()) finish(); }, 10000L);
+        exitDialogShowing = true;
+        new AlertDialog.Builder(this)
+                .setTitle(s("Thank you!", "សូមអរគុណ!"))
+                .setMessage(getGoodbyeMessage(Calendar.getInstance()))
+                .setPositiveButton(s("Exit", "ចាកចេញ"), (dialog, which) -> finish())
+                .setNegativeButton(s("Stay", "បន្តប្រើកម្មវិធី"), (dialog, which) -> exitDialogShowing = false)
+                .setOnCancelListener(dialog -> exitDialogShowing = false)
+                .show();
     }
 
     private void updateStatusText() {
