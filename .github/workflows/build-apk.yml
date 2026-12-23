@@ -201,7 +201,7 @@ jobs:
           RECEIVER="android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java"
           SERVICE="android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          grep -q 'APP_VERSION_NAME = "1.29"' "$MAIN"
+          grep -q 'APP_VERSION_NAME = "1.28"' "$MAIN"
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
@@ -250,8 +250,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 39
-          target_name = "1.29"
+          target_code = 38
+          target_name = "1.28"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -422,9 +422,9 @@ jobs:
           fi
           test -n "$APK" && test -f "$APK"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='39'"
-          echo "$BADGING" | grep -F "versionName='1.29'"
-          echo "Verified package metadata is versionCode 39 / versionName 1.29."
+          echo "$BADGING" | grep -F "versionCode='38'"
+          echo "$BADGING" | grep -F "versionName='1.28'"
+          echo "Verified package metadata is versionCode 38 / versionName 1.28."
 
       - name: Rename Release APK with creator, version, and release
         run: |
@@ -448,7 +448,7 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Talking Clock Date Reminder by Kula v1.29
+          name: Talking Clock Date Reminder by Kula v1.28
           path: android/app/build/outputs/apk/release/Talking_Clock_Date_Reminder_by_Kula_v*_release.apk
           if-no-files-found: error
 
