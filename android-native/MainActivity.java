@@ -1627,6 +1627,7 @@ public class MainActivity extends BridgeActivity {
         heading.setElevation(dp(2));
         heading.setFocusable(true);
         heading.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
         heading.setClickable(true);
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -2934,12 +2935,15 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (timeDisplayText != null) {
+            String spokenTime;
             if ("12h".equals(timeFormat)) {
                 int h12 = (rawH % 12 == 0) ? 12 : (rawH % 12);
-                timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", h12, m, second));
+                spokenTime = String.format(Locale.US, "%02d:%02d:%02d", h12, m, second);
             } else {
-                timeDisplayText.setText(String.format(Locale.US, "%02d:%02d:%02d", rawH, m, second));
+                spokenTime = String.format(Locale.US, "%02d:%02d:%02d", rawH, m, second);
             }
+            timeDisplayText.setText(spokenTime);
+            timeDisplayText.setContentDescription(s("Current time, ", "ម៉ោងបច្ចុប្បន្ន ") + spokenTime);
         }
 
         if (ampmDisplayText != null) {
@@ -2947,6 +2951,8 @@ public class MainActivity extends BridgeActivity {
                     ? ((rawH >= 12) ? "PM" : "AM")
                     : "24H";
             ampmDisplayText.setText(ampmLabel);
+            ampmDisplayText.setContentDescription("12h".equals(timeFormat)
+                    ? s("Time period, ", "ពេល ") + ampmLabel : s("24-hour time format", "ទម្រង់ម៉ោង ២៤ ម៉ោង"));
         }
 
         applyAppTheme(now);
@@ -2960,7 +2966,7 @@ public class MainActivity extends BridgeActivity {
             if (!dateKey.equals(lastDisplayedDateKey)) {
                 String formattedDate = formatCurrentDateForScreen(now);
                 dateDisplayText.setText(formattedDate);
-                dateDisplayText.setContentDescription(formattedDate);
+                dateDisplayText.setContentDescription(s("Current date, ", "កាលបរិច្ឆេទបច្ចុប្បន្ន ") + formattedDate);
                 lastDisplayedDateKey = dateKey;
             }
         }
