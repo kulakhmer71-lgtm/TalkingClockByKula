@@ -694,6 +694,10 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             }
 
             if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+                try {
+                    TalkingClockForegroundService.syncVolumeShortcutService(appCtx);
+                } catch (Throwable ignored) {
+                }
                 if (prefs.getBoolean(KEY_BACKGROUND_ENABLED, true)) {
                     try {
                         TalkingClockForegroundService.setBackgroundMode(appCtx, true);
