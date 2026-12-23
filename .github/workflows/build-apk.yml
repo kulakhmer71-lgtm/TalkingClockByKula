@@ -9,7 +9,6 @@ on:
       - migration/kula-package-name # package migration verification build
       - feature/volume-key-shortcuts-test # isolated volume shortcut verification build
       - chore/kula-time-assistant-rebrand # app-wide branding verification build
-      - feature/background-notification-cleanup # Background notification visibility verification build
 
 jobs:
   build-apk:
