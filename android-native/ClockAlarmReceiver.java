@@ -69,11 +69,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                         if (parsed == null) continue;
                         eventTime = parsed.getTime();
                     }
-                    if (eventTime >= now - 24L * 60L * 60L * 1000L && eventTime <= now + 60_000L) {
+                    if (eventTime >= now - 60L * 60L * 1000L && eventTime <= now + 60_000L) {
                         keep.append(existing).append("\n");
                     }
                 } catch (Exception ignoredRow) {
-                    keep.append(existing).append("\n");
+                    // Discard malformed/undated rows so they cannot bypass the one-hour retention window.
                 }
             }
             p.edit()
