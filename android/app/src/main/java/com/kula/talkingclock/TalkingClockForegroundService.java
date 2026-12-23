@@ -24,22 +24,21 @@ import androidx.core.app.NotificationCompat;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Foreground playback service. Volume shortcuts are captured through a temporary ten-minute MediaSession test window.
+ * Foreground playback service and persistent MediaSession volume-key shortcuts.
  */
 public class TalkingClockForegroundService extends Service {
     public static final String CHANNEL_ID = "talking_clock_foreground_channel";
     public static final int NOTIFICATION_ID = 1001;
-    private static final String ACTION_START_VOLUME_TEST =
-            "com.kula.talkingclock.action.START_VOLUME_SHORTCUT_TEST";
+    private static final String ACTION_SYNC_VOLUME_SHORTCUTS =
+            "com.kula.talkingclock.action.SYNC_VOLUME_SHORTCUTS";
     private static final String EXTRA_VOLUME_SHORTCUT_ACTION = "volumeShortcutAction";
     public static final String KEY_UP_ACTION = "volumeShortcutUpAction";
     public static final String KEY_UP_COUNT = "volumeShortcutUpCount";
     public static final String KEY_DOWN_ACTION = "volumeShortcutDownAction";
     public static final String KEY_DOWN_COUNT = "volumeShortcutDownCount";
-    private static final long VOLUME_TEST_WINDOW_MS = 10L * 60L * 1000L;
     private static final long SEQUENCE_TIMEOUT_MS = 650L;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
-    private static volatile boolean volumeShortcutTestActive = false;
+    private static volatile boolean volumeShortcutActive = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private AudioManager audioManager;
@@ -52,25 +51,25 @@ public class TalkingClockForegroundService extends Service {
     private int pendingRequiredCount;
     private String pendingAction = "off";
     private Runnable pendingReset;
-    private Runnable volumeTestTimeout;
 
-    public static void startVolumeShortcutTest(Context context) {
+    public static void syncVolumeShortcutService(Context context) {
         if (context == null) return;
         Context app = context.getApplicationContext();
         SharedPreferences prefs = app.getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE);
-        String up = prefs.getString(KEY_UP_ACTION, "off");
-        String down = prefs.getString(KEY_DOWN_ACTION, "off");
-        if (!isShortcutAction(up) && !isShortcutAction(down)) {
-            ClockAlarmReceiver.addDiagnostic(app, "VOLUME_SHORTCUT_TEST_NOT_STARTED no configured action");
+        boolean enabled = isShortcutAction(prefs.getString(KEY_UP_ACTION, "off"))
+                || isShortcutAction(prefs.getString(KEY_DOWN_ACTION, "off"));
+        boolean backgroundEnabled = prefs.getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
+        if (!enabled && !backgroundEnabled && ACTIVE_PLAYBACK_REQUESTS.get() <= 0) {
+            app.stopService(new Intent(app, TalkingClockForegroundService.class));
             return;
         }
         Intent intent = new Intent(app, TalkingClockForegroundService.class);
-        intent.setAction(ACTION_START_VOLUME_TEST);
+        intent.setAction(ACTION_SYNC_VOLUME_SHORTCUTS);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.startForegroundService(intent);
             else app.startService(intent);
         } catch (RuntimeException error) {
-            ClockAlarmReceiver.addDiagnostic(app, "VOLUME_SHORTCUT_TEST_START_FAILED " + error.getClass().getSimpleName());
+            ClockAlarmReceiver.addDiagnostic(app, "VOLUME_SHORTCUT_SERVICE_SYNC_FAILED " + error.getClass().getSimpleName());
         }
     }
 
@@ -89,7 +88,7 @@ public class TalkingClockForegroundService extends Service {
             } catch (RuntimeException error) {
                 throw error;
             }
-        } else if (ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !volumeShortcutTestActive) {
+        } else if (ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !volumeShortcutActive) {
             appContext.stopService(intent);
         }
     }
@@ -112,7 +111,7 @@ public class TalkingClockForegroundService extends Service {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
         int remaining = ACTIVE_PLAYBACK_REQUESTS.updateAndGet(value -> Math.max(0, value - 1));
-        if (remaining > 0 || volumeShortcutTestActive) return;
+        if (remaining > 0 || volumeShortcutActive) return;
         boolean backgroundEnabled = appContext
                 .getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
                 .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
@@ -133,22 +132,26 @@ public class TalkingClockForegroundService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, buildNotification());
-        if (intent != null && ACTION_START_VOLUME_TEST.equals(intent.getAction())) {
-            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_TEST_START_INTENT_RECEIVED");
-            startVolumeMediaSession();
-        }
+        syncVolumeMediaSessionFromPreferences();
         boolean backgroundEnabled = getSharedPreferences(
                 ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
         ClockAlarmReceiver.addDiagnostic(this, "FOREGROUND SERVICE STARTED backgroundMode="
-                + backgroundEnabled + ", volumeTestActive=" + volumeShortcutTestActive);
-        return backgroundEnabled ? START_STICKY : START_NOT_STICKY;
+                + backgroundEnabled + ", volumeTestActive=" + volumeShortcutActive);
+        return (backgroundEnabled || volumeShortcutActive) ? START_STICKY : START_NOT_STICKY;
+    }
+
+    private void syncVolumeMediaSessionFromPreferences() {
+        SharedPreferences prefs = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE);
+        boolean enabled = isShortcutAction(prefs.getString(KEY_UP_ACTION, "off"))
+                || isShortcutAction(prefs.getString(KEY_DOWN_ACTION, "off"));
+        if (enabled) startVolumeMediaSession();
+        else if (volumeMediaSession != null || volumeShortcutActive) stopVolumeMediaSession();
     }
 
     private void startVolumeMediaSession() {
-        if (volumeTestTimeout != null) handler.removeCallbacks(volumeTestTimeout);
         if (volumeMediaSession == null) {
-            volumeMediaSession = new MediaSession(this, "TalkingClockVolumeShortcutTest");
+            volumeMediaSession = new MediaSession(this, "TalkingClockVolumeShortcuts");
             volumeMediaSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
                     | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
             volumeMediaSession.setCallback(new MediaSession.Callback() {
@@ -189,11 +192,9 @@ public class TalkingClockForegroundService extends Service {
             });
             volumeMediaSession.setActive(true);
         }
-        volumeShortcutTestActive = true;
-        volumeTestTimeout = this::stopVolumeMediaSession;
-        handler.postDelayed(volumeTestTimeout, VOLUME_TEST_WINDOW_MS);
+        volumeShortcutActive = true;
         ClockAlarmReceiver.addDiagnostic(this,
-                "VOLUME_SHORTCUT_MEDIA_SESSION_ACTIVE testWindowMinutes=10 remoteVolume=true"
+                "VOLUME_SHORTCUT_MEDIA_SESSION_ACTIVE persistent=true remoteVolume=true"
                         + " active=" + volumeMediaSession.isActive()
                         + " playbackState=PLAYING control=ABSOLUTE"
                         + " upAction=" + getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
@@ -342,9 +343,8 @@ public class TalkingClockForegroundService extends Service {
             volumeMediaSession.release();
             volumeMediaSession = null;
         }
-        volumeShortcutTestActive = false;
-        volumeTestTimeout = null;
-        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SESSION_STOPPED testWindowExpired=true");
+        volumeShortcutActive = false;
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SESSION_STOPPED shortcutsDisabled=true");
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
         boolean backgroundEnabled = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
@@ -354,7 +354,6 @@ public class TalkingClockForegroundService extends Service {
 
     @Override
     public void onDestroy() {
-        if (volumeTestTimeout != null) handler.removeCallbacks(volumeTestTimeout);
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
         clearPendingSequence();
         if (volumeMediaSession != null) {
@@ -362,7 +361,7 @@ public class TalkingClockForegroundService extends Service {
             volumeMediaSession.release();
             volumeMediaSession = null;
         }
-        volumeShortcutTestActive = false;
+        volumeShortcutActive = false;
         if (player != null) {
             player.release();
             player = null;
@@ -385,7 +384,7 @@ public class TalkingClockForegroundService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID, "Talking Clock playback", NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Shown while Talking Clock is playing audio or testing volume shortcuts.");
+            channel.setDescription("Shown while Talking Clock background audio or volume shortcuts are active.");
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
         }
@@ -399,8 +398,8 @@ public class TalkingClockForegroundService extends Service {
         PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, openAppIntent, pendingIntentFlags);
         boolean backgroundEnabled = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
-        String status = volumeShortcutTestActive
-                ? "Volume shortcut test is active temporarily (up to 10 minutes)."
+        String status = volumeShortcutActive
+                ? "Volume button shortcuts are active."
                 : (backgroundEnabled
                     ? "Talking Clock is running in the background. Scheduled announcements are enabled."
                     : "Talking Clock is active while an announcement is playing.");
