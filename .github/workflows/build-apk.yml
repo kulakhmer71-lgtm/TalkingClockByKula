@@ -45,7 +45,7 @@ jobs:
           mkdir -p /tmp/talkingclock_keep/java/com/kula/talkingclock
           mkdir -p /tmp/talkingclock_keep/assets
 
-          for f in TimeAudioPlayer.java TalkingClockForegroundService.java WelcomeSpeech.java VolumeShortcutAccessibilityService.java; do
+          for f in TimeAudioPlayer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
             if [ -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               cp "android/app/src/main/java/com/kula/talkingclock/$f" /tmp/talkingclock_keep/java/com/kula/talkingclock/
             fi
@@ -110,27 +110,27 @@ jobs:
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
           echo "Background toggle and exact-alarm fallback are present in compiled Java sources."
 
-      - name: Verify Accessibility volume-key shortcut handling
+      - name: Verify MediaSession volume-key shortcut handling
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          service = Path("android/app/src/main/java/com/kula/talkingclock/VolumeShortcutAccessibilityService.java").read_text()
-          config = Path("android/app/src/main/res/xml/volume_shortcut_accessibility_service.xml").read_text()
-          media = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
+          service = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
           main = Path("android/app/src/main/java/com/kula/talkingclock/MainActivity.java").read_text()
-          for required in ('canRequestFilterKeyEvents="true"', "flagRequestFilterKeyEvents"):
-              assert required in config, f"Accessibility service config missing {required}"
-          for required in ("FLAG_REQUEST_FILTER_KEY_EVENTS", "onKeyEvent", "KEYCODE_VOLUME_UP",
-                           "KEYCODE_VOLUME_DOWN", "ACTION_DOWN", "getRepeatCount() != 0",
-                           "MULTI_PRESS_WINDOW_MS", "requestVolumeShortcutAnnouncement",
-                           "VOLUME_SHORTCUT_KEY_EVENT", "return false;"):
-              assert required in service, f"Accessibility key handler missing {required}"
-          for required in ("ACTION_ANNOUNCE_VOLUME_SHORTCUT", "requestVolumeShortcutAnnouncement",
+          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
+          for required in ("MediaSession", "VolumeProvider", "setPlaybackToRemote",
+                           "onAdjustVolume", "handleMediaVolumeAdjustment",
+                           "MULTI_PRESS_WINDOW_MS", "VOLUME_SHORTCUT_MEDIA_TRIGGER",
                            "announceVolumeShortcut", "playChimeAndSpeakTime",
-                           "speakCurrentDateWithChime"):
-              assert required in media, f"Foreground announcement path missing {required}"
-          assert "startVolumeShortcutTest(getApplicationContext())" not in main
-          print("Verified: Android Accessibility filters volume key events; double/triple presses request chime + time/date speech; events are not consumed, so system volume remains adjustable.")
+                           "speakCurrentDateWithChime", "startVolumeShortcutTest"):
+              assert required in service, f"MediaSession shortcut implementation missing {required}"
+          for required in ("TalkingClockForegroundService.KEY_UP_ACTION",
+                           "TalkingClockForegroundService.KEY_DOWN_ACTION",
+                           "startVolumeShortcutTest(getApplicationContext())",
+                           "Start 10-minute MediaSession test"):
+              assert required in main, f"MediaSession settings integration missing {required}"
+          assert "VolumeShortcutAccessibilityService" not in service + main + manifest
+          assert "BIND_ACCESSIBILITY_SERVICE" not in manifest
+          print("Verified: volume shortcuts use MediaSession/remote VolumeProvider; no Accessibility service is declared or referenced.")
           PY
 
       - name: Verify interval rescheduling is independent of playback
@@ -280,7 +280,6 @@ jobs:
               <string name="title_activity_main">Talking Clock Date Reminder by Kula</string>
               <string name="package_name">com.kula.talkingclock</string>
               <string name="custom_url_scheme">com.kula.talkingclock</string>
-              <string name="volume_shortcut_accessibility_description">Detects configured double or triple volume button presses for Talking Clock announcements. Volume buttons continue to control device volume.</string>
           </resources>
           EOF
 
