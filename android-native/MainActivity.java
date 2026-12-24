@@ -957,7 +957,11 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onBackPressed() {
         if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
-            closeSettingsView();
+            if (settingsCategoryIndex >= 0) {
+                showSettingsMenu();
+            } else {
+                closeSettingsView();
+            }
             return;
         }
         exitApplicationWithThanks();
@@ -1801,8 +1805,8 @@ public class MainActivity extends BridgeActivity {
                 settingsTitleText.setContentDescription(title + s(" settings", " ការកំណត់"));
             }
             if (backBtn != null) {
-                backBtn.setText(s("All Settings", "ប្រភេទការកំណត់ទាំងអស់"));
-                backBtn.setContentDescription(s("Return to all settings categories", "ត្រឡប់ទៅប្រភេទការកំណត់ទាំងអស់"));
+                backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
+                backBtn.setContentDescription(s("Return to settings categories", "ត្រឡប់ទៅបញ្ជីប្រភេទការកំណត់"));
             }
         } else {
             if (settingsTitleText != null) {
