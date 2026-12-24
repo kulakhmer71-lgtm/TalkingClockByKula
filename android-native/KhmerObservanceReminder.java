@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.List;
 
 /** Schedules one-day-ahead silent, TalkBack-readable notifications for Khmer observances. */
@@ -108,7 +109,10 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
 
     private static String buildBody(KhmerCalendarEngine.DateInfo info) {
         StringBuilder body = new StringBuilder();
+        body.append("កាលបរិច្ឆេទ៖ ")
+                .append(info.gregorianDate.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", new Locale("km", "KH"))));
         if (info.silDay) {
+            body.append("\\n");
             String silName = getSilName(info.lunarDay);
             body.append(silName).append("។ ").append(info.toKhmerText());
         }
