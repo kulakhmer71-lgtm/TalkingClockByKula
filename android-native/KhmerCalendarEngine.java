@@ -164,13 +164,14 @@ public final class KhmerCalendarEngine {
         DateInfo d2026=fromDate(LocalDate.of(2026,12,24));
         DateInfo d2024=fromDate(LocalDate.of(2024,4,13));
         DateInfo d2027=fromDate(LocalDate.of(2027,9,29));
+        DateInfo d2027Kathina=fromDate(LocalDate.of(2027,10,20));
         return "១៥ កើត".equals(d2026.lunarDay) && "មិគសិរ".equals(d2026.lunarMonth)
                 && "មមី".equals(d2026.zodiacYear) && "អដ្ឋស័ក".equals(d2026.sakEra)
                 && "២៥៧០".equals(d2026.buddhistEra)
                 && "៥ កើត".equals(d2024.lunarDay) && "ចេត្រ".equals(d2024.lunarMonth)
                 && "រោង".equals(d2024.zodiacYear) && "២៥៦៧".equals(d2024.buddhistEra)
                 && hasHoliday(d2027,CATEGORY_NATIONAL,"ពិធីបុណ្យភ្ជុំបិណ្ឌ")
-                && hasHoliday(d2027,CATEGORY_BUDDHIST,"រដូវបុណ្យកឋិន")
+                && hasHoliday(d2027Kathina,CATEGORY_BUDDHIST,"រដូវបុណ្យកឋិន")
                 && hasHoliday(fromDate(LocalDate.of(2027,2,14)),CATEGORY_INTERNATIONAL,"ទិវានៃក្តីស្រឡាញ់");
     }
 
