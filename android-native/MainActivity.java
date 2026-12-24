@@ -3533,7 +3533,7 @@ public class MainActivity extends BridgeActivity {
                 dayRow.addView(lunarLine);
 
                 StringBuilder eventText = new StringBuilder();
-                if (info.silDay) eventText.append(s("Sil Day", "ថ្ងៃសីល"));
+                if (info.silDay) eventText.append(KhmerCalendarEngine.getSilDayName(info.lunarDay));
                 for (KhmerCalendarEngine.HolidayInfo holiday : info.holidays) {
                     if (eventText.length() > 0) eventText.append(" · ");
                     eventText.append(isKm() ? holiday.khmerName : holiday.englishName);
@@ -3548,7 +3548,7 @@ public class MainActivity extends BridgeActivity {
                 }
 
                 String accessible = solar + ". " + info.toKhmerText()
-                        + (info.silDay ? ". " + s("Sil Day", "ថ្ងៃសីល") : "")
+                        + (info.silDay ? ". " + KhmerCalendarEngine.getSilDayName(info.lunarDay) : "")
                         + (eventText.length() > 0 ? ". " + eventText : "");
                 dayRow.setContentDescription(accessible);
                 dayRow.setOnClickListener(v -> new AlertDialog.Builder(this)
