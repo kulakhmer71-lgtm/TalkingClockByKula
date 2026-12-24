@@ -1256,7 +1256,13 @@ public class MainActivity extends BridgeActivity {
         int brandLogoId = getResources().getIdentifier("kula_clock_logo", "drawable", getPackageName());
         if (brandLogoId != 0) brandLogo.setImageResource(brandLogoId);
         brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        brandLogo.setContentDescription(s("Kula Time Assistant logo", "រូបសញ្ញានាឡិកានិយាយ"));
+        // Decorative logo only: keep it out of TalkBack navigation.
+        brandLogo.setContentDescription(null);
+        brandLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        brandLogo.setFocusable(false);
+        brandLogo.setFocusableInTouchMode(false);
+        brandLogo.setClickable(false);
+        brandLogo.setLongClickable(false);
         LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(48), dp(48));
         logoLp.rightMargin = dp(12);
         topBar.addView(brandLogo, logoLp);
