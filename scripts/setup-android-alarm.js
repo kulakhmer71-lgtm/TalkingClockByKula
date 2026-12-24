@@ -157,7 +157,7 @@ if (fs.existsSync(manifestPath)) {
             android:enabled="true"
             android:exported="false" />
 `;
-    manifest = manifest.replace("</application>", `${receiver}\\n    </application>`);
+    manifest = manifest.replace("</application>", `${receiver}\n    </application>`);
   }
 
   fs.writeFileSync(manifestPath, manifest, "utf8");
