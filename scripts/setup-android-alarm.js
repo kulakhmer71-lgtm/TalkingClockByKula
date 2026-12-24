@@ -61,6 +61,27 @@ for (const file of ["ClockAlarmReceiver.java", "WelcomeSpeech.java", "VolumeShor
   }
 }
 
+const khmerCalendarSourceRoot = path.join("android-native", "khmer-calendar-lib", "src", "main", "java");
+function copyKhmerCalendarSources(sourceDir, targetRoot) {
+  if (!fs.existsSync(sourceDir)) return;
+  for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+    const sourcePath = path.join(sourceDir, entry.name);
+    if (entry.isDirectory()) {
+      copyKhmerCalendarSources(sourcePath, targetRoot);
+    } else if (entry.isFile() && entry.name.endsWith(".java")) {
+      const relativePath = path.relative(khmerCalendarSourceRoot, sourcePath);
+      const targetPath = path.join(targetRoot, relativePath);
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+      fs.copyFileSync(sourcePath, targetPath);
+    }
+  }
+}
+copyKhmerCalendarSources(khmerCalendarSourceRoot, javaRoot);
+const khmerCalendarEngineSource = path.join("android-native", "KhmerCalendarEngine.java");
+if (fs.existsSync(khmerCalendarEngineSource)) {
+  fs.copyFileSync(khmerCalendarEngineSource, path.join(javaDir, "KhmerCalendarEngine.java"));
+}
+
 const shortcutXmlSource = path.join("android-native", "res", "xml", "volume_shortcut_accessibility_service.xml");
 const shortcutXmlTarget = path.join("android", "app", "src", "main", "res", "xml", "volume_shortcut_accessibility_service.xml");
 if (fs.existsSync(shortcutXmlSource)) {
