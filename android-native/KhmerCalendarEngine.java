@@ -67,7 +67,7 @@ public final class KhmerCalendarEngine {
             if (m==1&&day==7) add(out,CATEGORY_NATIONAL,"ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍","Victory over Genocide Day");
             if (m==3&&day==8) add(out,CATEGORY_NATIONAL,"ទិវានារីអន្តរជាតិ","International Women's Day");
             if (m==4&&day>=14&&day<=16) add(out,CATEGORY_NATIONAL,"ពិធីបុណ្យចូលឆ្នាំថ្មីប្រពៃណីជាតិ","Khmer New Year");
-            if (m==5&&day==1) add(out,CATEGORY_NATIONAL,"ទិវាពលកម្មអន្តរជាតិ","International Labour Day");
+            if (m==5&&day==1) { add(out,CATEGORY_NATIONAL,"ទិវាពលកម្មអន្តរជាតិ","International Labour Day"); add(out,CATEGORY_NATIONAL,"ពិធីបុណ្យវិសាខបូជា","Visak Bochea"); }
             if (m==5&&day==5) add(out,CATEGORY_NATIONAL,"ព្រះរាជពិធីច្រត់ព្រះនង្គ័ល","Royal Ploughing Ceremony");
             if (m==5&&day==14) add(out,CATEGORY_NATIONAL,"ព្រះរាជពិធីបុណ្យចម្រើនព្រះជន្មព្រះមហាក្សត្រ","King's Birthday");
             if (m==6&&day==18) add(out,CATEGORY_NATIONAL,"ព្រះរាជពិធីបុណ្យចម្រើនព្រះជន្មសម្ដេចព្រះមហាក្សត្រី","Queen Mother's Birthday");
@@ -103,14 +103,19 @@ public final class KhmerCalendarEngine {
         if (y==2026) {
             if (m==2&&day==2) add(out,CATEGORY_BUDDHIST,"បុណ្យមាឃបូជា","Meak Bochea");
             if (m==5&&day==1) add(out,CATEGORY_BUDDHIST,"បុណ្យវិសាខបូជា","Visak Bochea");
-            if (m==7&&day==29) add(out,CATEGORY_BUDDHIST,"បុណ្យអាសាឡ្ហបូជា និងចូលព្រះវស្សា","Asalha Puja and Buddhist Lent");
+            if (m==7&&day==29) add(out,CATEGORY_BUDDHIST,"បុណ្យអាសាឡ្ហបូជា","Asalha Puja");
+            if (m==7&&day==30) add(out,CATEGORY_BUDDHIST,"ចូលព្រះវស្សា","Beginning of Buddhist Lent");
+            if (m==9&&day>=28&&m==9) add(out,CATEGORY_BUDDHIST,"បុណ្យកាន់បិណ្ឌ","Kan Ben observance");
+            if (m==10&&day>=1&&day<=12) add(out,CATEGORY_BUDDHIST,"បុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ","Kan Ben and Pchum Ben");
             if (m==10&&day==26) add(out,CATEGORY_BUDDHIST,"ចេញព្រះវស្សា","End of Buddhist Lent");
             if (m==10&&day>=27) add(out,CATEGORY_BUDDHIST,"រដូវបុណ្យកឋិន","Kathina Season");
             if (m==11&&day<=24) add(out,CATEGORY_BUDDHIST,"រដូវបុណ្យកឋិន","Kathina Season");
         } else if (y==2027) {
             if (m==2&&day==21) add(out,CATEGORY_BUDDHIST,"បុណ្យមាឃបូជា","Meak Bochea");
             if (m==5&&day==20) add(out,CATEGORY_BUDDHIST,"បុណ្យវិសាខបូជា","Visak Bochea");
-            if (m==7&&day==18) add(out,CATEGORY_BUDDHIST,"បុណ្យអាសាឡ្ហបូជា និងចូលព្រះវស្សា","Asalha Puja and Buddhist Lent");
+            if (m==7&&day==18) add(out,CATEGORY_BUDDHIST,"បុណ្យអាសាឡ្ហបូជា","Asalha Puja");
+            if (m==7&&day==19) add(out,CATEGORY_BUDDHIST,"ចូលព្រះវស្សា","Beginning of Buddhist Lent");
+            if (m==9&&day>=16&&day<=30) add(out,CATEGORY_BUDDHIST,"បុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ","Kan Ben and Pchum Ben");
             if (m==10&&day==15) add(out,CATEGORY_BUDDHIST,"ចេញព្រះវស្សា","End of Buddhist Lent");
             if ((m==10&&day>=16)||(m==11&&day<=13)) add(out,CATEGORY_BUDDHIST,"រដូវបុណ្យកឋិន","Kathina Season");
         }
