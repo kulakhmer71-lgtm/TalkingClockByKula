@@ -3421,6 +3421,7 @@ public class MainActivity extends BridgeActivity {
     private void showKhmerCalendarDialog() {
         final LocalDate today = LocalDate.now(KhmerCalendarEngine.CAMBODIA_ZONE);
         final java.time.YearMonth[] shownMonth = {java.time.YearMonth.from(today)};
+        final String[] selectedCategory = {"all"};
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -3429,13 +3430,11 @@ public class MainActivity extends BridgeActivity {
         LinearLayout monthNavigation = new LinearLayout(this);
         monthNavigation.setOrientation(LinearLayout.HORIZONTAL);
         monthNavigation.setGravity(Gravity.CENTER_VERTICAL);
-
         Button previousMonth = new Button(this);
         previousMonth.setAllCaps(false);
         previousMonth.setText(s("Previous month", "ខែមុន"));
         previousMonth.setContentDescription(s("Show previous month", "បង្ហាញខែមុន"));
         monthNavigation.addView(previousMonth, new LinearLayout.LayoutParams(0, dp(52), 1f));
-
         TextView monthTitle = new TextView(this);
         monthTitle.setTextColor(Color.WHITE);
         monthTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
@@ -3444,7 +3443,6 @@ public class MainActivity extends BridgeActivity {
         monthTitle.setFocusable(true);
         monthTitle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         monthNavigation.addView(monthTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
-
         Button nextMonth = new Button(this);
         nextMonth.setAllCaps(false);
         nextMonth.setText(s("Next month", "ខែបន្ទាប់"));
@@ -3452,9 +3450,16 @@ public class MainActivity extends BridgeActivity {
         monthNavigation.addView(nextMonth, new LinearLayout.LayoutParams(0, dp(52), 1f));
         content.addView(monthNavigation);
 
+        Button categoryButton = new Button(this);
+        categoryButton.setAllCaps(false);
+        categoryButton.setText(s("Holiday category: All", "ប្រភេទថ្ងៃបុណ្យ៖ ទាំងអស់"));
+        categoryButton.setContentDescription(categoryButton.getText());
+        content.addView(categoryButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+
         TextView instructions = new TextView(this);
-        instructions.setText(s("Each date includes its Khmer lunar day. Select a date for details.",
-                "ថ្ងៃនីមួយៗបង្ហាញថ្ងៃចន្ទគតិខ្មែរ។ ជ្រើសរើសថ្ងៃដើម្បីមើលព័ត៌មានលម្អិត។"));
+        instructions.setText(s("Each date includes its Khmer lunar day. Choose a holiday category to show matching dates only. Select a date for details and Read aloud.",
+                "ថ្ងៃនីមួយៗបង្ហាញថ្ងៃចន្ទគតិខ្មែរ។ ជ្រើសប្រភេទថ្ងៃបុណ្យដើម្បីបង្ហាញតែថ្ងៃដែលត្រូវនឹងប្រភេទនោះ។ ជ្រើសថ្ងៃដើម្បីមើលព័ត៌មាន និងអានជាសំឡេង។"));
         instructions.setTextColor(Color.LTGRAY);
         instructions.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         instructions.setPadding(dp(4), dp(8), dp(4), dp(8));
@@ -3465,13 +3470,22 @@ public class MainActivity extends BridgeActivity {
         dayList.setOrientation(LinearLayout.VERTICAL);
         monthScroll.addView(dayList);
         content.addView(monthScroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(420)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(390)));
 
         final AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(s("Khmer Lunar Calendar", "ប្រតិទិនចន្ទគតិខ្មែរ"))
+                .setTitle(s("Khmer Lunar Calendar and Holidays", "ប្រតិទិនចន្ទគតិខ្មែរ និងថ្ងៃបុណ្យ"))
                 .setView(content)
                 .setPositiveButton(s("Close", "បិទ"), null)
                 .create();
+
+        String[] categoryOptions = new String[]{
+                s("All dates", "បង្ហាញគ្រប់ថ្ងៃ"),
+                s("Cambodian national public holidays", "ថ្ងៃបុណ្យជាតិខ្មែរ"),
+                s("Buddhist holidays and observances", "ថ្ងៃបុណ្យ និងថ្ងៃសីលព្រះពុទ្ធសាសនា"),
+                s("International days and cultural celebrations", "ទិវាអន្តរជាតិ និងពិធីបុណ្យសកល")
+        };
+        String[] categoryKeys = {"all", KhmerCalendarEngine.CATEGORY_NATIONAL,
+                KhmerCalendarEngine.CATEGORY_BUDDHIST, KhmerCalendarEngine.CATEGORY_INTERNATIONAL};
 
         Runnable renderMonth = () -> {
             java.time.YearMonth month = shownMonth[0];
@@ -3479,10 +3493,18 @@ public class MainActivity extends BridgeActivity {
             monthTitle.setText(month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", dateLocale)));
             monthTitle.setContentDescription(s("Calendar month", "ខែប្រតិទិន") + " " + monthTitle.getText());
             dayList.removeAllViews();
-
+            int shownCount = 0;
             for (int day = 1; day <= month.lengthOfMonth(); day++) {
                 final LocalDate date = month.atDay(day);
                 final KhmerCalendarEngine.DateInfo info = KhmerCalendarEngine.fromDate(date);
+                boolean categoryMatch = "all".equals(selectedCategory[0])
+                        || (KhmerCalendarEngine.CATEGORY_BUDDHIST.equals(selectedCategory[0]) && info.silDay);
+                for (KhmerCalendarEngine.HolidayInfo holiday : info.holidays) {
+                    if (holiday.category.equals(selectedCategory[0])) categoryMatch = true;
+                }
+                if (!categoryMatch) continue;
+                shownCount++;
+
                 LinearLayout dayRow = new LinearLayout(this);
                 dayRow.setOrientation(LinearLayout.VERTICAL);
                 dayRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -3492,12 +3514,10 @@ public class MainActivity extends BridgeActivity {
                         date.equals(today) ? Color.parseColor("#77B88A") : Color.parseColor("#35536A"), 12));
                 dayRow.setFocusable(true);
                 dayRow.setClickable(true);
-                dayRow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 
-                Locale locale = isKm() ? new Locale("km", "KH") : Locale.US;
-                String solar = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale));
+                String solar = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", dateLocale));
                 TextView solarLine = new TextView(this);
-                solarLine.setText(solar + (date.equals(today) ? s(" (Today)", " (ថ្ងៃនេះ)") : ""));
+                solarLine.setText(solar + (date.equals(today) ? " · " + s("Today", "ថ្ងៃនេះ") : ""));
                 solarLine.setTextColor(Color.WHITE);
                 solarLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
                 solarLine.setTypeface(null, Typeface.BOLD);
@@ -3510,12 +3530,15 @@ public class MainActivity extends BridgeActivity {
                 lunarLine.setPadding(0, dp(4), 0, 0);
                 dayRow.addView(lunarLine);
 
-                String extra = "";
-                if (info.silDay) extra += " · " + s("Sil Day", "ថ្ងៃសីល");
-                if (!info.officialHoliday.isEmpty()) extra += " · " + info.officialHoliday;
-                if (!extra.isEmpty()) {
+                StringBuilder eventText = new StringBuilder();
+                if (info.silDay) eventText.append(s("Sil Day", "ថ្ងៃសីល"));
+                for (KhmerCalendarEngine.HolidayInfo holiday : info.holidays) {
+                    if (eventText.length() > 0) eventText.append(" · ");
+                    eventText.append(isKm() ? holiday.khmerName : holiday.englishName);
+                }
+                if (eventText.length() > 0) {
                     TextView eventLine = new TextView(this);
-                    eventLine.setText(extra.substring(3));
+                    eventLine.setText(eventText.toString());
                     eventLine.setTextColor(Color.parseColor("#FFE08A"));
                     eventLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                     eventLine.setPadding(0, dp(4), 0, 0);
@@ -3524,7 +3547,7 @@ public class MainActivity extends BridgeActivity {
 
                 String accessible = solar + ". " + info.toKhmerText()
                         + (info.silDay ? ". " + s("Sil Day", "ថ្ងៃសីល") : "")
-                        + (!info.officialHoliday.isEmpty() ? ". " + info.officialHoliday : "");
+                        + (eventText.length() > 0 ? ". " + eventText : "");
                 dayRow.setContentDescription(accessible);
                 dayRow.setOnClickListener(v -> new AlertDialog.Builder(this)
                         .setTitle(s("Date details", "ព័ត៌មានថ្ងៃ"))
@@ -3539,15 +3562,37 @@ public class MainActivity extends BridgeActivity {
                             } else {
                                 Toast.makeText(this, s("Speech is unavailable", "មិនអាចអានជាសំឡេងបានទេ"), Toast.LENGTH_SHORT).show();
                             }
-                        })
-                        .show());
+                        }).show());
 
                 LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 rowParams.bottomMargin = dp(7);
                 dayList.addView(dayRow, rowParams);
             }
+            if (shownCount == 0) {
+                TextView empty = new TextView(this);
+                empty.setText(s("No entries in this category for this month.",
+                        "មិនមានទិន្នន័យក្នុងប្រភេទនេះសម្រាប់ខែនេះទេ។"));
+                empty.setTextColor(Color.WHITE);
+                empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                empty.setPadding(dp(12), dp(18), dp(12), dp(18));
+                dayList.addView(empty);
+            }
         };
+
+        categoryButton.setOnClickListener(v -> showDialogList(
+                s("Choose holiday category", "ជ្រើសរើសប្រភេទថ្ងៃបុណ្យ"),
+                categoryOptions,
+                "all".equals(selectedCategory[0]) ? 0 :
+                        (KhmerCalendarEngine.CATEGORY_NATIONAL.equals(selectedCategory[0]) ? 1 :
+                        (KhmerCalendarEngine.CATEGORY_BUDDHIST.equals(selectedCategory[0]) ? 2 : 3)),
+                idx -> {
+                    selectedCategory[0] = categoryKeys[idx];
+                    categoryButton.setText(s("Holiday category: ", "ប្រភេទថ្ងៃបុណ្យ៖ ") + categoryOptions[idx]);
+                    categoryButton.setContentDescription(categoryButton.getText());
+                    renderMonth.run();
+                    monthScroll.scrollTo(0, 0);
+                }));
 
         previousMonth.setOnClickListener(v -> {
             shownMonth[0] = shownMonth[0].minusMonths(1);
