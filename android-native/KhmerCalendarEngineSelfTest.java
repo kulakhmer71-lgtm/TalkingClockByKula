@@ -18,6 +18,17 @@ public final class KhmerCalendarEngineSelfTest {
         assertCategory(LocalDate.of(2027, 10, 20), KhmerCalendarEngine.CATEGORY_BUDDHIST, "រដូវបុណ្យកឋិន");
         assertCategory(LocalDate.of(2027, 2, 6), KhmerCalendarEngine.CATEGORY_INTERNATIONAL, "បុណ្យចូលឆ្នាំចិន");
         assertCategory(LocalDate.of(2027, 12, 25), KhmerCalendarEngine.CATEGORY_INTERNATIONAL, "បុណ្យណូអែល");
+        assertCategory(LocalDate.of(2026, 12, 3), KhmerCalendarEngine.CATEGORY_INTERNATIONAL, "ទិវាអន្តរជាតិនៃជនមានពិការភាព");
+        assertCategory(LocalDate.of(2028, 2, 10), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យមាឃបូជា");
+        assertCategory(LocalDate.of(2028, 5, 8), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យវិសាខបូជា");
+        assertCategory(LocalDate.of(2029, 1, 29), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យមាឃបូជា");
+        assertCategory(LocalDate.of(2029, 4, 27), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យវិសាខបូជា");
+        assertCategory(LocalDate.of(2030, 2, 17), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យមាឃបូជា");
+        assertCategory(LocalDate.of(2030, 5, 16), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យវិសាខបូជា");
+        if (!"ថ្ងៃសីលតូច".equals(KhmerCalendarEngine.getSilDayName("៨ កើត"))) throw new AssertionError("Small Sil label failed.");
+        if (!"ថ្ងៃសីលតូច".equals(KhmerCalendarEngine.getSilDayName("៨ រោច"))) throw new AssertionError("Small Sil waning label failed.");
+        if (!"ថ្ងៃសីលធំ".equals(KhmerCalendarEngine.getSilDayName("១៥ កើត"))) throw new AssertionError("Full-moon Sil label failed.");
+        if (!"ថ្ងៃសីលធំ".equals(KhmerCalendarEngine.getSilDayName("១៤ រោច"))) throw new AssertionError("Last waning Sil label failed.");
 
         KhmerCalendarEngine.DateInfo today = KhmerCalendarEngine.fromDate(LocalDate.of(2026, 12, 24));
         if (!today.silDay) throw new AssertionError("2026-12-24 must be detected as a Sil day.");
