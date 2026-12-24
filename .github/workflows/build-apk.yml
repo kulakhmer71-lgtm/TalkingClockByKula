@@ -88,6 +88,15 @@ jobs:
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
 
+      - name: Verify Khmer lunar calendar calculation
+        run: |
+          mkdir -p /tmp/khmer-calendar-test
+          javac -encoding UTF-8 -d /tmp/khmer-calendar-test \
+            $(find android-native/khmer-calendar-lib/src/main/java -name '*.java' -print) \
+            android-native/KhmerCalendarEngine.java \
+            android-native/KhmerCalendarEngineSelfTest.java
+          java -cp /tmp/khmer-calendar-test com.kula.talkingclock.KhmerCalendarEngineSelfTest
+
       - name: Verify new Android package identity
         run: |
           grep -q 'applicationId "com.kula.talkingclock"' android/app/build.gradle
