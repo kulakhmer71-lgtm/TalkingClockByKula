@@ -63,6 +63,7 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
         LocalDate end = today.plusDays(DAYS_AHEAD);
         int count = 0;
         for (LocalDate date = today; !date.isAfter(end); date = date.plusDays(1)) {
+            cancelLegacy(app, date);
             KhmerCalendarEngine.DateInfo info = KhmerCalendarEngine.fromDate(date);
             if (!info.silDay && info.holidays.isEmpty()) continue;
             if (isDayBeforeEnabled(app)) {
@@ -116,6 +117,22 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
             } catch (Throwable failure) {
                 ClockAlarmReceiver.addDiagnostic(app, "ERROR SOURCE=KHMER_OBSERVANCE_REMINDER | SCHEDULE_FAILED | DATE=" + eventDate + " | KIND=" + kind + " | " + failure);
             }
+        }
+    }
+
+    private static void cancelLegacy(Context app, LocalDate date) {
+        AlarmManager manager = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
+        if (manager == null) return;
+        Intent oldIntent = new Intent(app, KhmerObservanceReminder.class);
+        oldIntent.setAction(ACTION_REMIND);
+        oldIntent.setData(Uri.parse("talkingclock://khmer-observance/" + date));
+        int flags = PendingIntent.FLAG_NO_CREATE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent old = PendingIntent.getBroadcast(app,
+                FIRST_REQUEST_CODE + Math.floorMod(date.hashCode(), 100000), oldIntent, flags);
+        if (old != null) {
+            manager.cancel(old);
+            old.cancel();
         }
     }
 
