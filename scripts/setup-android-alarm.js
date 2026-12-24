@@ -54,7 +54,7 @@ if (fs.existsSync(srcMainActivityPath)) {
 const javaDir = path.join(javaRoot, "com", "kula", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
 
-for (const file of ["ClockAlarmReceiver.java", "WelcomeSpeech.java", "VolumeShortcutAccessibilityService.java"]) {
+for (const file of ["ClockAlarmReceiver.java", "KhmerObservanceReminder.java", "WelcomeSpeech.java", "VolumeShortcutAccessibilityService.java"]) {
   const srcJava = path.join("android-native", file);
   if (fs.existsSync(srcJava)) {
     fs.copyFileSync(srcJava, path.join(javaDir, file));
@@ -148,6 +148,16 @@ if (fs.existsSync(manifestPath)) {
         </receiver>
 `;
     manifest = manifest.replace("</application>", `${receiver}\n    </application>`);
+  }
+
+  if (!manifest.includes(`${pkgName}.KhmerObservanceReminder`)) {
+    const receiver = `
+        <receiver
+            android:name="${pkgName}.KhmerObservanceReminder"
+            android:enabled="true"
+            android:exported="false" />
+`;
+    manifest = manifest.replace("</application>", `${receiver}\\n    </application>`);
   }
 
   fs.writeFileSync(manifestPath, manifest, "utf8");
