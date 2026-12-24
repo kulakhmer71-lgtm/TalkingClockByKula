@@ -10,14 +10,28 @@ This source set is copied into the Android application by `scripts/setup-android
 - Includes leap-month and leap-day calculations from the upstream implementation.
 - Retains the upstream MIT attribution in `NOTICE.md`.
 
-## Public holidays
+## Holiday categories
 
-The bundled official public-holiday table currently covers **Cambodia's 2026 schedule only**, based on Sub-Decree No. 167 and the published annual schedule. Other years intentionally return no official-holiday label until their official calendar data is added and checked. Do not copy a year's dates forward into another year.
+The calendar screen has separate filters for:
+1. Cambodian national public holidays.
+2. Buddhist holy days and observances, including Meak Bochea, Visak Bochea, Asalha Puja, the start/end of Buddhist Lent, Kan Ben/Pchum Ben observances, and the Kathina season.
+3. International observances and popular cultural celebrations, such as New Year's Day, Chinese Lunar New Year, Valentine's Day, World Health Day, Earth Day, World Environment Day, Halloween, and Christmas.
+
+The daily list also identifies the recurring Khmer lunar Sil days. These are religious observance days, not national public holidays.
+
+## Data coverage and accuracy
+
+- Cambodian official public-holiday dates are explicitly entered for **2026 and 2027**. The 2027 schedule follows Sub-Decree No. 198 ANKr.BK. Dates must not be copied forward to later years.
+- Buddhist festival dates and seasonal ranges are separately categorized for 2026 and 2027. Movable religious dates should be checked against the official Khmer calendar and local pagoda announcements before being treated as ceremonial instructions.
+- The international list is a curated set of widely recognized observances and popular cultural dates, not an exhaustive list of every country's national day, every religion's festival, or every local community event.
+- Chinese Lunar New Year is explicitly listed for 2026 and 2027 only. Other movable dates are not extrapolated.
+- A blank category for a future year means the date has not yet been verified and added; it does not mean no holiday exists that year.
+- International observances are informational and are not represented as Cambodian public holidays unless they also appear in the national category.
 
 ## Validation
 
-`KhmerCalendarEngineSelfTest` checks two reference dates and a Sil-day classification. These automated checks are a first validation layer, not a substitute for checking the full lunar calendar against an authoritative Khmer calendar across leap years and month boundaries.
+`KhmerCalendarEngineSelfTest` checks lunar reference dates and representative national, Buddhist, and international events for 2026–2027. Automated checks are a first validation layer, not a substitute for comparing the full lunar calendar against an authoritative Khmer calendar across leap years and month boundaries.
 
 ## User interface
 
-The Khmer Calendar screen shows a month at a time in a TalkBack-friendly vertical date list. Each date can be opened for details and read aloud using the app's existing TTS player. The month navigation and date conversion use the Cambodia time zone.
+The Khmer Calendar screen shows a month at a time in a TalkBack-friendly vertical date list. Users can filter All dates, Cambodian national public holidays, Buddhist holidays/observances, or international observances/cultural celebrations. Each date can be opened for details and read aloud using the app's existing TTS player. The month navigation and date conversion use the Cambodia time zone.
