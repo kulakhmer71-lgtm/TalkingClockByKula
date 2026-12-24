@@ -1391,6 +1391,7 @@ public class MainActivity extends BridgeActivity {
         lblThemeMode = fTheme.label;
         btnThemeMode = fTheme.button;
 
+        addSettingsSection(settingsBody, "Speech and Voice", "ការនិយាយ និងសំឡេង");
         SelectorField fFmt = addSettingBox(settingsBody);
         lblFormat = fFmt.label;
         btnFormat = fFmt.button;
@@ -1399,11 +1400,6 @@ public class MainActivity extends BridgeActivity {
         lblSpeechStyle = fStyle.label;
         btnSpeechStyle = fStyle.button;
 
-        SelectorField fInt = addSettingBox(settingsBody);
-        lblInterval = fInt.label;
-        btnInterval = fInt.button;
-
-        addSettingsSection(settingsBody, "Speech and Voice", "ការនិយាយ និងសំឡេង");
         SelectorField fVoice = addSettingBox(settingsBody);
         lblVoice = fVoice.label;
         btnVoice = fVoice.button;
@@ -1428,6 +1424,10 @@ public class MainActivity extends BridgeActivity {
         btnTtsSpeechRate = fTtsRate.button;
 
         addSettingsSection(settingsBody, "Reminders and Alerts", "ការរំលឹក និងការជូនដំណឹង");
+        SelectorField fVibrate = addSettingBox(settingsBody);
+        lblVibrate = fVibrate.label;
+        btnVibrate = fVibrate.button;
+
         customRemindersBox = createGroupBox(settingsBody);
         customRemindersBox.setVisibility(View.VISIBLE);
         lblCustomReminders = new TextView(this);
@@ -1489,14 +1489,6 @@ public class MainActivity extends BridgeActivity {
         lblBackgroundMode = fBackground.label;
         btnBackgroundMode = fBackground.button;
 
-        SelectorField fVolStream = addSettingBox(settingsBody);
-        lblVolumeStream = fVolStream.label;
-        btnVolumeStream = fVolStream.button;
-
-        SelectorField fVibrate = addSettingBox(settingsBody);
-        lblVibrate = fVibrate.label;
-        btnVibrate = fVibrate.button;
-
         addSettingsSection(settingsBody, "Volume Button Shortcuts", "ផ្លូវកាត់ប៊ូតុងបង្កើន/បន្ថយសំឡេង");
         SelectorField fVolUpAction = addSettingBox(settingsBody);
         lblVolumeUpAction = fVolUpAction.label;
@@ -1512,6 +1504,10 @@ public class MainActivity extends BridgeActivity {
         btnVolumeDownCount = fVolDownCount.button;
 
         addSettingsSection(settingsBody, "Date and Schedule", "កាលបរិច្ឆេទ និងកាលវិភាគ");
+        SelectorField fInt = addSettingBox(settingsBody);
+        lblInterval = fInt.label;
+        btnInterval = fInt.button;
+
         SelectorField fDateMode = addSettingBox(settingsBody);
         lblDateMode = fDateMode.label;
         btnDateMode = fDateMode.button;
@@ -1575,6 +1571,10 @@ public class MainActivity extends BridgeActivity {
         currentSettingsSection.addView(customHoursBox, pairParams);
 
         addSettingsSection(settingsBody, "Sounds and Alarm", "សំឡេង និងម៉ោងរោទ៍");
+        SelectorField fVolStream = addSettingBox(settingsBody);
+        lblVolumeStream = fVolStream.label;
+        btnVolumeStream = fVolStream.button;
+
         SelectorField fPreChime = addSettingBox(settingsBody);
         lblPreChime = fPreChime.label;
         btnPreChime = fPreChime.button;
@@ -1715,7 +1715,6 @@ public class MainActivity extends BridgeActivity {
         heading.setElevation(dp(2));
         heading.setFocusable(true);
         heading.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
         heading.setClickable(true);
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
