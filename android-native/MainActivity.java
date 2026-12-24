@@ -1842,7 +1842,7 @@ public class MainActivity extends BridgeActivity {
             else if ("Appearance and Welcome".equals(pair[0])) sectionIcon = "🎨";
             else if ("Speech and Voice".equals(pair[0])) sectionIcon = "🔊";
             else if ("Reminders".equals(pair[0])) sectionIcon = "🔔";
-            else if ("Background and Permissions".equals(pair[0])) sectionIcon = "♿";
+            else if ("Background and Permissions".equals(pair[0])) sectionIcon = "🔐";
             else if ("Volume Button Shortcuts".equals(pair[0])) sectionIcon = "🔉";
             else if ("Date and Schedule".equals(pair[0])) sectionIcon = "📅";
             else if ("Audio and Alarm".equals(pair[0])) sectionIcon = "⏰";
