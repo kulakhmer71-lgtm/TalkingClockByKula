@@ -30,9 +30,24 @@ public final class KhmerCalendarEngineSelfTest {
         if (!"ថ្ងៃសីលធំ".equals(KhmerCalendarEngine.getSilDayName("១៥ កើត"))) throw new AssertionError("Full-moon Sil label failed.");
         if (!"ថ្ងៃសីលធំ".equals(KhmerCalendarEngine.getSilDayName("១៤ រោច"))) throw new AssertionError("Last waning Sil label failed.");
 
+        assertLunar(LocalDate.of(2028, 2, 10), "១៥ កើត", "មាឃ");
+        assertLunar(LocalDate.of(2028, 5, 8), "១៥ កើត", "ពិសាខ");
+        assertLunar(LocalDate.of(2029, 1, 29), "១៥ កើត", "មាឃ");
+        assertLunar(LocalDate.of(2029, 4, 27), "១៥ កើត", "ពិសាខ");
+        assertLunar(LocalDate.of(2030, 2, 17), "១៥ កើត", "មាឃ");
+        assertLunar(LocalDate.of(2030, 5, 16), "១៥ កើត", "ពិសាខ");
+
         KhmerCalendarEngine.DateInfo today = KhmerCalendarEngine.fromDate(LocalDate.of(2026, 12, 24));
         if (!today.silDay) throw new AssertionError("2026-12-24 must be detected as a Sil day.");
         System.out.println("Khmer calendar and holiday category checks passed: " + today.toKhmerText());
+    }
+
+    private static void assertLunar(LocalDate date, String expectedDay, String expectedMonth) {
+        KhmerCalendarEngine.DateInfo info = KhmerCalendarEngine.fromDate(date);
+        if (!expectedDay.equals(info.lunarDay) || !expectedMonth.equals(info.lunarMonth)) {
+            throw new AssertionError("Unexpected Khmer lunar date on " + date + ": "
+                    + info.lunarDay + " " + info.lunarMonth);
+        }
     }
 
     private static void assertCategory(LocalDate date, String category, String name) {
