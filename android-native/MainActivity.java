@@ -1256,7 +1256,13 @@ public class MainActivity extends BridgeActivity {
         int brandLogoId = getResources().getIdentifier("kula_clock_logo", "drawable", getPackageName());
         if (brandLogoId != 0) brandLogo.setImageResource(brandLogoId);
         brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        brandLogo.setContentDescription(s("Kula Time Assistant logo", "រូបសញ្ញានាឡិកានិយាយ"));
+        // Decorative logo only: keep it out of TalkBack navigation.
+        brandLogo.setContentDescription(null);
+        brandLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        brandLogo.setFocusable(false);
+        brandLogo.setFocusableInTouchMode(false);
+        brandLogo.setClickable(false);
+        brandLogo.setLongClickable(false);
         LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(48), dp(48));
         logoLp.rightMargin = dp(12);
         topBar.addView(brandLogo, logoLp);
@@ -1359,26 +1365,35 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
         speakNowBtn.setBackground(makeGradientBg(goldCol, Color.parseColor("#E9A94F"), Color.TRANSPARENT, 22));
         speakNowBtn.setElevation(dp(4));
-        speakNowBtn.setMinHeight(dp(88));
+        speakNowBtn.setMinHeight(dp(100));
+        speakNowBtn.setGravity(Gravity.CENTER);
+        speakNowBtn.setFocusable(true);
+        speakNowBtn.setClickable(true);
+        speakNowBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         speakNowBtn.setVisibility(View.VISIBLE);
-        mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams speakTimeLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
-        ));
+        );
+        mainScreen.addView(speakNowBtn, speakTimeLp);
 
         speakDateBtn = new Button(this);
         speakDateBtn.setAllCaps(false);
         speakDateBtn.setTextColor(Color.WHITE);
-        speakDateBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        speakDateBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         speakDateBtn.setTypeface(null, Typeface.BOLD);
-        speakDateBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
-        speakDateBtn.setBackground(makeGradientBg(btnBg, Color.parseColor("#24556A"), Color.parseColor("#4B8A91"), 18));
-        speakDateBtn.setElevation(dp(2));
-        speakDateBtn.setMinHeight(dp(60));
+        speakDateBtn.setGravity(Gravity.CENTER);
+        speakDateBtn.setPadding(dp(16), dp(16), dp(16), dp(16));
+        speakDateBtn.setBackground(makeGradientBg(Color.parseColor("#14516A"), Color.parseColor("#236F82"), Color.parseColor("#65B8B0"), 22));
+        speakDateBtn.setElevation(dp(3));
+        speakDateBtn.setMinHeight(dp(100));
+        speakDateBtn.setFocusable(true);
+        speakDateBtn.setClickable(true);
+        speakDateBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         speakDateBtn.setVisibility(View.VISIBLE);
         LinearLayout.LayoutParams speakDateLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
         );
-        speakDateLp.topMargin = dp(10);
+        speakDateLp.topMargin = dp(14);
         mainScreen.addView(speakDateBtn, speakDateLp);
 
         rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
@@ -1421,12 +1436,10 @@ public class MainActivity extends BridgeActivity {
 
         settingsBody.addView(settingsHeader);
 
-        addSettingsSection(settingsBody, "General", "ទូទៅ");
+        addSettingsSection(settingsBody, "App Preferences", "ចំណូលចិត្តកម្មវិធី");
         SelectorField fLang = addSettingBox(settingsBody);
         lblLanguage = fLang.label;
         btnLanguage = fLang.button;
-
-        addSettingsSection(settingsBody, "Welcome and Appearance", "ការស្វាគមន៍ និងរូបរាងកម្មវិធី");
         SelectorField fWelcome = addSettingBox(settingsBody);
         lblWelcomeSpeech = fWelcome.label;
         btnWelcomeSpeech = fWelcome.button;
@@ -1469,11 +1482,7 @@ public class MainActivity extends BridgeActivity {
         lblTtsSpeechRate = fTtsRate.label;
         btnTtsSpeechRate = fTtsRate.button;
 
-        addSettingsSection(settingsBody, "Reminders and Alerts", "ការរំលឹក និងការជូនដំណឹង");
-        SelectorField fVibrate = addSettingBox(settingsBody);
-        lblVibrate = fVibrate.label;
-        btnVibrate = fVibrate.button;
-
+        addSettingsSection(settingsBody, "Reminders", "ការរំលឹក");
         customRemindersBox = createGroupBox(settingsBody);
         customRemindersBox.setVisibility(View.VISIBLE);
         lblCustomReminders = new TextView(this);
@@ -1526,7 +1535,7 @@ public class MainActivity extends BridgeActivity {
         addBatLp.topMargin = dp(8);
         batteryRemindersBox.addView(btnAddBatteryReminder, addBatLp);
 
-        addSettingsSection(settingsBody, "Background and Accessibility", "ផ្ទៃខាងក្រោយ និងភាពងាយស្រួលប្រើ");
+        addSettingsSection(settingsBody, "Background and Permissions", "ផ្ទៃខាងក្រោយ និងសិទ្ធិអនុញ្ញាត");
         SelectorField fPermHelper = addSettingBox(settingsBody);
         lblPermissionHelper = fPermHelper.label;
         btnPermissionHelper = fPermHelper.button;
@@ -1616,7 +1625,11 @@ public class MainActivity extends BridgeActivity {
 
         currentSettingsSection.addView(customHoursBox, pairParams);
 
-        addSettingsSection(settingsBody, "Sounds and Alarm", "សំឡេង និងម៉ោងរោទ៍");
+        addSettingsSection(settingsBody, "Audio and Alarm", "សំឡេង និងម៉ោងរោទ៍");
+        SelectorField fVibrate = addSettingBox(settingsBody);
+        lblVibrate = fVibrate.label;
+        btnVibrate = fVibrate.button;
+
         SelectorField fVolStream = addSettingBox(settingsBody);
         lblVolumeStream = fVolStream.label;
         btnVolumeStream = fVolStream.button;
@@ -1685,7 +1698,7 @@ public class MainActivity extends BridgeActivity {
         testBeatParams.topMargin = dp(10);
         alarmGroupCard.addView(testBeatBtn, testBeatParams);
 
-        addSettingsSection(settingsBody, "Support and About", "ជំនួយ និងអំពីកម្មវិធី");
+        addSettingsSection(settingsBody, "Help and About", "ជំនួយ និងអំពីកម្មវិធី");
         SelectorField fDiagnostic = addSettingBox(settingsBody);
         lblDiagnosticLog = fDiagnostic.label;
         btnDiagnosticLog = fDiagnostic.button;
@@ -1838,15 +1851,14 @@ public class MainActivity extends BridgeActivity {
             String[] pair = settingsSectionTitles.get(i);
             String title = s(pair[0], pair[1]);
             String sectionIcon = "•";
-            if ("General".equals(pair[0])) sectionIcon = "⚙";
-            else if ("Welcome and Appearance".equals(pair[0])) sectionIcon = "🎨";
+            if ("App Preferences".equals(pair[0])) sectionIcon = "⚙️";
             else if ("Speech and Voice".equals(pair[0])) sectionIcon = "🔊";
-            else if ("Reminders and Alerts".equals(pair[0])) sectionIcon = "🔔";
-            else if ("Background and Accessibility".equals(pair[0])) sectionIcon = "♿";
+            else if ("Reminders".equals(pair[0])) sectionIcon = "🔔";
+            else if ("Background and Permissions".equals(pair[0])) sectionIcon = "🔐";
             else if ("Volume Button Shortcuts".equals(pair[0])) sectionIcon = "🔉";
             else if ("Date and Schedule".equals(pair[0])) sectionIcon = "📅";
-            else if ("Sounds and Alarm".equals(pair[0])) sectionIcon = "⏰";
-            else if ("Support and About".equals(pair[0])) sectionIcon = "✦";
+            else if ("Audio and Alarm".equals(pair[0])) sectionIcon = "⏰";
+            else if ("Help and About".equals(pair[0])) sectionIcon = "✦";
             settingsSectionHeaders.get(i).setText(sectionIcon + "   " + title);
             settingsSectionHeaders.get(i).setContentDescription(title);
         }
