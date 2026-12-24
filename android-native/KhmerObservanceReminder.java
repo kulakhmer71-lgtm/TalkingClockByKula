@@ -68,10 +68,14 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
             if (isDayBeforeEnabled(app)) {
                 scheduleOne(app, date, "before", date.minusDays(1), getDayBeforeHour(app), getDayBeforeMinute(app));
                 count++;
+            } else {
+                cancelOne(app, date, "before");
             }
             if (isEventDayEnabled(app)) {
                 scheduleOne(app, date, "today", date, getEventDayHour(app), getEventDayMinute(app));
                 count++;
+            } else {
+                cancelOne(app, date, "today");
             }
         }
         ClockAlarmReceiver.addDiagnostic(app, "SOURCE=KHMER_OBSERVANCE_REMINDER | SCHEDULED_ALARMS=" + count
@@ -82,10 +86,12 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
 
     private static void scheduleOne(Context app, LocalDate eventDate, String kind,
                                     LocalDate reminderDate, int hour, int minute) {
+        if (prefs(app).getBoolean("fired_" + kind + "_" + eventDate, false)) return;
         long triggerAt = reminderDate.atTime(hour, minute).atZone(KhmerCalendarEngine.CAMBODIA_ZONE)
                 .toInstant().toEpochMilli();
         long now = System.currentTimeMillis();
-        if (triggerAt <= now && reminderDate.equals(LocalDate.now(KhmerCalendarEngine.CAMBODIA_ZONE))) {
+        if (triggerAt <= now && reminderDate.equals(LocalDate.now(KhmerCalendarEngine.CAMBODIA_ZONE))
+                && "before".equals(kind)) {
             triggerAt = now + 60_000L;
         }
         if (triggerAt <= now) return;
@@ -113,6 +119,11 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
         }
     }
 
+    private static void cancelOne(Context app, LocalDate date, String kind) {
+        AlarmManager manager = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
+        if (manager != null) manager.cancel(pendingIntent(app, date, kind));
+    }
+
     private static PendingIntent pendingIntent(Context app, LocalDate date, String kind) {
         Intent intent = new Intent(app, KhmerObservanceReminder.class);
         intent.setAction(ACTION_REMIND);
@@ -134,6 +145,9 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
         String kind = intent.getStringExtra(EXTRA_KIND);
         try {
             LocalDate eventDate = LocalDate.parse(rawDate);
+            if ("before".equals(kind) || "today".equals(kind)) {
+                prefs(app).edit().putBoolean("fired_" + kind + "_" + eventDate, true).apply();
+            }
             KhmerCalendarEngine.DateInfo info = KhmerCalendarEngine.fromDate(eventDate);
             String body = buildBody(info);
             if (!body.isEmpty()) showNotification(app, eventDate, kind, body);
