@@ -10,6 +10,7 @@ on:
       - feature/volume-key-shortcuts-test # isolated volume shortcut verification build
       - chore/kula-time-assistant-rebrand # app-wide branding verification build
       - test/audio-performance-safety # isolated audio performance safety build
+      - feature/khmer-calendar-test # isolated Khmer calendar verification build
 
 jobs:
   build-apk:
