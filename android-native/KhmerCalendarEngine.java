@@ -24,7 +24,11 @@ public final class KhmerCalendarEngine {
         String lunarDay = lunar.getDayOfMonth();
         int dayNumber = parseKhmerNumber(lunarDay);
         boolean waxing = lunarDay.contains("កើត");
-        boolean silDay = (waxing && dayNumber == 15) || (!waxing && dayNumber >= 14) || (dayNumber == 8 && (lunarDay.contains("កើត") || lunarDay.contains("រោច")));
+        boolean waning = lunarDay.contains("រោច");
+        String nextLunarMonth = KhmerDate.LunarDate(date.plusDays(1)).getMonth();
+        boolean lastWaningDay = waning && (dayNumber == 15 || !lunar.getMonth().equals(nextLunarMonth));
+        boolean silDay = (waxing && dayNumber == 15) || lastWaningDay
+                || (dayNumber == 8 && (waxing || waning));
         List<HolidayInfo> holidays = getHolidays(date);
         return new DateInfo(date, lunar.getDayOfWeek(), lunarDay, lunar.getMonth(),
                 lunar.getZodiacYear(), lunar.getEra(), lunar.getBeYear(), silDay, holidays);
@@ -132,9 +136,11 @@ public final class KhmerCalendarEngine {
                 && waning && dayNumber == 1) {
             add(out, CATEGORY_BUDDHIST, "ចូលព្រះវស្សា", "Beginning of Buddhist Lent");
         }
+        boolean lastWaningDay = waning && (dayNumber == 15
+                || !lunarMonth.equals(KhmerDate.LunarDate(d.plusDays(1)).getMonth()));
         if ("ភទ្របទ".equals(lunarMonth) && waning && dayNumber >= 1) {
             add(out, CATEGORY_BUDDHIST, "បុណ្យកាន់បិណ្ឌ", "Kan Ben observance");
-            if (dayNumber >= 14) {
+            if (lastWaningDay) {
                 add(out, CATEGORY_BUDDHIST, "បុណ្យភ្ជុំបិណ្ឌ", "Pchum Ben");
             }
         }
