@@ -1359,26 +1359,35 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
         speakNowBtn.setBackground(makeGradientBg(goldCol, Color.parseColor("#E9A94F"), Color.TRANSPARENT, 22));
         speakNowBtn.setElevation(dp(4));
-        speakNowBtn.setMinHeight(dp(88));
+        speakNowBtn.setMinHeight(dp(100));
+        speakNowBtn.setGravity(Gravity.CENTER);
+        speakNowBtn.setFocusable(true);
+        speakNowBtn.setClickable(true);
+        speakNowBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         speakNowBtn.setVisibility(View.VISIBLE);
-        mainScreen.addView(speakNowBtn, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams speakTimeLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
-        ));
+        );
+        mainScreen.addView(speakNowBtn, speakTimeLp);
 
         speakDateBtn = new Button(this);
         speakDateBtn.setAllCaps(false);
         speakDateBtn.setTextColor(Color.WHITE);
-        speakDateBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        speakDateBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         speakDateBtn.setTypeface(null, Typeface.BOLD);
-        speakDateBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
-        speakDateBtn.setBackground(makeGradientBg(btnBg, Color.parseColor("#24556A"), Color.parseColor("#4B8A91"), 18));
-        speakDateBtn.setElevation(dp(2));
-        speakDateBtn.setMinHeight(dp(60));
+        speakDateBtn.setGravity(Gravity.CENTER);
+        speakDateBtn.setPadding(dp(16), dp(16), dp(16), dp(16));
+        speakDateBtn.setBackground(makeGradientBg(Color.parseColor("#14516A"), Color.parseColor("#236F82"), Color.parseColor("#65B8B0"), 22));
+        speakDateBtn.setElevation(dp(3));
+        speakDateBtn.setMinHeight(dp(100));
+        speakDateBtn.setFocusable(true);
+        speakDateBtn.setClickable(true);
+        speakDateBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         speakDateBtn.setVisibility(View.VISIBLE);
         LinearLayout.LayoutParams speakDateLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(100)
         );
-        speakDateLp.topMargin = dp(10);
+        speakDateLp.topMargin = dp(14);
         mainScreen.addView(speakDateBtn, speakDateLp);
 
         rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
@@ -1421,12 +1430,10 @@ public class MainActivity extends BridgeActivity {
 
         settingsBody.addView(settingsHeader);
 
-        addSettingsSection(settingsBody, "General", "ទូទៅ");
+        addSettingsSection(settingsBody, "App Preferences", "ចំណូលចិត្តកម្មវិធី");
         SelectorField fLang = addSettingBox(settingsBody);
         lblLanguage = fLang.label;
         btnLanguage = fLang.button;
-
-        addSettingsSection(settingsBody, "Appearance and Welcome", "រូបរាង និងការស្វាគមន៍");
         SelectorField fWelcome = addSettingBox(settingsBody);
         lblWelcomeSpeech = fWelcome.label;
         btnWelcomeSpeech = fWelcome.button;
@@ -1470,10 +1477,6 @@ public class MainActivity extends BridgeActivity {
         btnTtsSpeechRate = fTtsRate.button;
 
         addSettingsSection(settingsBody, "Reminders", "ការរំលឹក");
-        SelectorField fVibrate = addSettingBox(settingsBody);
-        lblVibrate = fVibrate.label;
-        btnVibrate = fVibrate.button;
-
         customRemindersBox = createGroupBox(settingsBody);
         customRemindersBox.setVisibility(View.VISIBLE);
         lblCustomReminders = new TextView(this);
@@ -1617,6 +1620,10 @@ public class MainActivity extends BridgeActivity {
         currentSettingsSection.addView(customHoursBox, pairParams);
 
         addSettingsSection(settingsBody, "Audio and Alarm", "សំឡេង និងម៉ោងរោទ៍");
+        SelectorField fVibrate = addSettingBox(settingsBody);
+        lblVibrate = fVibrate.label;
+        btnVibrate = fVibrate.button;
+
         SelectorField fVolStream = addSettingBox(settingsBody);
         lblVolumeStream = fVolStream.label;
         btnVolumeStream = fVolStream.button;
@@ -1838,8 +1845,7 @@ public class MainActivity extends BridgeActivity {
             String[] pair = settingsSectionTitles.get(i);
             String title = s(pair[0], pair[1]);
             String sectionIcon = "•";
-            if ("General".equals(pair[0])) sectionIcon = "⚙";
-            else if ("Appearance and Welcome".equals(pair[0])) sectionIcon = "🎨";
+            if ("App Preferences".equals(pair[0])) sectionIcon = "⚙️";
             else if ("Speech and Voice".equals(pair[0])) sectionIcon = "🔊";
             else if ("Reminders".equals(pair[0])) sectionIcon = "🔔";
             else if ("Background and Permissions".equals(pair[0])) sectionIcon = "🔐";
