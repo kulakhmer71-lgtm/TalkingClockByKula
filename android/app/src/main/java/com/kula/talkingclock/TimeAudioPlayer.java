@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -1646,7 +1647,18 @@ public class TimeAudioPlayer {
             afd.close();
         }
         mp.setVolume(1.0f, 1.0f);
+        // Keep the existing synchronous preparation behavior for this safe
+        // diagnostic build, but measure it so we can prove whether it is
+        // contributing to UI/TalkBack delays before changing playback threading.
+        long prepareStartedAt = SystemClock.elapsedRealtime();
         mp.prepare();
+        long prepareDurationMs = SystemClock.elapsedRealtime() - prepareStartedAt;
+        if (prepareDurationMs >= 100L) {
+            String warning = "SLOW MEDIA PREPARE durationMs=" + prepareDurationMs
+                    + " asset=" + assetPath;
+            Log.w(TAG, warning);
+            reportDiagnostic(warning, false);
+        }
     }
 
     private void linkNextMediaPlayerSafely(MediaPlayer current, MediaPlayer next) {
