@@ -116,7 +116,10 @@ jobs:
       - name: Verify injected native alarm sources
         run: |
           test -s android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
+          test -s android/app/src/main/java/com/kula/talkingclock/KhmerObservanceReminder.java
           test -s android/app/src/main/java/com/kula/talkingclock/WelcomeSpeech.java
+          grep -q "KhmerObservanceReminder" android/app/src/main/AndroidManifest.xml
+          grep -q "KHMER_OBSERVANCE_REMINDER" android/app/src/main/java/com/kula/talkingclock/KhmerObservanceReminder.java
           grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
           grep -q "KEY_BACKGROUND_ENABLED" android/app/src/main/java/com/kula/talkingclock/MainActivity.java
           grep -q "setAndAllowWhileIdle" android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java
