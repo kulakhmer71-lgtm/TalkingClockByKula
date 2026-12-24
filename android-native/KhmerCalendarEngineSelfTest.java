@@ -7,21 +7,27 @@ public final class KhmerCalendarEngineSelfTest {
 
     public static void main(String[] args) {
         if (!KhmerCalendarEngine.passesReferenceChecks()) {
-            KhmerCalendarEngine.DateInfo currentReference =
-                    KhmerCalendarEngine.fromDate(LocalDate.of(2026, 12, 24));
-            KhmerCalendarEngine.DateInfo historicalReference =
-                    KhmerCalendarEngine.fromDate(LocalDate.of(2024, 4, 13));
-            throw new AssertionError(
-                    "Khmer lunar calendar reference mismatch. 2026-12-24="
-                            + currentReference.toKhmerText()
-                            + "; 2024-04-13=" + historicalReference.toKhmerText()
-            );
+            throw new AssertionError("Khmer lunar calendar or categorized holiday reference checks failed.");
         }
-        KhmerCalendarEngine.DateInfo today =
-                KhmerCalendarEngine.fromDate(LocalDate.of(2026, 12, 24));
-        if (!today.silDay) {
-            throw new AssertionError("2026-12-24 must be detected as a Sil day.");
+
+        assertCategory(LocalDate.of(2027, 1, 7), KhmerCalendarEngine.CATEGORY_NATIONAL, "ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍");
+        assertCategory(LocalDate.of(2027, 2, 21), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យមាឃបូជា");
+        assertCategory(LocalDate.of(2027, 5, 20), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យវិសាខបូជា");
+        assertCategory(LocalDate.of(2027, 7, 19), KhmerCalendarEngine.CATEGORY_BUDDHIST, "ចូលព្រះវស្សា");
+        assertCategory(LocalDate.of(2027, 9, 30), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ");
+        assertCategory(LocalDate.of(2027, 10, 20), KhmerCalendarEngine.CATEGORY_BUDDHIST, "រដូវបុណ្យកឋិន");
+        assertCategory(LocalDate.of(2027, 2, 6), KhmerCalendarEngine.CATEGORY_INTERNATIONAL, "បុណ្យចូលឆ្នាំចិន");
+        assertCategory(LocalDate.of(2027, 12, 25), KhmerCalendarEngine.CATEGORY_INTERNATIONAL, "បុណ្យណូអែល");
+
+        KhmerCalendarEngine.DateInfo today = KhmerCalendarEngine.fromDate(LocalDate.of(2026, 12, 24));
+        if (!today.silDay) throw new AssertionError("2026-12-24 must be detected as a Sil day.");
+        System.out.println("Khmer calendar and holiday category checks passed: " + today.toKhmerText());
+    }
+
+    private static void assertCategory(LocalDate date, String category, String name) {
+        for (KhmerCalendarEngine.HolidayInfo holiday : KhmerCalendarEngine.getHolidays(date)) {
+            if (category.equals(holiday.category) && name.equals(holiday.khmerName)) return;
         }
-        System.out.println("Khmer calendar reference checks passed: " + today.toKhmerText());
+        throw new AssertionError("Missing " + category + " holiday " + name + " on " + date);
     }
 }
