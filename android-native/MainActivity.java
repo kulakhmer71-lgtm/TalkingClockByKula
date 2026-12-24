@@ -47,6 +47,8 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -168,6 +170,7 @@ public class MainActivity extends BridgeActivity {
     private TextView statusDisplayText;
     private Button speakNowBtn;
     private Button speakDateBtn;
+    private Button khmerCalendarBtn;
 
     private TextView settingsTitleText;
     private Button backBtn;
@@ -424,6 +427,7 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(statusDisplayText, false);
         applyTextViewTypeface(speakNowBtn, true);
         applyTextViewTypeface(speakDateBtn, true);
+        applyTextViewTypeface(khmerCalendarBtn, true);
 
         applyTextViewTypeface(settingsTitleText, true);
         applyTextViewTypeface(backBtn, true);
@@ -1395,6 +1399,25 @@ public class MainActivity extends BridgeActivity {
         );
         speakDateLp.topMargin = dp(14);
         mainScreen.addView(speakDateBtn, speakDateLp);
+
+        khmerCalendarBtn = new Button(this);
+        khmerCalendarBtn.setAllCaps(false);
+        khmerCalendarBtn.setTextColor(Color.WHITE);
+        khmerCalendarBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        khmerCalendarBtn.setTypeface(null, Typeface.BOLD);
+        khmerCalendarBtn.setGravity(Gravity.CENTER);
+        khmerCalendarBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
+        khmerCalendarBtn.setBackground(makeGradientBg(Color.parseColor("#24523F"), Color.parseColor("#32785B"), Color.parseColor("#77B88A"), 22));
+        khmerCalendarBtn.setElevation(dp(3));
+        khmerCalendarBtn.setMinHeight(dp(84));
+        khmerCalendarBtn.setFocusable(true);
+        khmerCalendarBtn.setClickable(true);
+        khmerCalendarBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LinearLayout.LayoutParams khmerCalendarLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(84)
+        );
+        khmerCalendarLp.topMargin = dp(14);
+        mainScreen.addView(khmerCalendarBtn, khmerCalendarLp);
 
         rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -2649,6 +2672,8 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setContentDescription(s("Announce the current time", "ប្រកាសម៉ោងបច្ចុប្បន្ន"));
         speakDateBtn.setText(s("ANNOUNCE DATE", "ប្រាប់ថ្ងៃខែឆ្នាំ"));
         speakDateBtn.setContentDescription(s("Announce the current date", "ប្រកាសថ្ងៃខែឆ្នាំបច្ចុប្បន្ន"));
+        khmerCalendarBtn.setText(s("KHMER CALENDAR", "ប្រតិទិនខ្មែរ"));
+        khmerCalendarBtn.setContentDescription(s("Open Khmer lunar calendar", "បើកប្រតិទិនចន្ទគតិខ្មែរ"));
         testChimeBtn.setText(s("Test Chime", "សាកល្បងសំឡេងជួង"));
         testChimeBtn.setContentDescription(s("Play a test chime", "ចាក់សំឡេងជួងសាកល្បង"));
         testBeatBtn.setText(s("Test Alarm", "សាកល្បងសំឡេងម៉ោងរោទ៍"));
@@ -3145,6 +3170,7 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setOnClickListener(v -> announceCurrentTime(chimeEnabled));
 
         speakDateBtn.setOnClickListener(v -> announceCurrentDate());
+        khmerCalendarBtn.setOnClickListener(v -> showKhmerCalendarDialog());
 
         testChimeBtn.setOnClickListener(v -> {
             stopPlayback();
@@ -3390,6 +3416,24 @@ public class MainActivity extends BridgeActivity {
                 runOnUiThread(this::updateStatusText);
             });
         }
+    }
+
+    private void showKhmerCalendarDialog() {
+        LocalDate today = LocalDate.now(KhmerCalendarEngine.CAMBODIA_ZONE);
+        KhmerCalendarEngine.DateInfo info = KhmerCalendarEngine.fromDate(today);
+        Locale dateLocale = isKm() ? new Locale("km", "KH") : Locale.US;
+        String solarDate = today.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", dateLocale));
+        StringBuilder details = new StringBuilder();
+        details.append(solarDate).append("\n").append(info.toKhmerText());
+        if (info.silDay) details.append("\n").append(s("Buddhist holy day: Sil Day", "ថ្ងៃសីល"));
+        if (!info.officialHoliday.isEmpty()) {
+            details.append("\n").append(s("Public holiday: ", "ថ្ងៃឈប់សម្រាកជាតិ៖ ")).append(info.officialHoliday);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(s("Khmer Lunar Calendar", "ប្រតិទិនចន្ទគតិខ្មែរ"))
+                .setMessage(details.toString())
+                .setPositiveButton(s("Close", "បិទ"), null)
+                .show();
     }
 
     private void announceCurrentDate() {
