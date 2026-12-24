@@ -3529,7 +3529,17 @@ public class MainActivity extends BridgeActivity {
                 dayRow.setOnClickListener(v -> new AlertDialog.Builder(this)
                         .setTitle(s("Date details", "ព័ត៌មានថ្ងៃ"))
                         .setMessage(accessible)
-                        .setPositiveButton(s("Close", "បិទ"), null)
+                        .setNegativeButton(s("Close", "បិទ"), null)
+                        .setPositiveButton(s("Read aloud", "អានជាសំឡេង"), (detailDialog, which) -> {
+                            if (timeAudioPlayer != null) {
+                                timeAudioPlayer.setDiagnosticContext("KHMER_CALENDAR_SPEECH");
+                                ClockAlarmReceiver.addDiagnostic(this, "SOURCE=KHMER_CALENDAR_SPEECH | DATE=" + date);
+                                timeAudioPlayer.speakCustomReminderText(this, accessible, "km-KH", () ->
+                                        ClockAlarmReceiver.addDiagnostic(this, "SOURCE=KHMER_CALENDAR_SPEECH | COMPLETED"));
+                            } else {
+                                Toast.makeText(this, s("Speech is unavailable", "មិនអាចអានជាសំឡេងបានទេ"), Toast.LENGTH_SHORT).show();
+                            }
+                        })
                         .show());
 
                 LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
