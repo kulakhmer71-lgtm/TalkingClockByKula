@@ -3452,6 +3452,13 @@ public class MainActivity extends BridgeActivity {
         monthNavigation.addView(nextMonth, new LinearLayout.LayoutParams(0, dp(52), 1f));
         content.addView(monthNavigation);
 
+        Button reminderSettingsButton = new Button(this);
+        reminderSettingsButton.setAllCaps(false);
+        reminderSettingsButton.setText(s("Reminder settings", "ការកំណត់ការជូនដំណឹង"));
+        reminderSettingsButton.setContentDescription(reminderSettingsButton.getText());
+        content.addView(reminderSettingsButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+
         Button categoryButton = new Button(this);
         categoryButton.setAllCaps(false);
         categoryButton.setText(s("Holiday category: All", "ប្រភេទថ្ងៃបុណ្យ៖ ទាំងអស់"));
@@ -3582,6 +3589,8 @@ public class MainActivity extends BridgeActivity {
             }
         };
 
+        reminderSettingsButton.setOnClickListener(v -> showKhmerObservanceReminderSettingsDialog());
+
         categoryButton.setOnClickListener(v -> showDialogList(
                 s("Choose holiday category", "ជ្រើសរើសប្រភេទថ្ងៃបុណ្យ"),
                 categoryOptions,
@@ -3609,6 +3618,81 @@ public class MainActivity extends BridgeActivity {
 
         renderMonth.run();
         dialog.show();
+    }
+
+    private void showKhmerObservanceReminderSettingsDialog() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(8), dp(18), dp(8));
+
+        CheckBox beforeEnabled = new CheckBox(this);
+        beforeEnabled.setText(s("Remind me one day before", "ជូនដំណឹងមុនមួយថ្ងៃ"));
+        beforeEnabled.setTextColor(Color.WHITE);
+        beforeEnabled.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        beforeEnabled.setChecked(KhmerObservanceReminder.isDayBeforeEnabled(this));
+        panel.addView(beforeEnabled);
+
+        Button beforeTime = new Button(this);
+        beforeTime.setAllCaps(false);
+        panel.addView(beforeTime, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+
+        CheckBox todayEnabled = new CheckBox(this);
+        todayEnabled.setText(s("Remind me again on the event day", "ជូនដំណឹងម្ដងទៀតនៅថ្ងៃពិធីផ្ទាល់"));
+        todayEnabled.setTextColor(Color.WHITE);
+        todayEnabled.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        todayEnabled.setChecked(KhmerObservanceReminder.isEventDayEnabled(this));
+        LinearLayout.LayoutParams todayParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        todayParams.topMargin = dp(14);
+        panel.addView(todayEnabled, todayParams);
+
+        Button todayTime = new Button(this);
+        todayTime.setAllCaps(false);
+        panel.addView(todayTime, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+
+        TextView soundNote = new TextView(this);
+        soundNote.setText(s("Notification sound: silent for now. Pinpeat sound can be added after you provide the short audio file.",
+                "សំឡេងជូនដំណឹង៖ បច្ចុប្បន្ននៅស្ងាត់សិន។ យើងអាចបន្ថែមភ្លេងពិណពាទ្យបាន បន្ទាប់ពីអ្នកផ្ញើឯកសារសំឡេងខ្លីមក។"));
+        soundNote.setTextColor(Color.LTGRAY);
+        soundNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        soundNote.setPadding(0, dp(12), 0, dp(6));
+        panel.addView(soundNote);
+
+        Runnable refreshLabels = () -> {
+            beforeTime.setText(s("Day-before reminder time: ", "ម៉ោងជូនដំណឹងមុនមួយថ្ងៃ៖ ")
+                    + String.format(Locale.US, "%02d:%02d", KhmerObservanceReminder.getDayBeforeHour(this),
+                    KhmerObservanceReminder.getDayBeforeMinute(this)));
+            todayTime.setText(s("Event-day reminder time: ", "ម៉ោងជូនដំណឹងនៅថ្ងៃពិធី៖ ")
+                    + String.format(Locale.US, "%02d:%02d", KhmerObservanceReminder.getEventDayHour(this),
+                    KhmerObservanceReminder.getEventDayMinute(this)));
+            beforeTime.setEnabled(beforeEnabled.isChecked());
+            todayTime.setEnabled(todayEnabled.isChecked());
+        };
+        beforeEnabled.setOnCheckedChangeListener((button, checked) -> {
+            KhmerObservanceReminder.setDayBefore(this, checked,
+                    KhmerObservanceReminder.getDayBeforeHour(this), KhmerObservanceReminder.getDayBeforeMinute(this));
+            refreshLabels.run();
+        });
+        todayEnabled.setOnCheckedChangeListener((button, checked) -> {
+            KhmerObservanceReminder.setEventDay(this, checked,
+                    KhmerObservanceReminder.getEventDayHour(this), KhmerObservanceReminder.getEventDayMinute(this));
+            refreshLabels.run();
+        });
+        beforeTime.setOnClickListener(v -> new TimePickerDialog(this, (picker, hour, minute) -> {
+            KhmerObservanceReminder.setDayBefore(this, beforeEnabled.isChecked(), hour, minute);
+            refreshLabels.run();
+        }, KhmerObservanceReminder.getDayBeforeHour(this), KhmerObservanceReminder.getDayBeforeMinute(this), true).show());
+        todayTime.setOnClickListener(v -> new TimePickerDialog(this, (picker, hour, minute) -> {
+            KhmerObservanceReminder.setEventDay(this, todayEnabled.isChecked(), hour, minute);
+            refreshLabels.run();
+        }, KhmerObservanceReminder.getEventDayHour(this), KhmerObservanceReminder.getEventDayMinute(this), true).show());
+        refreshLabels.run();
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(panel);
+        new AlertDialog.Builder(this)
+                .setTitle(s("Khmer observance reminder settings", "ការកំណត់ការជូនដំណឹងថ្ងៃបុណ្យខ្មែរ"))
+                .setView(scroll).setPositiveButton(s("Close", "បិទ"), null).show();
     }
 
     private void announceCurrentDate() {
