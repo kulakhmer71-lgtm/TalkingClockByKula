@@ -656,7 +656,9 @@ public class MainActivity extends BridgeActivity {
             bgExecutor.execute(() -> {
                 try {
                     syncBackgroundServicesAndAlarms();
-                } catch (Throwable ignored) {
+                    KhmerObservanceReminder.scheduleAll(getApplicationContext());
+                } catch (Throwable error) {
+                    ClockAlarmReceiver.addDiagnostic(this, "ERROR SOURCE=KHMER_OBSERVANCE_REMINDER | RESYNC_FAILED | " + error);
                 }
             });
             if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
