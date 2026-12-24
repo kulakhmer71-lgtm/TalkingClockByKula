@@ -34,6 +34,18 @@ public final class KhmerCalendarEngine {
         return fromDate(LocalDate.now(CAMBODIA_ZONE));
     }
 
+    public static String getSilDayName(String lunarDay) {
+        if (lunarDay == null) return "";
+        if (lunarDay.contains("៨ កើត") || lunarDay.contains("៨រោច") || lunarDay.contains("៨ រោច")) {
+            return "ថ្ងៃសីលតូច";
+        }
+        if (lunarDay.contains("១៥ កើត") || lunarDay.contains("១៤ រោច")
+                || lunarDay.contains("១៥ រោច")) {
+            return "ថ្ងៃសីលធំ";
+        }
+        return "";
+    }
+
     private static int parseKhmerNumber(String value) {
         if (value == null) return -1;
         StringBuilder ascii = new StringBuilder();
