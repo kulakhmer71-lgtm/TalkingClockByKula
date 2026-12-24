@@ -24,7 +24,7 @@ public final class KhmerCalendarEngine {
         String lunarDay = lunar.getDayOfMonth();
         int dayNumber = parseKhmerNumber(lunarDay);
         boolean waxing = lunarDay.contains("កើត");
-        boolean silDay = dayNumber == 8 || (waxing && dayNumber == 15) || (!waxing && dayNumber == 14);
+        boolean silDay = (waxing && dayNumber == 15) || (!waxing && dayNumber >= 14) || (dayNumber == 8 && (lunarDay.contains("កើត") || lunarDay.contains("រោច")));
         List<HolidayInfo> holidays = getHolidays(date);
         return new DateInfo(date, lunar.getDayOfWeek(), lunarDay, lunar.getMonth(),
                 lunar.getZodiacYear(), lunar.getEra(), lunar.getBeYear(), silDay, holidays);
