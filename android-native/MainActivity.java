@@ -1772,8 +1772,8 @@ public class MainActivity extends BridgeActivity {
             settingsTitleText.setContentDescription(title + s(" settings", " ការកំណត់"));
         }
         if (backBtn != null) {
-            backBtn.setText(s("All Settings", "ប្រភេទការកំណត់ទាំងអស់"));
-            backBtn.setContentDescription(s("Return to all settings categories", "ត្រឡប់ទៅប្រភេទការកំណត់ទាំងអស់"));
+            backBtn.setText(s("Back", "ត្រឡប់ក្រោយ"));
+            backBtn.setContentDescription(s("Return to settings categories", "ត្រឡប់ទៅបញ្ជីប្រភេទការកំណត់"));
         }
         if (settingsScreen != null) settingsScreen.scrollTo(0, 0);
         refreshSettingsSectionTitles();
@@ -1795,7 +1795,7 @@ public class MainActivity extends BridgeActivity {
             else if ("Sounds and Alarm".equals(pair[0])) sectionIcon = "⏰";
             else if ("Support and About".equals(pair[0])) sectionIcon = "✦";
             settingsSectionHeaders.get(i).setText(sectionIcon + "   " + title);
-            settingsSectionHeaders.get(i).setContentDescription(title + s(", open settings category", ", បើកប្រភេទការកំណត់"));
+            settingsSectionHeaders.get(i).setContentDescription(title);
         }
         if (settingsCategoryIndex >= 0 && settingsCategoryIndex < settingsSectionTitles.size()) {
             String[] pair = settingsSectionTitles.get(settingsCategoryIndex);
