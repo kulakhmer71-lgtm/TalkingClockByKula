@@ -23,6 +23,8 @@ import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.accessibility.AccessibilityManager;
+import android.animation.ValueAnimator;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -726,10 +728,7 @@ public class MainActivity extends BridgeActivity {
         }
         refreshInstalledTtsEnginesAsync();
         applyLanguageAndValues();
-        mainScreen.clearAnimation();
-        settingsScreen.clearAnimation();
-        mainScreen.setVisibility(View.GONE);
-        settingsScreen.setVisibility(View.VISIBLE);
+        transitionScreens(mainScreen, settingsScreen, true);
         showSettingsMenu();
     }
 
@@ -753,17 +752,15 @@ public class MainActivity extends BridgeActivity {
         }
         autoApplyAndSave();
         settingsCategoryIndex = -1;
-        settingsScreen.clearAnimation();
-        mainScreen.clearAnimation();
-        settingsScreen.setVisibility(View.GONE);
-        mainScreen.setVisibility(View.VISIBLE);
+        transitionScreens(settingsScreen, mainScreen, false);
         if (speakNowBtn != null) {
-            speakNowBtn.clearAnimation();
             speakNowBtn.setVisibility(View.VISIBLE);
         }
         if (speakDateBtn != null) {
-            speakDateBtn.clearAnimation();
             speakDateBtn.setVisibility(View.VISIBLE);
+        }
+        if (openSettingsBtn != null) {
+            openSettingsBtn.post(openSettingsBtn::requestFocus);
         }
     }
 
@@ -1013,6 +1010,55 @@ public class MainActivity extends BridgeActivity {
         }
         bgExecutor.shutdownNow();
         super.onDestroy();
+    }
+
+    private boolean shouldAnimateScreenTransitions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()) {
+            return false;
+        }
+        AccessibilityManager accessibilityManager =
+                (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+        return accessibilityManager == null || !accessibilityManager.isTouchExplorationEnabled();
+    }
+
+    private void transitionScreens(View outgoing, View incoming, boolean forward) {
+        if (outgoing == null || incoming == null) return;
+        outgoing.animate().cancel();
+        incoming.animate().cancel();
+        if (!shouldAnimateScreenTransitions()) {
+            outgoing.setVisibility(View.GONE);
+            outgoing.setAlpha(1f);
+            outgoing.setTranslationX(0f);
+            incoming.setAlpha(1f);
+            incoming.setTranslationX(0f);
+            incoming.setVisibility(View.VISIBLE);
+            return;
+        }
+        incoming.setVisibility(View.VISIBLE);
+        incoming.setAlpha(0f);
+        incoming.setTranslationX(dp(forward ? 10 : -10));
+        incoming.animate().alpha(1f).translationX(0f).setDuration(150).start();
+        outgoing.animate()
+                .alpha(0f)
+                .translationX(dp(forward ? -8 : 8))
+                .setDuration(130)
+                .withEndAction(() -> {
+                    outgoing.setVisibility(View.GONE);
+                    outgoing.setAlpha(1f);
+                    outgoing.setTranslationX(0f);
+                })
+                .start();
+    }
+
+    private void animateSettingsContent() {
+        if (settingsBody == null) return;
+        settingsBody.animate().cancel();
+        if (!shouldAnimateScreenTransitions()) {
+            settingsBody.setAlpha(1f);
+            return;
+        }
+        settingsBody.setAlpha(0f);
+        settingsBody.animate().alpha(1f).setDuration(140).start();
     }
 
     private int dp(int value) {
@@ -1740,6 +1786,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void showSettingsMenu() {
+        int previousCategoryIndex = settingsCategoryIndex;
         settingsCategoryIndex = -1;
         for (int i = 0; i < settingsSectionHeaders.size(); i++) {
             settingsSectionHeaders.get(i).setVisibility(View.VISIBLE);
@@ -1755,6 +1802,12 @@ public class MainActivity extends BridgeActivity {
         }
         if (settingsScreen != null) settingsScreen.scrollTo(0, 0);
         refreshSettingsSectionTitles();
+        animateSettingsContent();
+        int focusIndex = previousCategoryIndex >= 0 && previousCategoryIndex < settingsSectionHeaders.size()
+                ? previousCategoryIndex : 0;
+        if (!settingsSectionHeaders.isEmpty()) {
+            settingsSectionHeaders.get(focusIndex).post(settingsSectionHeaders.get(focusIndex)::requestFocus);
+        }
     }
 
     private void showSettingsCategory(int index) {
@@ -1776,6 +1829,7 @@ public class MainActivity extends BridgeActivity {
         }
         if (settingsScreen != null) settingsScreen.scrollTo(0, 0);
         refreshSettingsSectionTitles();
+        animateSettingsContent();
         if (settingsTitleText != null) settingsTitleText.requestFocus();
     }
 
