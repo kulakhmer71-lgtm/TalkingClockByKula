@@ -5,6 +5,8 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -45,7 +47,11 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
     private static void scheduleOne(Context app, LocalDate eventDate) {
         LocalDateTime reminderTime = eventDate.minusDays(1).atTime(REMINDER_HOUR, 0);
         long triggerAt = reminderTime.atZone(KhmerCalendarEngine.CAMBODIA_ZONE).toInstant().toEpochMilli();
-        if (triggerAt <= System.currentTimeMillis()) return;
+        long now = System.currentTimeMillis();
+        if (triggerAt <= now && eventDate.minusDays(1).equals(LocalDate.now(KhmerCalendarEngine.CAMBODIA_ZONE))) {
+            triggerAt = now + 60_000L;
+        }
+        if (triggerAt <= now) return;
         AlarmManager manager = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
         if (manager == null) return;
         PendingIntent pi = pendingIntent(app, eventDate);
@@ -121,6 +127,12 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
     private static void showNotification(Context app, LocalDate date, String body) {
         NotificationManager manager = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
+        if (!manager.areNotificationsEnabled()
+                || (Build.VERSION.SDK_INT >= 33
+                    && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)) {
+            ClockAlarmReceiver.addDiagnostic(app, "WARNING SOURCE=KHMER_OBSERVANCE_REMINDER | NOTIFICATION_PERMISSION_MISSING | DATE=" + date);
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
                     "Khmer calendar reminders", NotificationManager.IMPORTANCE_DEFAULT);
