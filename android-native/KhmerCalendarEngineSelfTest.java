@@ -14,7 +14,7 @@ public final class KhmerCalendarEngineSelfTest {
         assertCategory(LocalDate.of(2027, 2, 21), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យមាឃបូជា");
         assertCategory(LocalDate.of(2027, 5, 20), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យវិសាខបូជា");
         assertCategory(LocalDate.of(2027, 7, 19), KhmerCalendarEngine.CATEGORY_BUDDHIST, "ចូលព្រះវស្សា");
-        assertCategory(LocalDate.of(2027, 9, 30), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យកាន់បិណ្ឌ និងភ្ជុំបិណ្ឌ");
+        assertCategory(LocalDate.of(2027, 9, 30), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យកាន់បិណ្ឌ");
         assertCategory(LocalDate.of(2027, 10, 20), KhmerCalendarEngine.CATEGORY_BUDDHIST, "រដូវបុណ្យកឋិន");
         assertCategory(LocalDate.of(2027, 2, 6), KhmerCalendarEngine.CATEGORY_INTERNATIONAL, "បុណ្យចូលឆ្នាំចិន");
         assertCategory(LocalDate.of(2027, 12, 25), KhmerCalendarEngine.CATEGORY_INTERNATIONAL, "បុណ្យណូអែល");
@@ -25,6 +25,13 @@ public final class KhmerCalendarEngineSelfTest {
         assertCategory(LocalDate.of(2029, 4, 27), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យវិសាខបូជា");
         assertCategory(LocalDate.of(2030, 2, 17), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យមាឃបូជា");
         assertCategory(LocalDate.of(2030, 5, 16), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យវិសាខបូជា");
+        assertCategory(LocalDate.of(2028, 7, 7), KhmerCalendarEngine.CATEGORY_BUDDHIST, "ចូលព្រះវស្សា");
+        assertCategory(LocalDate.of(2028, 10, 3), KhmerCalendarEngine.CATEGORY_BUDDHIST, "ចេញព្រះវស្សា");
+        assertCategory(LocalDate.of(2028, 9, 18), KhmerCalendarEngine.CATEGORY_BUDDHIST, "បុណ្យភ្ជុំបិណ្ឌ");
+        assertCategory(LocalDate.of(2029, 7, 26), KhmerCalendarEngine.CATEGORY_BUDDHIST, "ចូលព្រះវស្សា");
+        assertCategory(LocalDate.of(2029, 10, 22), KhmerCalendarEngine.CATEGORY_BUDDHIST, "ចេញព្រះវស្សា");
+        assertCategory(LocalDate.of(2030, 7, 16), KhmerCalendarEngine.CATEGORY_BUDDHIST, "ចូលព្រះវស្សា");
+        assertCategory(LocalDate.of(2030, 10, 12), KhmerCalendarEngine.CATEGORY_BUDDHIST, "ចេញព្រះវស្សា");
         if (!"ថ្ងៃសីលតូច".equals(KhmerCalendarEngine.getSilDayName("៨ កើត"))) throw new AssertionError("Small Sil label failed.");
         if (!"ថ្ងៃសីលតូច".equals(KhmerCalendarEngine.getSilDayName("៨ រោច"))) throw new AssertionError("Small Sil waning label failed.");
         if (!"ថ្ងៃសីលធំ".equals(KhmerCalendarEngine.getSilDayName("១៥ កើត"))) throw new AssertionError("Full-moon Sil label failed.");
