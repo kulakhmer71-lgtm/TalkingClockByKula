@@ -112,7 +112,7 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
         body.append("កាលបរិច្ឆេទ៖ ")
                 .append(info.gregorianDate.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", new Locale("km", "KH"))));
         if (info.silDay) {
-            body.append("\\n");
+            body.append("\n");
             String silName = getSilName(info.lunarDay);
             body.append(silName).append("។ ").append(info.toKhmerText());
         }
