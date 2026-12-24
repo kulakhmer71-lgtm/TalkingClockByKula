@@ -114,11 +114,8 @@ public final class KhmerObservanceReminder extends BroadcastReceiver {
     }
 
     private static String getSilName(String lunarDay) {
-        if (lunarDay == null) return "ថ្ងៃសីល";
-        if (lunarDay.contains("៨ កើត") || lunarDay.contains("៨រោច") || lunarDay.contains("៨ រោច")) {
-            return "ថ្ងៃសីលតូច";
-        }
-        return "ថ្ងៃសីលធំ";
+        String name = KhmerCalendarEngine.getSilDayName(lunarDay);
+        return name.isEmpty() ? "ថ្ងៃសីល" : name;
     }
 
     private static void showNotification(Context app, LocalDate date, String body) {
