@@ -125,6 +125,8 @@ public class TimeAudioPlayer {
     private MediaPlayer playerA;
     private MediaPlayer playerB;
     private TextToSpeech ttsEngine;
+    private String activeTtsEnginePackage;
+    private boolean ttsEngineReady = false;
     private TextToSpeech probeTtsEngine;
     private volatile OnDiagnosticListener diagnosticListener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -1245,171 +1247,196 @@ public class TimeAudioPlayer {
             return;
         }
 
-        final boolean[] finishedOnce = {false};
-        final Runnable[] timeoutHolder = {null};
-
-        final Runnable finishTts = () -> {
-            if (finishedOnce[0]) {
-                return;
-            }
-            finishedOnce[0] = true;
-            if (timeoutHolder[0] != null) {
-                mainHandler.removeCallbacks(timeoutHolder[0]);
-            }
-            releaseTtsOnly();
-            // Phone TTS does not request audio focus; leave TalkBack/audio state untouched.
-            if (onDone != null) {
-                mainHandler.post(onDone);
-            }
-        };
-
-        timeoutHolder[0] = finishTts;
-
         mainHandler.post(() -> {
-            if (token != playbackToken || finishedOnce[0]) {
-                finishTts.run();
+            if (token != playbackToken) {
+                if (onDone != null) onDone.run();
                 return;
             }
-
-            // Do not request audio focus for phone TTS: the clock announcement
-            // should be allowed to speak while TalkBack is speaking.
             if (vibrateMs > 0L) {
                 triggerStrongOneShotVibrateIfEnabled(resolved, vibrateMs);
             }
-            releaseTtsOnly();
-
-            final Runnable[] initTimeoutHolder = {null};
-            final Runnable onInitTimeout = () -> {
-                if (token == playbackToken && !finishedOnce[0]) {
-                    finishTts.run();
-                }
-            };
-            initTimeoutHolder[0] = onInitTimeout;
-            mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
 
             final String selectedEnginePkg = getConfiguredTtsEnginePackage(resolved);
             final float speechRate = getTtsSpeechRate(resolved);
-            final boolean[] defaultEngineFallbackAttempted = {false};
+            final boolean[] finishedOnce = {false};
+            final Runnable[] initTimeoutHolder = {null};
+            final Runnable[] speakTimeoutHolder = {null};
+            final Runnable finishTts = () -> {
+                if (finishedOnce[0]) return;
+                finishedOnce[0] = true;
+                if (initTimeoutHolder[0] != null) mainHandler.removeCallbacks(initTimeoutHolder[0]);
+                if (speakTimeoutHolder[0] != null) mainHandler.removeCallbacks(speakTimeoutHolder[0]);
+                // Keep the engine alive after completion so the next announcement
+                // does not pay the TextToSpeech service initialization delay.
+                if (onDone != null) mainHandler.post(onDone);
+            };
 
-            TextToSpeech.OnInitListener initListener = new TextToSpeech.OnInitListener() {
-                @Override
-                public void onInit(int status) {
-                if (initTimeoutHolder[0] != null) {
-                    mainHandler.removeCallbacks(initTimeoutHolder[0]);
+            boolean sameEngine = ttsEngine != null && ttsEngineReady
+                    && ((activeTtsEnginePackage == null && selectedEnginePkg == null)
+                    || (activeTtsEnginePackage != null && activeTtsEnginePackage.equals(selectedEnginePkg)));
+            if (sameEngine) {
+                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, speechRate,
+                        selectedEnginePkg, finishTts, speakTimeoutHolder);
+                return;
+            }
+
+            // Engine preference changed, or no initialized engine exists.
+            // Shutdown is only needed on this path, not after every utterance.
+            releaseTtsOnly();
+            final String[] enginePackageHolder = {selectedEnginePkg};
+            final boolean[] fallbackAttempted = {false};
+            initTimeoutHolder[0] = () -> {
+                if (token == playbackToken && !finishedOnce[0]) {
+                    releaseTtsOnly();
+                    finishTts.run();
                 }
+            };
+            mainHandler.postDelayed(initTimeoutHolder[0], TTS_INIT_TIMEOUT_MS);
+
+            final TextToSpeech.OnInitListener[] listenerHolder = new TextToSpeech.OnInitListener[1];
+            listenerHolder[0] = status -> {
+                if (initTimeoutHolder[0] != null) mainHandler.removeCallbacks(initTimeoutHolder[0]);
                 if (token != playbackToken || finishedOnce[0]) {
                     finishTts.run();
                     return;
                 }
                 if (status != TextToSpeech.SUCCESS || ttsEngine == null) {
+                    ttsEngineReady = false;
                     recordPlaybackEvent("TTS INIT FAILED status=" + status);
                     reportDiagnostic("Text-to-speech engine initialization failed (status=" + status + ")", true);
-                    if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
-                        defaultEngineFallbackAttempted[0] = true;
+                    if (selectedEnginePkg != null && !fallbackAttempted[0]) {
+                        fallbackAttempted[0] = true;
                         try {
                             if (ttsEngine != null) {
                                 ttsEngine.shutdown();
+                                ttsEngine = null;
                             }
-                            ttsEngine = new TextToSpeech(resolved, this);
-                            mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
+                            enginePackageHolder[0] = null;
+                            ttsEngine = new TextToSpeech(resolved, listenerHolder[0]);
+                            initTimeoutHolder[0] = () -> {
+                                if (token == playbackToken && !finishedOnce[0]) {
+                                    releaseTtsOnly();
+                                    finishTts.run();
+                                }
+                            };
+                            mainHandler.postDelayed(initTimeoutHolder[0], TTS_INIT_TIMEOUT_MS);
                             return;
                         } catch (Throwable fallbackError) {
                             Log.e(TAG, "Failed to initialize default TTS fallback", fallbackError);
                         }
                     }
+                    releaseTtsOnly();
                     finishTts.run();
                     return;
                 }
 
-                if (!configureTtsLocale(ttsEngine, resolved, language, cleanMsg)) {
-                    finishTts.run();
-                    return;
-                }
-
-                try {
-                    ttsEngine.setSpeechRate(speechRate);
-                } catch (Throwable ignored) {
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    ttsEngine.setAudioAttributes(buildPhoneTtsAudioAttributes());
-                }
-
-                ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                    @Override
-                    public void onStart(String utteranceId) {
-                        recordPlaybackEvent("TTS PLAYBACK STARTED utteranceId=" + utteranceId);
-                    }
-
-                    @Override
-                    public void onDone(String utteranceId) {
-                        recordPlaybackEvent("TTS PLAYBACK COMPLETED utteranceId=" + utteranceId);
-                        mainHandler.post(finishTts);
-                    }
-
-                    @Override
-                    @SuppressWarnings("deprecation")
-                    public void onError(String utteranceId) {
-                        recordPlaybackEvent("TTS PLAYBACK FAILED utteranceId=" + utteranceId);
-                        reportDiagnostic("Text-to-speech playback failed", true);
-                        mainHandler.post(finishTts);
-                    }
-                });
-
-                long dynamicSpeakTimeout = Math.max(
-                        TTS_SPEAK_TIMEOUT_MS,
-                        (long) ((cleanMsg.length() * 160L) / Math.max(0.3f, speechRate)) + 5000L
-                );
-                mainHandler.postDelayed(finishTts, dynamicSpeakTimeout);
-
-                String utteranceId = "tts_" + UUID.randomUUID();
-                int speakRes;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    Bundle params = new Bundle();
-                    params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
-                    speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
-                } else {
-                    @SuppressWarnings("deprecation")
-                    HashMap<String, String> map = new HashMap<>();
-                    map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
-                    speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, map);
-                }
-
-                if (speakRes != TextToSpeech.SUCCESS) {
-                    recordPlaybackEvent("TTS REQUEST REJECTED status=" + speakRes);
-                    reportDiagnostic("Text-to-speech request was rejected (status=" + speakRes + ")", true);
-                    finishTts.run();
-                } else {
-                    recordPlaybackEvent("TTS REQUEST ACCEPTED language=" + language + ", engine=" + (selectedEnginePkg == null ? "system-default" : selectedEnginePkg));
-                }
-                }
+                ttsEngineReady = true;
+                activeTtsEnginePackage = enginePackageHolder[0];
+                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, speechRate,
+                        enginePackageHolder[0], finishTts, speakTimeoutHolder);
             };
 
             try {
                 if (selectedEnginePkg != null && !selectedEnginePkg.isEmpty()) {
-                    ttsEngine = new TextToSpeech(resolved, initListener, selectedEnginePkg);
+                    ttsEngine = new TextToSpeech(resolved, listenerHolder[0], selectedEnginePkg);
                 } else {
-                    ttsEngine = new TextToSpeech(resolved, initListener);
+                    ttsEngine = new TextToSpeech(resolved, listenerHolder[0]);
                 }
-            } catch (Throwable t) {
-                Log.e(TAG, "Failed to initialize selected TextToSpeech engine", t);
-                reportDiagnostic("Failed to initialize selected text-to-speech engine: " + t.getClass().getSimpleName(), true);
-                if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
-                    defaultEngineFallbackAttempted[0] = true;
+            } catch (Throwable error) {
+                Log.e(TAG, "Failed to initialize selected TextToSpeech engine", error);
+                reportDiagnostic("Failed to initialize selected text-to-speech engine: "
+                        + error.getClass().getSimpleName(), true);
+                if (selectedEnginePkg != null && !fallbackAttempted[0]) {
+                    fallbackAttempted[0] = true;
                     try {
-                        ttsEngine = new TextToSpeech(resolved, initListener);
-                        mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
+                        enginePackageHolder[0] = null;
+                        ttsEngine = new TextToSpeech(resolved, listenerHolder[0]);
                         return;
                     } catch (Throwable fallbackError) {
                         Log.e(TAG, "Failed to initialize default TTS fallback", fallbackError);
                     }
                 }
-                if (initTimeoutHolder[0] != null) {
-                    mainHandler.removeCallbacks(initTimeoutHolder[0]);
-                }
+                if (initTimeoutHolder[0] != null) mainHandler.removeCallbacks(initTimeoutHolder[0]);
+                releaseTtsOnly();
                 finishTts.run();
             }
         });
+    }
+
+    private void speakWithReadyPhoneTts(
+            Context resolved,
+            String cleanMsg,
+            String language,
+            int token,
+            float speechRate,
+            String selectedEnginePkg,
+            Runnable finishTts,
+            Runnable[] speakTimeoutHolder
+    ) {
+        if (token != playbackToken || ttsEngine == null || !ttsEngineReady) {
+            finishTts.run();
+            return;
+        }
+        if (!configureTtsLocale(ttsEngine, resolved, language, cleanMsg)) {
+            finishTts.run();
+            return;
+        }
+        try {
+            ttsEngine.setSpeechRate(speechRate);
+        } catch (Throwable ignored) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            ttsEngine.setAudioAttributes(buildPhoneTtsAudioAttributes());
+        }
+        ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override
+            public void onStart(String utteranceId) {
+                recordPlaybackEvent("TTS PLAYBACK STARTED utteranceId=" + utteranceId);
+            }
+
+            @Override
+            public void onDone(String utteranceId) {
+                recordPlaybackEvent("TTS PLAYBACK COMPLETED utteranceId=" + utteranceId);
+                mainHandler.post(finishTts);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onError(String utteranceId) {
+                recordPlaybackEvent("TTS PLAYBACK FAILED utteranceId=" + utteranceId);
+                reportDiagnostic("Text-to-speech playback failed", true);
+                mainHandler.post(finishTts);
+            }
+        });
+
+        long dynamicSpeakTimeout = Math.max(
+                TTS_SPEAK_TIMEOUT_MS,
+                (long) ((cleanMsg.length() * 160L) / Math.max(0.3f, speechRate)) + 5000L
+        );
+        speakTimeoutHolder[0] = finishTts;
+        mainHandler.postDelayed(finishTts, dynamicSpeakTimeout);
+
+        String utteranceId = "tts_" + UUID.randomUUID();
+        int speakRes;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            Bundle params = new Bundle();
+            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+            speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
+        } else {
+            @SuppressWarnings("deprecation")
+            HashMap<String, String> map = new HashMap<>();
+            map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
+            speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, map);
+        }
+
+        if (speakRes != TextToSpeech.SUCCESS) {
+            recordPlaybackEvent("TTS REQUEST REJECTED status=" + speakRes);
+            reportDiagnostic("Text-to-speech request was rejected (status=" + speakRes + ")", true);
+            finishTts.run();
+        } else {
+            recordPlaybackEvent("TTS REQUEST ACCEPTED language=" + language + ", engine="
+                    + (selectedEnginePkg == null ? "system-default" : selectedEnginePkg));
+        }
     }
 
     private boolean configureTtsLocale(TextToSpeech tts, Context ctx, String rawLang, String text) {
@@ -1750,6 +1777,21 @@ public class TimeAudioPlayer {
             Runnable onAllDone
     ) {
         if (token != playbackToken) return;
+        // Alarm tones and chimes need no PCM composition. Start those queues
+        // directly rather than paying for an unnecessary worker-thread handoff.
+        boolean hasRoseVoice = false;
+        for (String asset : queue) {
+            if (asset != null && asset.startsWith("audio/voices/rose/")
+                    && asset.toLowerCase(Locale.US).endsWith(".mp3")) {
+                hasRoseVoice = true;
+                break;
+            }
+        }
+        if (!hasRoseVoice) {
+            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                    vibrateDurationMs, token, onAllDone);
+            return;
+        }
         // Decode and join adjacent recorded Rose clips off the UI thread. Chimes and
         // explicit non-zero pauses remain separate queue boundaries.
         Thread composerThread = new Thread(() -> {
@@ -2044,6 +2086,8 @@ public class TimeAudioPlayer {
             }
             ttsEngine = null;
         }
+        ttsEngineReady = false;
+        activeTtsEnginePackage = null;
     }
 
     public void stop() {
