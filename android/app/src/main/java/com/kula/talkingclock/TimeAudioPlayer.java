@@ -558,7 +558,10 @@ public class TimeAudioPlayer {
             try {
                 int durationMs = player.getDuration();
                 if (durationMs > 0) {
-                    return durationMs;
+                    // The vibration motor has a physical ramp-up/ramp-down time.
+                    // A small 150 ms allowance makes the perceived vibration cover
+                    // the full chime/alarm instead of ending slightly before the audio.
+                    return (long) durationMs + 150L;
                 }
             } catch (Throwable ignored) {
             }
