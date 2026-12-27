@@ -23,6 +23,7 @@ import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 
 import java.io.IOException;
+import java.io.File;
 import java.text.DateFormatSymbols;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -120,6 +121,7 @@ public class TimeAudioPlayer {
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private boolean hasAudioFocus = false;
+    private final List<File> composedVoiceFiles = Collections.synchronizedList(new ArrayList<>());
     private MediaPlayer playerA;
     private MediaPlayer playerB;
     private TextToSpeech ttsEngine;
@@ -1684,11 +1686,15 @@ public class TimeAudioPlayer {
         mp.reset();
         applyAudioAttributes(ctx, mp);
 
-        AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
-        try {
-            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-        } finally {
-            afd.close();
+        if (assetPath != null && assetPath.startsWith("file:")) {
+            mp.setDataSource(assetPath.substring("file:".length()));
+        } else {
+            AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+            try {
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            } finally {
+                afd.close();
+            }
         }
         mp.setVolume(1.0f, 1.0f);
         // Keep the existing synchronous preparation behavior for this safe
@@ -1733,6 +1739,42 @@ public class TimeAudioPlayer {
     }
 
     private void playQueueSeamless(
+            Context ctx,
+            List<String> queue,
+            int[] pauseAfterIndexes,
+            long[] pauseDurationsMs,
+            long vibrateDurationMs,
+            int token,
+            Runnable onAllDone
+    ) {
+        if (token != playbackToken) return;
+        // Decode and join adjacent recorded Rose clips off the UI thread. Chimes and
+        // explicit non-zero pauses remain separate queue boundaries.
+        Thread composerThread = new Thread(() -> {
+            RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
+                    ctx, queue, pauseAfterIndexes, pauseDurationsMs, ctx.getCacheDir());
+            mainHandler.post(() -> {
+                if (token != playbackToken) {
+                    for (File file : result.files) try { file.delete(); } catch (Throwable ignored) {}
+                    return;
+                }
+                if (result.error != null) {
+                    String warning = "RECORDED VOICE COMPOSITION FALLBACK: " + result.error;
+                    Log.w(TAG, warning);
+                    recordPlaybackEvent(warning);
+                } else if (!result.files.isEmpty()) {
+                    composedVoiceFiles.addAll(result.files);
+                    recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
+                            + " originalSegments=" + queue.size());
+                }
+                playQueueSeamlessPrepared(ctx, result.queue, result.pauseIndexes,
+                        result.pauseDurations, vibrateDurationMs, token, onAllDone);
+            });
+        }, "RoseVoiceComposer");
+        composerThread.start();
+    }
+
+    private void playQueueSeamlessPrepared(
             Context ctx,
             List<String> queue,
             int[] pauseAfterIndexes,
@@ -1979,6 +2021,12 @@ public class TimeAudioPlayer {
         playerA = null;
         releaseSingle(playerB);
         playerB = null;
+        synchronized (composedVoiceFiles) {
+            for (File file : composedVoiceFiles) {
+                try { file.delete(); } catch (Throwable ignored) {}
+            }
+            composedVoiceFiles.clear();
+        }
     }
 
     private void releaseTtsOnly() {

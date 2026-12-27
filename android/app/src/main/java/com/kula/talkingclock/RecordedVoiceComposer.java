@@ -1,0 +1,226 @@
+package com.kula.talkingclock;
+
+import android.content.Context;
+import android.content.res.AssetFileDescriptor;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.os.Build;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Runtime PCM joiner for adjacent Rose voice assets. Chimes and explicit pauses remain separate. */
+final class RecordedVoiceComposer {
+    private static final int OUTPUT_RATE = 44100;
+    private static final int SILENCE_THRESHOLD = 220;
+    private static final int MAX_EDGE_TRIM_SAMPLES = OUTPUT_RATE / 2;
+
+    static final class Result {
+        final List<String> queue;
+        final int[] pauseIndexes;
+        final long[] pauseDurations;
+        final List<File> files;
+        final String error;
+        Result(List<String> q, int[] p, long[] d, List<File> f, String e) {
+            queue=q; pauseIndexes=p; pauseDurations=d; files=f; error=e;
+        }
+    }
+
+    static Result compose(Context context, List<String> original, int[] pauseIndexes,
+                          long[] pauseDurations, File cacheDir) {
+        List<String> output = new ArrayList<>();
+        List<File> generated = new ArrayList<>();
+        List<Integer> mappedPauseIndexes = new ArrayList<>();
+        List<Long> mappedPauseDurations = new ArrayList<>();
+        Set<Integer> splitAfter = new HashSet<>();
+        if (pauseIndexes != null && pauseDurations != null) {
+            for (int i=0; i<Math.min(pauseIndexes.length,pauseDurations.length); i++) {
+                if (pauseDurations[i] > 0) splitAfter.add(pauseIndexes[i]);
+            }
+        }
+        int[] oldToNew = new int[original.size()];
+        try {
+            int i=0;
+            while (i<original.size()) {
+                String path=original.get(i);
+                if (!isRoseVoice(path)) {
+                    oldToNew[i]=output.size();
+                    output.add(path);
+                    i++;
+                    continue;
+                }
+                int start=i;
+                int end=i;
+                while (end+1<original.size() && isRoseVoice(original.get(end+1))
+                        && !splitAfter.contains(end)) end++;
+                for (int j=start;j<=end;j++) oldToNew[j]=output.size();
+                if (end>start) {
+                    ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+                    for (int j=start;j<=end;j++) {
+                        Decoded decoded=decode(context, original.get(j));
+                        byte[] normalized=toMono44100(decoded.pcm, decoded.sampleRate,
+                                decoded.channels, decoded.encoding);
+                        normalized=trimEdges(normalized);
+                        pcm.write(normalized);
+                    }
+                    File wav=File.createTempFile("rose_join_", ".wav", cacheDir);
+                    writeWav(wav, pcm.toByteArray(), OUTPUT_RATE);
+                    generated.add(wav);
+                    output.add("file:"+wav.getAbsolutePath());
+                } else {
+                    output.add(path);
+                }
+                i=end+1;
+            }
+            if (pauseIndexes != null && pauseDurations != null) {
+                for (int i=0;i<Math.min(pauseIndexes.length,pauseDurations.length);i++) {
+                    int old=pauseIndexes[i];
+                    if (old>=0 && old<oldToNew.length && pauseDurations[i]>0) {
+                        mappedPauseIndexes.add(oldToNew[old]);
+                        mappedPauseDurations.add(pauseDurations[i]);
+                    }
+                }
+            }
+            int[] p=new int[mappedPauseIndexes.size()];
+            long[] d=new long[mappedPauseDurations.size()];
+            for(int i=0;i<p.length;i++){p[i]=mappedPauseIndexes.get(i);d[i]=mappedPauseDurations.get(i);}
+            return new Result(output,p,d,generated,null);
+        } catch (Throwable error) {
+            for(File f:generated) try{f.delete();}catch(Throwable ignored){}
+            return new Result(new ArrayList<>(original), pauseIndexes, pauseDurations,
+                    new ArrayList<File>(), error.getClass().getSimpleName()+": "+error.getMessage());
+        }
+    }
+
+    private static boolean isRoseVoice(String path) {
+        return path != null && path.startsWith("audio/voices/rose/") && path.toLowerCase().endsWith(".mp3");
+    }
+
+    private static final class Decoded {
+        final byte[] pcm; final int sampleRate, channels, encoding;
+        Decoded(byte[] p,int r,int c,int e){pcm=p;sampleRate=r;channels=c;encoding=e;}
+    }
+
+    private static Decoded decode(Context context, String assetPath) throws Exception {
+        MediaExtractor extractor=new MediaExtractor();
+        MediaCodec codec=null;
+        ByteArrayOutputStream output=new ByteArrayOutputStream();
+        int sampleRate=OUTPUT_RATE, channels=1, encoding=2;
+        try {
+            AssetFileDescriptor afd=context.getAssets().openFd(assetPath);
+            try { extractor.setDataSource(afd.getFileDescriptor(),afd.getStartOffset(),afd.getLength()); }
+            finally { afd.close(); }
+            int track=-1; MediaFormat format=null;
+            for(int i=0;i<extractor.getTrackCount();i++){
+                MediaFormat f=extractor.getTrackFormat(i);
+                String mime=f.getString(MediaFormat.KEY_MIME);
+                if(mime!=null && mime.startsWith("audio/")){track=i;format=f;break;}
+            }
+            if(track<0 || format==null) throw new IOException("No audio track: "+assetPath);
+            extractor.selectTrack(track);
+            sampleRate=format.containsKey(MediaFormat.KEY_SAMPLE_RATE)?format.getInteger(MediaFormat.KEY_SAMPLE_RATE):OUTPUT_RATE;
+            channels=format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)?format.getInteger(MediaFormat.KEY_CHANNEL_COUNT):1;
+            codec=MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME));
+            codec.configure(format,null,null,0); codec.start();
+            MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+            boolean inputDone=false, outputDone=false;
+            long deadline=System.currentTimeMillis()+20000L;
+            while(!outputDone && System.currentTimeMillis()<deadline){
+                if(!inputDone){
+                    int in=codec.dequeueInputBuffer(10000);
+                    if(in>=0){
+                        ByteBuffer b=codec.getInputBuffer(in);
+                        int size=extractor.readSampleData(b,0);
+                        if(size<0){codec.queueInputBuffer(in,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputDone=true;}
+                        else {codec.queueInputBuffer(in,0,size,extractor.getSampleTime(),0);extractor.advance();}
+                    }
+                }
+                int out=codec.dequeueOutputBuffer(info,10000);
+                if(out>=0){
+                    ByteBuffer b=codec.getOutputBuffer(out);
+                    if(b!=null && info.size>0){
+                        b.position(info.offset); b.limit(info.offset+info.size);
+                        byte[] chunk=new byte[info.size]; b.get(chunk); output.write(chunk);
+                    }
+                    if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0) outputDone=true;
+                    codec.releaseOutputBuffer(out,false);
+                } else if(out==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){
+                    MediaFormat outFormat=codec.getOutputFormat();
+                    if(outFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) sampleRate=outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+                    if(outFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) channels=outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                    if(Build.VERSION.SDK_INT>=24 && outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) encoding=outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING);
+                }
+            }
+            if(!outputDone) throw new IOException("Decoder timeout: "+assetPath);
+            if(output.size()==0) throw new IOException("Empty decoded audio: "+assetPath);
+            return new Decoded(output.toByteArray(),sampleRate,channels,encoding);
+        } finally {
+            if(codec!=null){try{codec.stop();}catch(Throwable ignored){}try{codec.release();}catch(Throwable ignored){}}
+            extractor.release();
+        }
+    }
+
+    private static byte[] toMono44100(byte[] input,int rate,int channels,int encoding) throws IOException {
+        if(channels<1) channels=1;
+        boolean isFloat=encoding==4;
+        int bytesPerSample=isFloat?4:2;
+        int frameBytes=bytesPerSample*channels;
+        int frames=input.length/frameBytes;
+        if(frames==0) throw new IOException("Decoded PCM has no complete frames");
+        float[] mono=new float[frames];
+        ByteBuffer b=ByteBuffer.wrap(input).order(ByteOrder.LITTLE_ENDIAN);
+        for(int i=0;i<frames;i++){
+            float sum=0;
+            for(int c=0;c<channels;c++){
+                float v=isFloat?b.getFloat():b.getShort()/32768.0f;
+                sum+=v;
+            }
+            mono[i]=sum/channels;
+        }
+        if(rate<=0) rate=OUTPUT_RATE;
+        int outFrames=Math.max(1,(int)Math.round(frames*(double)OUTPUT_RATE/rate));
+        ByteBuffer out=ByteBuffer.allocate(outFrames*2).order(ByteOrder.LITTLE_ENDIAN);
+        for(int i=0;i<outFrames;i++){
+            double pos=i*(double)rate/OUTPUT_RATE;
+            int left=Math.min(frames-1,(int)pos), right=Math.min(frames-1,left+1);
+            float frac=(float)(pos-left);
+            float v=mono[left]+(mono[right]-mono[left])*frac;
+            int sample=Math.max(-32768,Math.min(32767,Math.round(v*32767f)));
+            out.putShort((short)sample);
+        }
+        return out.array();
+    }
+
+    private static byte[] trimEdges(byte[] pcm) {
+        int samples=pcm.length/2, first=0, last=samples-1;
+        while(first<samples && first<MAX_EDGE_TRIM_SAMPLES && Math.abs(sampleAt(pcm,first))<SILENCE_THRESHOLD) first++;
+        while(last>=first && samples-1-last<MAX_EDGE_TRIM_SAMPLES && Math.abs(sampleAt(pcm,last))<SILENCE_THRESHOLD) last--;
+        if(last<first) return new byte[0];
+        byte[] result=new byte[(last-first+1)*2];
+        System.arraycopy(pcm,first*2,result,0,result.length);
+        return result;
+    }
+    private static int sampleAt(byte[] b,int i){return (short)((b[i*2]&255)|((b[i*2+1]&255)<<8));}
+
+    private static void writeWav(File file,byte[] pcm,int rate) throws IOException {
+        try(FileOutputStream out=new FileOutputStream(file)){
+            int data=pcm.length;
+            writeAscii(out,"RIFF"); writeInt(out,36+data); writeAscii(out,"WAVE");
+            writeAscii(out,"fmt "); writeInt(out,16); writeShort(out,1); writeShort(out,1);
+            writeInt(out,rate); writeInt(out,rate*2); writeShort(out,2); writeShort(out,16);
+            writeAscii(out,"data"); writeInt(out,data); out.write(pcm);
+        }
+    }
+    private static void writeAscii(FileOutputStream o,String s)throws IOException{o.write(s.getBytes("US-ASCII"));}
+    private static void writeInt(FileOutputStream o,int v)throws IOException{o.write(v);o.write(v>>>8);o.write(v>>>16);o.write(v>>>24);}
+    private static void writeShort(FileOutputStream o,int v)throws IOException{o.write(v);o.write(v>>>8);}
+}
