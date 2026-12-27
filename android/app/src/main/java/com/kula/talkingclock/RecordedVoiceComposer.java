@@ -17,6 +17,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.FutureTask;
@@ -26,6 +30,7 @@ final class RecordedVoiceComposer {
     private static final int OUTPUT_RATE = 44100;
     private static final int SILENCE_THRESHOLD = 220;
     private static final int MAX_EDGE_TRIM_SAMPLES = OUTPUT_RATE / 2;
+    private static final long MAX_COMPOSED_CACHE_BYTES = 32L * 1024L * 1024L;
     // Decoded PCM is reused across announcements; decoding MP3 on every button press
     // caused a noticeable 1-2 second start delay.
     private static final Map<String, FutureTask<Decoded>> DECODE_CACHE = new ConcurrentHashMap<>();
@@ -78,6 +83,12 @@ final class RecordedVoiceComposer {
             }
         }
         int[] oldToNew = new int[original.size()];
+        File composedCacheDir = new File(cacheDir, "rose_composed_v1");
+        if (!composedCacheDir.exists() && !composedCacheDir.mkdirs()) {
+            return new Result(new ArrayList<>(original), pauseIndexes, pauseDurations,
+                    new ArrayList<File>(), "Unable to create composed voice cache");
+        }
+        String queueKey = buildQueueCacheKey(original, pauseIndexes, pauseDurations);
         try {
             int i=0;
             while (i<original.size()) {
@@ -94,18 +105,32 @@ final class RecordedVoiceComposer {
                         && !splitAfter.contains(end)) end++;
                 for (int j=start;j<=end;j++) oldToNew[j]=output.size();
                 if (end>start) {
-                    ByteArrayOutputStream pcm = new ByteArrayOutputStream();
-                    for (int j=start;j<=end;j++) {
-                        Decoded decoded=decodeCached(context, original.get(j));
-                        byte[] normalized=toMono44100(decoded.pcm, decoded.sampleRate,
-                                decoded.channels, decoded.encoding);
-                        normalized=trimEdges(normalized);
-                        pcm.write(normalized);
+                    File cachedWav = new File(composedCacheDir,
+                            queueKey + "_" + start + "_" + end + ".wav");
+                    if (!cachedWav.isFile() || cachedWav.length() <= 44L) {
+                        ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+                        for (int j=start;j<=end;j++) {
+                            Decoded decoded=decodeCached(context, original.get(j));
+                            byte[] normalized=toMono44100(decoded.pcm, decoded.sampleRate,
+                                    decoded.channels, decoded.encoding);
+                            normalized=trimEdges(normalized);
+                            pcm.write(normalized);
+                        }
+                        File pendingWav = File.createTempFile("rose_join_", ".part", composedCacheDir);
+                        try {
+                            writeWav(pendingWav, pcm.toByteArray(), OUTPUT_RATE);
+                            if (cachedWav.exists() && !cachedWav.delete()) {
+                                throw new IOException("Unable to replace composed voice cache");
+                            }
+                            if (!pendingWav.renameTo(cachedWav)) {
+                                throw new IOException("Unable to finalize composed voice cache");
+                            }
+                        } finally {
+                            if (pendingWav.exists()) pendingWav.delete();
+                        }
                     }
-                    File wav=File.createTempFile("rose_join_", ".wav", cacheDir);
-                    writeWav(wav, pcm.toByteArray(), OUTPUT_RATE);
-                    generated.add(wav);
-                    output.add("file:"+wav.getAbsolutePath());
+                    cachedWav.setLastModified(System.currentTimeMillis());
+                    output.add("file:"+cachedWav.getAbsolutePath());
                 } else {
                     output.add(path);
                 }
@@ -123,11 +148,50 @@ final class RecordedVoiceComposer {
             int[] p=new int[mappedPauseIndexes.size()];
             long[] d=new long[mappedPauseDurations.size()];
             for(int mapped=0;mapped<p.length;mapped++){p[mapped]=mappedPauseIndexes.get(mapped);d[mapped]=mappedPauseDurations.get(mapped);}
+            trimComposedCache(composedCacheDir);
             return new Result(output,p,d,generated,null);
         } catch (Throwable error) {
             for(File f:generated) try{f.delete();}catch(Throwable ignored){}
             return new Result(new ArrayList<>(original), pauseIndexes, pauseDurations,
                     new ArrayList<File>(), error.getClass().getSimpleName()+": "+error.getMessage());
+        }
+    }
+
+    private static String buildQueueCacheKey(List<String> queue, int[] pauseIndexes,
+                                             long[] pauseDurations) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        for (String item : queue) {
+            digest.update((item == null ? "" : item).getBytes(StandardCharsets.UTF_8));
+            digest.update((byte) 0);
+        }
+        if (pauseIndexes != null) {
+            for (int value : pauseIndexes) {
+                digest.update((value + ",").getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        digest.update((byte) 1);
+        if (pauseDurations != null) {
+            for (long value : pauseDurations) {
+                digest.update((value + ",").getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        byte[] hash = digest.digest();
+        StringBuilder result = new StringBuilder(64);
+        for (byte value : hash) result.append(String.format(java.util.Locale.US, "%02x", value & 0xff));
+        return result.toString();
+    }
+
+    private static void trimComposedCache(File directory) {
+        File[] files = directory.listFiles((dir, name) -> name.endsWith(".wav"));
+        if (files == null || files.length == 0) return;
+        long total = 0L;
+        for (File file : files) total += Math.max(0L, file.length());
+        if (total <= MAX_COMPOSED_CACHE_BYTES) return;
+        Arrays.sort(files, Comparator.comparingLong(File::lastModified));
+        for (File file : files) {
+            if (total <= MAX_COMPOSED_CACHE_BYTES) break;
+            long size = Math.max(0L, file.length());
+            if (file.delete()) total -= size;
         }
     }
 
