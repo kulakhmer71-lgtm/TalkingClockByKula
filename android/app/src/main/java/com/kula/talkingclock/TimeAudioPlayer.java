@@ -1877,11 +1877,19 @@ public class TimeAudioPlayer {
         if (chimeFirst && queue.size() > 1) {
             // Keep chime and every spoken cue in ONE dual-player playback queue.
             // The first voice cue is prepared on the standby player while the chime
-            // is audible, then linked with setNextMediaPlayer so speech begins at
-            // the chime boundary instead of waiting for a new player preparation
-            // or background PCM composition. Subsequent voice cues use the same
-            // gapless handoff. Speech rate and haptic duration remain unchanged.
+            // is audible, then linked with setNextMediaPlayer for an immediate handoff.
+            // This avoids waiting for PCM composition at the chime boundary.
             recordPlaybackEvent("CHIME-BOUNDARY QUEUE: preloading speech behind chime; no transition delay");
+            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                    vibrateDurationMs, token, onAllDone);
+            return;
+        }
+        boolean alarmToneFirst = first != null && first.startsWith(ALARM_FOLDER + "/");
+        if (alarmToneFirst && queue.size() > 1) {
+            // Rooster/custom alarm tones use the same timing rule as chimes:
+            // start the alarm and haptics immediately, preload the next alarm/voice
+            // cue while it plays, then hand off to speech without PCM composition.
+            recordPlaybackEvent("ALARM-BOUNDARY QUEUE: preloading following cues; speech starts at alarm end");
             playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
                     vibrateDurationMs, token, onAllDone);
             return;
