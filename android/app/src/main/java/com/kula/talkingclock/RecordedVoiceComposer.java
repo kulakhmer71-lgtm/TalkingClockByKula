@@ -17,12 +17,19 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.FutureTask;
 
 /** Runtime PCM joiner for adjacent Rose voice assets. Chimes and explicit pauses remain separate. */
 final class RecordedVoiceComposer {
     private static final int OUTPUT_RATE = 44100;
     private static final int SILENCE_THRESHOLD = 220;
     private static final int MAX_EDGE_TRIM_SAMPLES = OUTPUT_RATE / 2;
+    // Decoded PCM is reused across announcements; decoding MP3 on every button press
+    // caused a noticeable 1-2 second start delay.
+    private static final Map<String, FutureTask<Decoded>> DECODE_CACHE = new ConcurrentHashMap<>();
+    private static volatile boolean prewarmStarted = false;
 
     static final class Result {
         final List<String> queue;
@@ -33,6 +40,29 @@ final class RecordedVoiceComposer {
         Result(List<String> q, int[] p, long[] d, List<File> f, String e) {
             queue=q; pauseIndexes=p; pauseDurations=d; files=f; error=e;
         }
+    }
+
+    static void prewarm(Context context) {
+        if (context == null || prewarmStarted) return;
+        synchronized (RecordedVoiceComposer.class) {
+            if (prewarmStarted) return;
+            prewarmStarted = true;
+        }
+        final Context app = context.getApplicationContext();
+        Thread warmThread = new Thread(() -> {
+            try {
+                String[] assets = app.getAssets().list("audio/voices/rose");
+                if (assets == null) return;
+                for (String name : assets) {
+                    if (name != null && name.toLowerCase(java.util.Locale.US).endsWith(".mp3")) {
+                        try { decodeCached(app, "audio/voices/rose/" + name); }
+                        catch (Throwable ignored) { }
+                    }
+                }
+            } catch (Throwable ignored) { }
+        }, "RoseVoicePrewarm");
+        warmThread.setDaemon(true);
+        warmThread.start();
     }
 
     static Result compose(Context context, List<String> original, int[] pauseIndexes,
@@ -66,7 +96,7 @@ final class RecordedVoiceComposer {
                 if (end>start) {
                     ByteArrayOutputStream pcm = new ByteArrayOutputStream();
                     for (int j=start;j<=end;j++) {
-                        Decoded decoded=decode(context, original.get(j));
+                        Decoded decoded=decodeCached(context, original.get(j));
                         byte[] normalized=toMono44100(decoded.pcm, decoded.sampleRate,
                                 decoded.channels, decoded.encoding);
                         normalized=trimEdges(normalized);
@@ -110,7 +140,26 @@ final class RecordedVoiceComposer {
         Decoded(byte[] p,int r,int c,int e){pcm=p;sampleRate=r;channels=c;encoding=e;}
     }
 
-    private static Decoded decode(Context context, String assetPath) throws Exception {
+    private static Decoded decodeCached(Context context, String assetPath) throws Exception {
+        FutureTask<Decoded> task = DECODE_CACHE.get(assetPath);
+        if (task == null) {
+            FutureTask<Decoded> created = new FutureTask<>(() -> decodeUncached(context, assetPath));
+            task = ((ConcurrentHashMap<String, FutureTask<Decoded>>) DECODE_CACHE).putIfAbsent(assetPath, created);
+            if (task == null) {
+                task = created;
+                created.run();
+            }
+        }
+        try {
+            return task.get();
+        } catch (java.util.concurrent.ExecutionException error) {
+            Throwable cause = error.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            throw new IOException("Unable to decode " + assetPath, cause);
+        }
+    }
+
+    private static Decoded decodeUncached(Context context, String assetPath) throws Exception {
         MediaExtractor extractor=new MediaExtractor();
         MediaCodec codec=null;
         ByteArrayOutputStream output=new ByteArrayOutputStream();

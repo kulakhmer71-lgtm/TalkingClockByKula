@@ -151,6 +151,7 @@ public class TimeAudioPlayer {
             this.context = context.getApplicationContext();
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
             PLAYER_INSTANCES.put(this, Boolean.TRUE);
+            RecordedVoiceComposer.prewarm(this.context);
         }
     }
 
@@ -200,6 +201,7 @@ public class TimeAudioPlayer {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
             PLAYER_INSTANCES.put(this, Boolean.TRUE);
+            RecordedVoiceComposer.prewarm(this.context);
         }
         if (this.context != null && this.audioManager == null) {
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
