@@ -91,7 +91,7 @@ public class TimeAudioPlayer {
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
-    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 100L;
+    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long TTS_INIT_TIMEOUT_MS = 8000L;
@@ -1698,15 +1698,16 @@ public class TimeAudioPlayer {
         }
     }
 
-    private void linkNextMediaPlayerSafely(MediaPlayer current, MediaPlayer next) {
-        if (current == null || next == null) {
-            return;
+    private boolean linkNextMediaPlayerSafely(MediaPlayer current, MediaPlayer next) {
+        if (current == null || next == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN) {
+            return false;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
-            try {
-                current.setNextMediaPlayer(next);
-            } catch (Throwable ignored) {
-            }
+        try {
+            current.setNextMediaPlayer(next);
+            return true;
+        } catch (Throwable error) {
+            Log.w(TAG, "Unable to link next audio segment; using prepared sequential playback", error);
+            return false;
         }
     }
 
@@ -1733,40 +1734,32 @@ public class TimeAudioPlayer {
             int token,
             Runnable onAllDone
     ) {
-        if (token != playbackToken) {
-            return;
-        }
+        if (token != playbackToken) return;
         if (queue.isEmpty()) {
             releasePlayersOnly();
             abandonFocusSafely();
-            if (onAllDone != null) {
-                onAllDone.run();
-            }
+            if (onAllDone != null) onAllDone.run();
             return;
         }
 
         requestFocusForContext(ctx);
-
         if (playerA == null) playerA = createConfiguredPlayer(ctx);
         if (playerB == null) playerB = createConfiguredPlayer(ctx);
 
         final int[] indexHolder = {0};
         final boolean[] slotA = {true};
         final boolean[] standbyReady = {false};
+        final boolean[] nextWillAutoStart = {false};
 
         final Runnable stepRunner = new Runnable() {
             @Override
             public void run() {
-                if (token != playbackToken) {
-                    return;
-                }
+                if (token != playbackToken) return;
                 int idx = indexHolder[0];
                 if (idx >= queue.size()) {
                     releasePlayersOnly();
                     abandonFocusSafely();
-                    if (onAllDone != null) {
-                        onAllDone.run();
-                    }
+                    if (onAllDone != null) onAllDone.run();
                     return;
                 }
 
@@ -1775,18 +1768,22 @@ public class TimeAudioPlayer {
                 slotA[0] = !slotA[0];
                 indexHolder[0] = idx + 1;
 
+                final boolean activeAlreadyStarted = nextWillAutoStart[0];
+                nextWillAutoStart[0] = false;
+
                 String currentPath = queue.get(idx);
                 long pauseDurationForThis = 0L;
-                for (int pauseIndex = 0; pauseAfterIndexes != null && pauseDurationsMs != null
-                        && pauseIndex < pauseAfterIndexes.length && pauseIndex < pauseDurationsMs.length; pauseIndex++) {
-                    if (idx == pauseAfterIndexes[pauseIndex]) {
-                        pauseDurationForThis = Math.max(0L, pauseDurationsMs[pauseIndex]);
+                for (int p = 0; pauseAfterIndexes != null && pauseDurationsMs != null
+                        && p < pauseAfterIndexes.length && p < pauseDurationsMs.length; p++) {
+                    if (idx == pauseAfterIndexes[p]) {
+                        pauseDurationForThis = Math.max(0L, pauseDurationsMs[p]);
                         break;
                     }
                 }
                 final boolean shouldPauseAfterThis = pauseDurationForThis > 0L && indexHolder[0] < queue.size();
                 final long selectedPauseDurationMs = pauseDurationForThis;
                 final boolean[] completedOnce = {false};
+
                 final Runnable advanceNext = () -> {
                     if (completedOnce[0]) return;
                     completedOnce[0] = true;
@@ -1813,7 +1810,6 @@ public class TimeAudioPlayer {
                     recordPlaybackEvent("TIME VOICE ASSET COMPLETED " + currentPath);
                     advanceNext.run();
                 });
-
                 active.setOnErrorListener((player, what, extra) -> {
                     String error = "MP error (" + what + "/" + extra + ") on " + currentPath;
                     Log.e(TAG, error);
@@ -1833,19 +1829,28 @@ public class TimeAudioPlayer {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
-                            linkNextMediaPlayerSafely(active, standby);
-                        } catch (IOException ignored) {
+                            // Do not pre-link across an intentional pause (for example,
+                            // the chime-to-speech transition). Otherwise Android starts
+                            // the next prepared segment automatically at the exact boundary.
+                            if (!shouldPauseAfterThis) {
+                                nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
+                            }
+                        } catch (IOException | RuntimeException error) {
                             standbyReady[0] = false;
+                            nextWillAutoStart[0] = false;
                         }
                     }
 
                     if (idx == 0) {
                         triggerStrongOneShotVibrateIfEnabled(ctx, vibrateDurationMs);
                     }
-                    active.start();
+                    if (!activeAlreadyStarted) {
+                        active.start();
+                    }
                     recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
+                    nextWillAutoStart[0] = false;
                     Log.e(TAG, "Failed to play asset: " + currentPath, e);
                     reportDiagnostic("Failed to play audio asset " + currentPath + ": " + e.getClass().getSimpleName(), true);
                     advanceNext.run();
