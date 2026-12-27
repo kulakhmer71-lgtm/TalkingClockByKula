@@ -957,7 +957,7 @@ public class TimeAudioPlayer {
 
         // Keep the recorded date month-to-year transition gap at the configured value.
         // The day-to-month transition and the TTS path remain unchanged.
-        int monthIndex = dateStartIndex + 2;
+        int monthIndex = dateStartIndex + 3;
         int[] pauseIndexes;
         long[] pauseDurations;
         if (shouldIncludeDate && dateMode == DATE_MODE_FULL && chimeTransitionIndex >= 0) {
@@ -1028,7 +1028,7 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        int monthIndex = dateStartIndex + 2;
+        int monthIndex = dateStartIndex + 3;
         int[] pauseIndexes;
         long[] pauseDurations;
         if (dateMode == DATE_MODE_FULL && chimeTransitionIndex >= 0) {
