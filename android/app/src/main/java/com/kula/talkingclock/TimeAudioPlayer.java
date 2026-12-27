@@ -1743,6 +1743,47 @@ public class TimeAudioPlayer {
         return mp;
     }
 
+    private interface MediaPrepareCallback {
+        void onPrepared();
+        void onError(String detail);
+    }
+
+    private void configureAndPreparePlayerAsync(
+            Context ctx, MediaPlayer mp, String assetPath, MediaPrepareCallback callback
+    ) throws IOException {
+        try {
+            if (mp.isPlaying()) mp.stop();
+        } catch (IllegalStateException ignored) {
+        }
+        mp.reset();
+        applyAudioAttributes(ctx, mp);
+        if (assetPath != null && assetPath.startsWith("file:")) {
+            mp.setDataSource(assetPath.substring("file:".length()));
+        } else {
+            AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+            try {
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            } finally {
+                afd.close();
+            }
+        }
+        mp.setVolume(1.0f, 1.0f);
+        final long prepareStartedAt = SystemClock.elapsedRealtime();
+        mp.setOnPreparedListener(prepared -> {
+            long elapsed = SystemClock.elapsedRealtime() - prepareStartedAt;
+            recordPlaybackEvent("FIRST CUE ASYNC PREPARED asset=" + assetPath
+                    + " prepareDurationMs=" + elapsed);
+            if (callback != null) callback.onPrepared();
+        });
+        mp.setOnErrorListener((player, what, extra) -> {
+            String detail = "MP error (" + what + "/" + extra + ") on " + assetPath;
+            if (callback != null) callback.onError(detail);
+            return true;
+        });
+        recordPlaybackEvent("FIRST CUE ASYNC PREPARE REQUESTED asset=" + assetPath);
+        mp.prepareAsync();
+    }
+
     private void configureAndLoadPlayer(Context ctx, MediaPlayer mp, String assetPath) throws IOException {
         try {
             if (mp.isPlaying()) {
@@ -1950,6 +1991,58 @@ public class TimeAudioPlayer {
                 });
 
                 try {
+                    // Prepare the first audible cue asynchronously. Synchronous
+                    // MediaPlayer.prepare() can block the UI thread and leave haptics
+                    // noticeably ahead of the chime. Keep vibration immediate once
+                    // the decoder reports ready; do not change speech rate or cue gaps.
+                    if (idx == 0 && !standbyReady[0]) {
+                        configureAndPreparePlayerAsync(ctx, active, currentPath, new MediaPrepareCallback() {
+                            @Override
+                            public void onPrepared() {
+                                if (token != playbackToken) return;
+                                try {
+                                    active.start();
+                                    recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
+                                            + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
+                                    long hapticDuration = resolveVibrationDuration(
+                                            active, currentPath, vibrateDurationMs);
+                                    scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
+                                    recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
+                                            + " durationMs=" + active.getDuration()
+                                            + " hapticDurationMs=" + hapticDuration);
+                                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
+                                    int nextIdx = indexHolder[0];
+                                    if (nextIdx < queue.size() && token == playbackToken) {
+                                        try {
+                                            configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
+                                            standbyReady[0] = true;
+                                            nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
+                                        } catch (IOException | RuntimeException error) {
+                                            standbyReady[0] = false;
+                                            nextWillAutoStart[0] = false;
+                                            recordPlaybackEvent("STANDBY PREPARE FAILED nextAsset="
+                                                    + queue.get(nextIdx) + " error="
+                                                    + error.getClass().getSimpleName());
+                                        }
+                                    }
+                                } catch (RuntimeException startError) {
+                                    Log.e(TAG, "Failed to start first cue: " + currentPath, startError);
+                                    reportDiagnostic("Failed to start audio asset " + currentPath
+                                            + ": " + startError.getClass().getSimpleName(), true);
+                                    advanceNext.run();
+                                }
+                            }
+
+                            @Override
+                            public void onError(String detail) {
+                                if (token != playbackToken) return;
+                                Log.e(TAG, detail);
+                                reportDiagnostic(detail, true);
+                                advanceNext.run();
+                            }
+                        });
+                        return;
+                    }
                     if (!standbyReady[0]) {
                         configureAndLoadPlayer(ctx, active, currentPath);
                     }
