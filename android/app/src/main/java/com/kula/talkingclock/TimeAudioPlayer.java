@@ -549,6 +549,23 @@ public class TimeAudioPlayer {
         }
     }
 
+    private long resolveVibrationDuration(MediaPlayer player, String assetPath, long fallbackMs) {
+        // When a chime/alarm is the first sound, keep haptics exactly as long
+        // as that audible cue. For speech-only announcements, preserve the
+        // configured short notification vibration.
+        if (assetPath != null && (assetPath.startsWith(CHIME_FOLDER + "/")
+                || assetPath.startsWith(ALARM_FOLDER + "/")) && player != null) {
+            try {
+                int durationMs = player.getDuration();
+                if (durationMs > 0) {
+                    return durationMs;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return Math.max(50L, fallbackMs);
+    }
+
     private void cancelVibratorSafely() {
         Vibrator v = resolveVibrator(this.context);
         if (v == null) {
@@ -1252,10 +1269,6 @@ public class TimeAudioPlayer {
                 if (onDone != null) onDone.run();
                 return;
             }
-            if (vibrateMs > 0L) {
-                triggerStrongOneShotVibrateIfEnabled(resolved, vibrateMs);
-            }
-
             final String selectedEnginePkg = getConfiguredTtsEnginePackage(resolved);
             final float speechRate = getTtsSpeechRate(resolved);
             final boolean[] finishedOnce = {false};
@@ -1275,7 +1288,7 @@ public class TimeAudioPlayer {
                     && ((activeTtsEnginePackage == null && selectedEnginePkg == null)
                     || (activeTtsEnginePackage != null && activeTtsEnginePackage.equals(selectedEnginePkg)));
             if (sameEngine) {
-                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, speechRate,
+                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, vibrateMs, speechRate,
                         selectedEnginePkg, finishTts, speakTimeoutHolder);
                 return;
             }
@@ -1332,7 +1345,7 @@ public class TimeAudioPlayer {
 
                 ttsEngineReady = true;
                 activeTtsEnginePackage = enginePackageHolder[0];
-                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, speechRate,
+                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, vibrateMs, speechRate,
                         enginePackageHolder[0], finishTts, speakTimeoutHolder);
             };
 
@@ -1368,6 +1381,7 @@ public class TimeAudioPlayer {
             String cleanMsg,
             String language,
             int token,
+            long vibrateMs,
             float speechRate,
             String selectedEnginePkg,
             Runnable finishTts,
@@ -1436,6 +1450,11 @@ public class TimeAudioPlayer {
         } else {
             recordPlaybackEvent("TTS REQUEST ACCEPTED language=" + language + ", engine="
                     + (selectedEnginePkg == null ? "system-default" : selectedEnginePkg));
+            // Submit speech first, then start haptics in the same main-thread turn.
+            // This compensates for the audio output pipeline's startup latency.
+            if (vibrateMs > 0L) {
+                triggerStrongOneShotVibrateIfEnabled(resolved, vibrateMs);
+            }
         }
     }
 
@@ -1932,11 +1951,12 @@ public class TimeAudioPlayer {
                         }
                     }
 
-                    if (idx == 0) {
-                        triggerStrongOneShotVibrateIfEnabled(ctx, vibrateDurationMs);
-                    }
                     if (!activeAlreadyStarted) {
                         active.start();
+                    }
+                    if (idx == 0) {
+                        triggerStrongOneShotVibrateIfEnabled(ctx,
+                                resolveVibrationDuration(active, currentPath, vibrateDurationMs));
                     }
                     recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
                 } catch (IOException | RuntimeException e) {
@@ -2020,8 +2040,9 @@ public class TimeAudioPlayer {
                     return true;
                 });
 
-                triggerStrongOneShotVibrateIfEnabled(ctx, VIBRATE_DURATION_DEFAULT_MS);
                 mp.start();
+                triggerStrongOneShotVibrateIfEnabled(ctx,
+                        resolveVibrationDuration(mp, assetPath, VIBRATE_DURATION_DEFAULT_MS));
                 recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + assetPath);
             } catch (IOException | RuntimeException e) {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
