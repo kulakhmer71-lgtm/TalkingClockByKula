@@ -1952,29 +1952,39 @@ public class TimeAudioPlayer {
                     }
                     standbyReady[0] = false;
 
+                    // Start the first cue immediately after its own preparation.
+                    // Preparing the second player BEFORE active.start() delayed both
+                    // audible output and haptics, especially for short chimes.
+                    if (!activeAlreadyStarted) {
+                        active.start();
+                        recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
+                                + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
+                    }
+                    if (idx == 0) {
+                        long hapticDuration = resolveVibrationDuration(active, currentPath, vibrateDurationMs);
+                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
+                        recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
+                                + " durationMs=" + active.getDuration()
+                                + " hapticDurationMs=" + hapticDuration);
+                    }
+                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
+
+                    // Prepare and link the following cue only AFTER current audio has
+                    // started. This preserves gapless handoff where preparation finishes
+                    // in time, without making the first sound wait for standby.prepare().
                     int nextIdx = indexHolder[0];
                     if (nextIdx < queue.size() && token == playbackToken) {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
-                            // Preserve the original chime-to-speech handoff:
-                            // let Android start the prepared next segment at the boundary.
-                            // The pause callback still governs subsequent queue progression.
                             nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
                         } catch (IOException | RuntimeException error) {
                             standbyReady[0] = false;
                             nextWillAutoStart[0] = false;
+                            recordPlaybackEvent("STANDBY PREPARE FAILED nextAsset="
+                                    + queue.get(nextIdx) + " error=" + error.getClass().getSimpleName());
                         }
                     }
-
-                    if (!activeAlreadyStarted) {
-                        active.start();
-                    }
-                    if (idx == 0) {
-                        scheduleMediaVibrationAtAudibleStart(ctx,
-                                resolveVibrationDuration(active, currentPath, vibrateDurationMs), token);
-                    }
-                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
                     nextWillAutoStart[0] = false;
