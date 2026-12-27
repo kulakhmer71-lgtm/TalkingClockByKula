@@ -1876,8 +1876,8 @@ public class TimeAudioPlayer {
         boolean chimeFirst = first != null && first.startsWith("audio/chimes/");
         if (chimeFirst && queue.size() > 1) {
             List<String> voiceQueue = new ArrayList<>(queue.subList(1, queue.size()));
-            int[] shiftedIndexes = new int[0];
-            long[] shiftedDurations = new long[0];
+            int[] shiftedIndexes;
+            long[] shiftedDurations;
             ArrayList<Integer> shiftedI = new ArrayList<>();
             ArrayList<Long> shiftedD = new ArrayList<>();
             long chimeSpeechGap = 0L;
