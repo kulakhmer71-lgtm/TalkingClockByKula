@@ -91,7 +91,7 @@ public class TimeAudioPlayer {
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
-    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 160L;
+    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 100L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long TTS_INIT_TIMEOUT_MS = 8000L;
@@ -1193,7 +1193,7 @@ public class TimeAudioPlayer {
             if (dateMode == DATE_MODE_DAY_DATE_MONTH) {
                 return "ថ្ងៃនេះ " + dName + " ទី " + dayOfMonth + " ខែ" + mName;
             }
-            return "ថ្ងៃនេះ " + dName + " ទី " + dayOfMonth + " ខែ " + mName + "។ ឆ្នាំ " + year;
+            return "ថ្ងៃនេះ " + dName + " ទី " + dayOfMonth + " ខែ" + mName + " ឆ្នាំ " + year;
         } else {
             DateFormatSymbols dfs = new DateFormatSymbols(Locale.ENGLISH);
             String[] weekdays = dfs.getWeekdays();
