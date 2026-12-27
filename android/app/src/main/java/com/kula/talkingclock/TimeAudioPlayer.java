@@ -955,7 +955,7 @@ public class TimeAudioPlayer {
             return;
         }
 
-        // Restore the original 100 ms pause between the month and year clips.
+        // Keep the recorded date month-to-year transition gap at the configured value.
         // The day-to-month transition and the TTS path remain unchanged.
         int monthIndex = dateStartIndex + 3;
         int[] pauseIndexes;
@@ -1829,12 +1829,10 @@ public class TimeAudioPlayer {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
-                            // Do not pre-link across an intentional pause (for example,
-                            // the chime-to-speech transition). Otherwise Android starts
-                            // the next prepared segment automatically at the exact boundary.
-                            if (!shouldPauseAfterThis) {
-                                nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
-                            }
+                            // Preserve the original chime-to-speech handoff:
+                            // let Android start the prepared next segment at the boundary.
+                            // The pause callback still governs subsequent queue progression.
+                            nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
                         } catch (IOException | RuntimeException error) {
                             standbyReady[0] = false;
                             nextWillAutoStart[0] = false;
