@@ -956,10 +956,8 @@ public class TimeAudioPlayer {
                 chimeOnly.add(chimePath);
                 playQueueSeamless(resolved, chimeOnly, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> {
                     if (token != playbackToken) return;
-                    mainHandler.postDelayed(() -> {
-                        if (token != playbackToken) return;
-                        speakWithPhoneTtsInternal(resolved, spokenText, null, 0L, token, () -> notifyComplete(listener));
-                    }, CHIME_TO_SPEECH_GAP_MS);
+                    // Start TTS immediately when the chime playback callback fires.
+                    speakWithPhoneTtsInternal(resolved, spokenText, null, 0L, token, () -> notifyComplete(listener));
                 });
             } else {
                 speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
@@ -1870,24 +1868,23 @@ public class TimeAudioPlayer {
             return;
         }
 
-        // Keep the first audible cue (chime or alarm tone) immediate while Rose
-        // voice clips compose in parallel. Speech begins at the cue boundary.
+        // Play the complete cue prefix first (one chime or two alarm repeats),
+        // then begin the spoken announcement immediately at the cue boundary.
         String first = queue.isEmpty() ? null : queue.get(0);
-        boolean cueFirst = first != null && (first.startsWith("audio/chimes/")
-                || first.startsWith(ALARM_FOLDER + "/"));
-        if (cueFirst && queue.size() > 1) {
-            List<String> voiceQueue = new ArrayList<>(queue.subList(1, queue.size()));
+        boolean chimeFirst = first != null && first.startsWith("audio/chimes/");
+        boolean alarmFirst = first != null && first.startsWith(ALARM_FOLDER + "/");
+        int cueCount = alarmFirst && queue.size() > 1 && first.equals(queue.get(1)) ? 2 : 1;
+        if ((chimeFirst || alarmFirst) && queue.size() > cueCount) {
+            List<String> cueQueue = new ArrayList<>(queue.subList(0, cueCount));
+            List<String> voiceQueue = new ArrayList<>(queue.subList(cueCount, queue.size()));
             int[] shiftedIndexes;
             long[] shiftedDurations;
             ArrayList<Integer> shiftedI = new ArrayList<>();
             ArrayList<Long> shiftedD = new ArrayList<>();
-            long firstCueSpeechGap = 0L;
             for (int p = 0; pauseAfterIndexes != null && pauseDurationsMs != null
                     && p < pauseAfterIndexes.length && p < pauseDurationsMs.length; p++) {
-                if (pauseAfterIndexes[p] == 0) {
-                    firstCueSpeechGap = Math.max(firstCueSpeechGap, pauseDurationsMs[p]);
-                } else if (pauseAfterIndexes[p] > 0) {
-                    shiftedI.add(pauseAfterIndexes[p] - 1);
+                if (pauseAfterIndexes[p] >= cueCount) {
+                    shiftedI.add(pauseAfterIndexes[p] - cueCount);
                     shiftedD.add(pauseDurationsMs[p]);
                 }
             }
@@ -1898,19 +1895,13 @@ public class TimeAudioPlayer {
                 shiftedDurations[i] = shiftedD.get(i);
             }
 
-            final long speechGapMs = firstCueSpeechGap;
             final RecordedVoiceComposer.Result[] composed = {null};
-            final boolean[] chimeDone = {false};
+            final boolean[] cueDone = {false};
             final boolean[] compositionDone = {false};
             final boolean[] dispatched = {false};
             final Runnable[] dispatch = new Runnable[1];
             dispatch[0] = () -> {
-                // The first cue is the timing boundary: never wait for PCM composition
-                // before starting speech. Use the composed queue only if it is ready;
-                // otherwise play the original Rose clips immediately with async cue
-                // preparation. Composition may finish in the background for the next
-                // announcement, but it must not delay this one.
-                if (dispatched[0] || !chimeDone[0] || token != playbackToken) return;
+                if (dispatched[0] || !cueDone[0] || token != playbackToken) return;
                 dispatched[0] = true;
                 RecordedVoiceComposer.Result result = compositionDone[0] ? composed[0] : null;
                 List<String> speechQueue = voiceQueue;
@@ -1926,21 +1917,17 @@ public class TimeAudioPlayer {
                 } else if (result != null && result.error != null) {
                     recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
                 } else {
-                    recordPlaybackEvent("RECORDED VOICE IMMEDIATE FALLBACK: composition not ready at first cue end");
+                    recordPlaybackEvent("RECORDED VOICE IMMEDIATE FALLBACK: composition not ready at cue end");
                 }
-                final List<String> readyQueue = speechQueue;
-                final int[] readyPauseIndexes = speechPauseIndexes;
-                final long[] readyPauseDurations = speechPauseDurations;
-                Runnable playSpeech = () -> playQueueSeamlessPrepared(ctx, readyQueue,
-                        readyPauseIndexes, readyPauseDurations, 0L, token, onAllDone, false);
-                if (speechGapMs > 0L) mainHandler.postDelayed(playSpeech, speechGapMs);
-                else playSpeech.run();
+                playQueueSeamlessPrepared(ctx, speechQueue, speechPauseIndexes,
+                        speechPauseDurations, 0L, token, onAllDone, false);
             };
 
-            // Start the first audible cue before background voice composition.
-            playQueueSeamlessPrepared(ctx, Collections.singletonList(first),
-                    new int[0], new long[0], vibrateDurationMs, token, () -> {
-                        chimeDone[0] = true;
+            // Keep both rooster/alarm repetitions in the cue prefix. Only after
+            // the final cue completes may the voice queue begin.
+            playQueueSeamlessPrepared(ctx, cueQueue, new int[0], new long[0],
+                    vibrateDurationMs, token, () -> {
+                        cueDone[0] = true;
                         dispatch[0].run();
                     });
 
@@ -1954,8 +1941,6 @@ public class TimeAudioPlayer {
                     }
                     composed[0] = result;
                     compositionDone[0] = true;
-                    // If speech already started from the original clips, this late
-                    // composition is intentionally not allowed to interrupt playback.
                     if (!dispatched[0]) dispatch[0].run();
                 });
             }, "RoseVoiceComposer");
