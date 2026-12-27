@@ -95,9 +95,7 @@ public class TimeAudioPlayer {
     private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = VIBRATE_DURATION_ALARM_MS;
-    // MediaPlayer.start() returns before the first audio frame reaches the speaker.
-    // Delay haptics slightly so vibration does not lead audible output.
-    private static final long MEDIA_VIBRATION_SYNC_DELAY_MS = 120L;
+    // Keep haptics immediate. Optimize audio startup rather than delaying vibration.
     private static final long TTS_INIT_TIMEOUT_MS = 8000L;
     private static final long TTS_SPEAK_TIMEOUT_MS = 25000L;
     private static final int VIBRATE_STRONG_AMPLITUDE = 255;
@@ -569,15 +567,13 @@ public class TimeAudioPlayer {
     }
 
     private void scheduleMediaVibrationAtAudibleStart(Context ctx, long durationMs, int token) {
-        long delayMs = MEDIA_VIBRATION_SYNC_DELAY_MS;
-        long fullDurationMs = Math.max(50L, durationMs) + delayMs;
-        mainHandler.postDelayed(() -> {
-            if (token == playbackToken) {
-                triggerStrongOneShotVibrateIfEnabled(ctx, fullDurationMs);
-                recordPlaybackEvent("HAPTIC STARTED afterMediaSyncDelayMs=" + delayMs
-                        + " durationMs=" + fullDurationMs);
-            }
-        }, delayMs);
+        // Vibration already starts promptly on the user's device. Never delay it
+        // to compensate for slow audio preparation; the audio path must be optimized.
+        long safeDurationMs = Math.max(50L, durationMs);
+        if (token == playbackToken) {
+            triggerStrongOneShotVibrateIfEnabled(ctx, safeDurationMs);
+            recordPlaybackEvent("HAPTIC STARTED immediately durationMs=" + safeDurationMs);
+        }
     }
 
     private void cancelVibratorSafely() {
