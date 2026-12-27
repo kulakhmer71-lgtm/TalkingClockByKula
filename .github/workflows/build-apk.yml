@@ -12,6 +12,9 @@ on:
       - test/audio-performance-safety # isolated audio performance safety build
       - feature/khmer-calendar-test # isolated Khmer calendar verification build
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-24.04
@@ -48,7 +51,7 @@ jobs:
           mkdir -p /tmp/talkingclock_keep/java/com/kula/talkingclock
           mkdir -p /tmp/talkingclock_keep/assets
 
-          for f in TimeAudioPlayer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
+          for f in TimeAudioPlayer.java RecordedVoiceComposer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
             if [ -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               cp "android/app/src/main/java/com/kula/talkingclock/$f" /tmp/talkingclock_keep/java/com/kula/talkingclock/
             fi
@@ -84,6 +87,23 @@ jobs:
             mkdir -p "android/app/src/main/assets"
             cp -r "/tmp/talkingclock_keep/assets/audio" "android/app/src/main/assets/"
           fi
+
+      - name: Build one continuous 2026 recorded voice clip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          voice_dir="android/app/src/main/assets/audio/voices/rose"
+          test -s "$voice_dir/2.mp3"
+          test -s "$voice_dir/thousand.mp3"
+          test -s "$voice_dir/26.mp3"
+          ffmpeg -hide_banner -loglevel error -y \
+            -i "$voice_dir/2.mp3" \
+            -i "$voice_dir/thousand.mp3" \
+            -i "$voice_dir/26.mp3" \
+            -filter_complex "[0:a]aresample=44100,aformat=channel_layouts=mono[a0];[1:a]aresample=44100,aformat=channel_layouts=mono[a1];[2:a]aresample=44100,aformat=channel_layouts=mono[a2];[a0][a1][a2]concat=n=3:v=0:a=1[out]" \
+            -map "[out]" -c:a libmp3lame -q:a 2 -ar 44100 -ac 1 "$voice_dir/2026.mp3"
+          test -s "$voice_dir/2026.mp3"
+          echo "Created continuous 2026 voice clip from the three original recordings."
 
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
