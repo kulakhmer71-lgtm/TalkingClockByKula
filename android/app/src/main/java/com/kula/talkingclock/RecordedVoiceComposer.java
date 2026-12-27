@@ -92,7 +92,7 @@ final class RecordedVoiceComposer {
             }
             int[] p=new int[mappedPauseIndexes.size()];
             long[] d=new long[mappedPauseDurations.size()];
-            for(int i=0;i<p.length;i++){p[i]=mappedPauseIndexes.get(i);d[i]=mappedPauseDurations.get(i);}
+            for(int mapped=0;mapped<p.length;mapped++){p[mapped]=mappedPauseIndexes.get(mapped);d[mapped]=mappedPauseDurations.get(mapped);}
             return new Result(output,p,d,generated,null);
         } catch (Throwable error) {
             for(File f:generated) try{f.delete();}catch(Throwable ignored){}
