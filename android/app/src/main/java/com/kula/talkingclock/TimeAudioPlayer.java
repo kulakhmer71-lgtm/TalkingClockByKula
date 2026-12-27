@@ -91,7 +91,7 @@ public class TimeAudioPlayer {
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
-    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 320L;
+    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 160L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long TTS_INIT_TIMEOUT_MS = 8000L;
