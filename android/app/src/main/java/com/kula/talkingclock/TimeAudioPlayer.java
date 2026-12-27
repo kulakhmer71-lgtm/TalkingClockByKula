@@ -91,6 +91,7 @@ public class TimeAudioPlayer {
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
+    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long TTS_INIT_TIMEOUT_MS = 8000L;
@@ -942,6 +943,7 @@ public class TimeAudioPlayer {
         }
 
         queue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
+        int dateStartIndex = queue.size();
         if (shouldIncludeDate) {
             queue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
         }
@@ -953,13 +955,18 @@ public class TimeAudioPlayer {
             return;
         }
 
-        // Keep the recorded month-to-year transition seamless. The previous
-        // month pause used a hard-coded index that landed inside the time queue,
-        // not after the month clip. Only the intentional chime-to-speech gap
-        // remains; day-to-month playback is unchanged.
+        // Explicitly configure zero added delay after the month clip.
+        // The day-to-month transition and the TTS path remain unchanged.
+        int monthIndex = dateStartIndex + 3;
         int[] pauseIndexes;
         long[] pauseDurations;
-        if (chimeTransitionIndex >= 0) {
+        if (shouldIncludeDate && dateMode == DATE_MODE_FULL && chimeTransitionIndex >= 0) {
+            pauseIndexes = new int[] {chimeTransitionIndex, monthIndex};
+            pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS, DATE_MONTH_TO_YEAR_GAP_MS};
+        } else if (shouldIncludeDate && dateMode == DATE_MODE_FULL) {
+            pauseIndexes = new int[] {monthIndex};
+            pauseDurations = new long[] {DATE_MONTH_TO_YEAR_GAP_MS};
+        } else if (chimeTransitionIndex >= 0) {
             pauseIndexes = new int[] {chimeTransitionIndex};
             pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS};
         } else {
@@ -1013,6 +1020,7 @@ public class TimeAudioPlayer {
             queue.add(chimePath);
             chimeTransitionIndex = 0;
         }
+        int dateStartIndex = queue.size();
         queue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
         if (queue.isEmpty()) {
             releasePlayersOnly();
@@ -1020,8 +1028,24 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        long gapAfterChime = (chimeTransitionIndex >= 0) ? CHIME_TO_SPEECH_GAP_MS : 0L;
-        playQueueSeamless(resolved, queue, chimeTransitionIndex, gapAfterChime, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
+        int monthIndex = dateStartIndex + 3;
+        int[] pauseIndexes;
+        long[] pauseDurations;
+        if (dateMode == DATE_MODE_FULL && chimeTransitionIndex >= 0) {
+            pauseIndexes = new int[] {chimeTransitionIndex, monthIndex};
+            pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS, DATE_MONTH_TO_YEAR_GAP_MS};
+        } else if (dateMode == DATE_MODE_FULL) {
+            pauseIndexes = new int[] {monthIndex};
+            pauseDurations = new long[] {DATE_MONTH_TO_YEAR_GAP_MS};
+        } else if (chimeTransitionIndex >= 0) {
+            pauseIndexes = new int[] {chimeTransitionIndex};
+            pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS};
+        } else {
+            pauseIndexes = new int[0];
+            pauseDurations = new long[0];
+        }
+        playQueueSeamless(resolved, queue, pauseIndexes, pauseDurations,
+                VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
     public void speakCustomReminderText(Context ctx, String message, String language, OnCompleteListener listener) {
