@@ -1904,23 +1904,34 @@ public class TimeAudioPlayer {
             final boolean[] dispatched = {false};
             final Runnable[] dispatch = new Runnable[1];
             dispatch[0] = () -> {
-                if (dispatched[0] || !chimeDone[0] || !compositionDone[0]
-                        || token != playbackToken) return;
+                // The chime is the timing boundary: never wait for PCM composition
+                // before starting speech. Use the composed queue only if it is ready;
+                // otherwise play the original Rose clips immediately with async cue
+                // preparation. Composition may finish in the background for the next
+                // announcement, but it must not delay this one.
+                if (dispatched[0] || !chimeDone[0] || token != playbackToken) return;
                 dispatched[0] = true;
-                RecordedVoiceComposer.Result result = composed[0];
-                if (result == null) {
-                    if (onAllDone != null) onAllDone.run();
-                    return;
-                }
-                if (result.error != null) {
-                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
-                } else if (!result.files.isEmpty()) {
-                    composedVoiceFiles.addAll(result.files);
+                RecordedVoiceComposer.Result result = compositionDone[0] ? composed[0] : null;
+                List<String> speechQueue = voiceQueue;
+                int[] speechPauseIndexes = shiftedIndexes;
+                long[] speechPauseDurations = shiftedDurations;
+                if (result != null && result.error == null && !result.queue.isEmpty()) {
+                    speechQueue = result.queue;
+                    speechPauseIndexes = result.pauseIndexes;
+                    speechPauseDurations = result.pauseDurations;
+                    if (!result.files.isEmpty()) composedVoiceFiles.addAll(result.files);
                     recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
                             + " originalSegments=" + voiceQueue.size());
+                } else if (result != null && result.error != null) {
+                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
+                } else {
+                    recordPlaybackEvent("RECORDED VOICE IMMEDIATE FALLBACK: composition not ready at chime end");
                 }
-                Runnable playSpeech = () -> playQueueSeamlessPrepared(ctx, result.queue,
-                        result.pauseIndexes, result.pauseDurations, 0L, token, onAllDone, false);
+                final List<String> readyQueue = speechQueue;
+                final int[] readyPauseIndexes = speechPauseIndexes;
+                final long[] readyPauseDurations = speechPauseDurations;
+                Runnable playSpeech = () -> playQueueSeamlessPrepared(ctx, readyQueue,
+                        readyPauseIndexes, readyPauseDurations, 0L, token, onAllDone, false);
                 if (speechGapMs > 0L) mainHandler.postDelayed(playSpeech, speechGapMs);
                 else playSpeech.run();
             };
@@ -1942,7 +1953,9 @@ public class TimeAudioPlayer {
                     }
                     composed[0] = result;
                     compositionDone[0] = true;
-                    dispatch[0].run();
+                    // If speech already started from the original clips, this late
+                    // composition is intentionally not allowed to interrupt playback.
+                    if (!dispatched[0]) dispatch[0].run();
                 });
             }, "RoseVoiceComposer");
             composerThread.start();
