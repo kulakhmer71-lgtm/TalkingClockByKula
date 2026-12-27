@@ -91,7 +91,7 @@ public class TimeAudioPlayer {
     private static final String FILE_TODAY_IS = "today is.mp3";
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
-    private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
+    private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
     private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = VIBRATE_DURATION_ALARM_MS;
@@ -1874,6 +1874,18 @@ public class TimeAudioPlayer {
         // Start the chime immediately while the remaining voice clips compose in parallel.
         String first = queue.isEmpty() ? null : queue.get(0);
         boolean chimeFirst = first != null && first.startsWith("audio/chimes/");
+        if (chimeFirst && queue.size() > 1) {
+            // Keep chime and every spoken cue in ONE dual-player playback queue.
+            // The first voice cue is prepared on the standby player while the chime
+            // is audible, then linked with setNextMediaPlayer so speech begins at
+            // the chime boundary instead of waiting for a new player preparation
+            // or background PCM composition. Subsequent voice cues use the same
+            // gapless handoff. Speech rate and haptic duration remain unchanged.
+            recordPlaybackEvent("CHIME-BOUNDARY QUEUE: preloading speech behind chime; no transition delay");
+            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                    vibrateDurationMs, token, onAllDone);
+            return;
+        }
         if (chimeFirst && queue.size() > 1) {
             List<String> voiceQueue = new ArrayList<>(queue.subList(1, queue.size()));
             int[] shiftedIndexes;
