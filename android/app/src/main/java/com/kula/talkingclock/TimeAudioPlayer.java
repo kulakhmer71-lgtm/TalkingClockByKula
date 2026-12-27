@@ -1868,70 +1868,11 @@ public class TimeAudioPlayer {
             return;
         }
 
-        // Play the complete cue prefix first (one chime or two alarm repeats),
-        // then begin the spoken announcement immediately at the cue boundary.
-        String first = queue.isEmpty() ? null : queue.get(0);
-        boolean chimeFirst = first != null && first.startsWith("audio/chimes/");
-        boolean alarmFirst = first != null && first.startsWith(ALARM_FOLDER + "/");
-        int cueCount = alarmFirst && queue.size() > 1 && first.equals(queue.get(1)) ? 2 : 1;
-        if ((chimeFirst || alarmFirst) && queue.size() > cueCount) {
-            List<String> cueQueue = new ArrayList<>(queue.subList(0, cueCount));
-            List<String> voiceQueue = new ArrayList<>(queue.subList(cueCount, queue.size()));
-            int[] shiftedIndexes;
-            long[] shiftedDurations;
-            ArrayList<Integer> shiftedI = new ArrayList<>();
-            ArrayList<Long> shiftedD = new ArrayList<>();
-            for (int p = 0; pauseAfterIndexes != null && pauseDurationsMs != null
-                    && p < pauseAfterIndexes.length && p < pauseDurationsMs.length; p++) {
-                if (pauseAfterIndexes[p] >= cueCount) {
-                    shiftedI.add(pauseAfterIndexes[p] - cueCount);
-                    shiftedD.add(pauseDurationsMs[p]);
-                }
-            }
-            shiftedIndexes = new int[shiftedI.size()];
-            shiftedDurations = new long[shiftedD.size()];
-            for (int i = 0; i < shiftedI.size(); i++) {
-                shiftedIndexes[i] = shiftedI.get(i);
-                shiftedDurations[i] = shiftedD.get(i);
-            }
-
-            final RecordedVoiceComposer.Result[] composed = {null};
-            final boolean[] cueDone = {false};
-            final boolean[] compositionDone = {false};
-            final boolean[] dispatched = {false};
-            final Runnable[] dispatch = new Runnable[1];
-            dispatch[0] = () -> {
-                if (dispatched[0] || !cueDone[0] || token != playbackToken) return;
-                dispatched[0] = true;
-                RecordedVoiceComposer.Result result = compositionDone[0] ? composed[0] : null;
-                List<String> speechQueue = voiceQueue;
-                int[] speechPauseIndexes = shiftedIndexes;
-                long[] speechPauseDurations = shiftedDurations;
-                if (result != null && result.error == null && !result.queue.isEmpty()) {
-                    speechQueue = result.queue;
-                    speechPauseIndexes = result.pauseIndexes;
-                    speechPauseDurations = result.pauseDurations;
-                    if (!result.files.isEmpty()) composedVoiceFiles.addAll(result.files);
-                    recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
-                            + " originalSegments=" + voiceQueue.size());
-                } else if (result != null && result.error != null) {
-                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
-                } else {
-                    recordPlaybackEvent("RECORDED VOICE IMMEDIATE FALLBACK: composition not ready at cue end");
-                }
-                playQueueSeamlessPrepared(ctx, speechQueue, speechPauseIndexes,
-                        speechPauseDurations, 0L, token, onAllDone, false);
-            };
-
-            // Keep both rooster/alarm repetitions in the cue prefix. Only after
-            // the final cue completes may the voice queue begin.
-            playQueueSeamlessPrepared(ctx, cueQueue, new int[0], new long[0],
-                    vibrateDurationMs, token, () -> {
-                        cueDone[0] = true;
-                        dispatch[0].run();
-                    });
-
-            Thread composerThread = new Thread(() -> {
+        // Compose the complete queue before playback, then send cue and speech
+        // through the SAME two-player pipeline. This lets the next speech asset
+        // be decoded and linked while the chime/alarm is still playing, avoiding
+        // the fresh-player prepare delay at the cue-to-speech boundary.
+        Thread composerThread = new Thread(() -> {
                 RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
                         ctx, voiceQueue, shiftedIndexes, shiftedDurations, ctx.getCacheDir());
                 mainHandler.post(() -> {
