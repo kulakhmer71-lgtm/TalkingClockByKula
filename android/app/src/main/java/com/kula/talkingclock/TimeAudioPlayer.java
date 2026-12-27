@@ -2036,9 +2036,20 @@ public class TimeAudioPlayer {
             try {
                 if (playerA == null) playerA = createConfiguredPlayer(ctx);
                 MediaPlayer mp = playerA;
-                configureAndLoadPlayer(ctx, mp, assetPath);
-
+                final long prepareStartedAt = SystemClock.elapsedRealtime();
                 final boolean[] completedOnce = {false};
+                final boolean[] startHandled = {false};
+
+                Runnable finishFailure = () -> {
+                    if (completedOnce[0]) return;
+                    completedOnce[0] = true;
+                    releasePlayersOnly();
+                    abandonFocusSafely();
+                    if (token == null || token == playbackToken) {
+                        if (onDone != null) onDone.onFinished(!strictStartCheck, "asynchronous media preparation failed");
+                    }
+                };
+
                 mp.setOnCompletionListener(player -> {
                     recordPlaybackEvent("TIME VOICE ASSET COMPLETED " + assetPath);
                     if (completedOnce[0]) return;
@@ -2048,42 +2059,71 @@ public class TimeAudioPlayer {
                         releasePlayersOnly();
                         return;
                     }
-                    if (onDone != null) {
-                        onDone.onFinished(true, null);
-                    }
+                    if (onDone != null) onDone.onFinished(true, null);
                 });
 
                 mp.setOnErrorListener((player, what, extra) -> {
                     String err = "MP error (" + what + "/" + extra + ")";
                     Log.e(TAG, err + " on " + assetPath);
                     reportDiagnostic(err + " on " + assetPath, true);
-                    if (completedOnce[0]) return true;
-                    completedOnce[0] = true;
-                    releasePlayersOnly();
-                    abandonFocusSafely();
-                    if (token == null || token == playbackToken) {
-                        if (onDone != null) {
-                            onDone.onFinished(!strictStartCheck, err);
-                        }
-                    }
+                    finishFailure.run();
                     return true;
                 });
 
-                mp.start();
-                scheduleMediaVibrationAtAudibleStart(ctx,
-                        resolveVibrationDuration(mp, assetPath, VIBRATE_DURATION_DEFAULT_MS),
-                        token == null ? playbackToken : token);
-                recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + assetPath);
+                mp.setOnPreparedListener(prepared -> {
+                    if (startHandled[0]) return;
+                    startHandled[0] = true;
+                    if (token != null && token != playbackToken) {
+                        releasePlayersOnly();
+                        return;
+                    }
+                    long prepareDurationMs = SystemClock.elapsedRealtime() - prepareStartedAt;
+                    recordPlaybackEvent("MEDIA PREPARED asset=" + assetPath
+                            + " prepareDurationMs=" + prepareDurationMs);
+                    try {
+                        prepared.start();
+                        recordPlaybackEvent("MEDIA START REQUESTED asset=" + assetPath
+                                + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
+                        scheduleMediaVibrationAtAudibleStart(ctx,
+                                resolveVibrationDuration(prepared, assetPath, VIBRATE_DURATION_DEFAULT_MS),
+                                token == null ? playbackToken : token);
+                        recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + assetPath);
+                    } catch (RuntimeException startError) {
+                        Log.e(TAG, "Failed to start prepared asset: " + assetPath, startError);
+                        reportDiagnostic("Failed to start audio asset " + assetPath + ": "
+                                + startError.getClass().getSimpleName(), true);
+                        finishFailure.run();
+                    }
+                });
+
+                // Configure the source without synchronously decoding it on the UI thread.
+                try {
+                    if (mp.isPlaying()) mp.stop();
+                } catch (IllegalStateException ignored) {
+                }
+                mp.reset();
+                applyAudioAttributes(ctx, mp);
+                if (assetPath != null && assetPath.startsWith("file:")) {
+                    mp.setDataSource(assetPath.substring("file:".length()));
+                } else {
+                    AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+                    try {
+                        mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                    } finally {
+                        afd.close();
+                    }
+                }
+                mp.setVolume(1.0f, 1.0f);
+                recordPlaybackEvent("MEDIA PREPARE ASYNC REQUESTED asset=" + assetPath);
+                mp.prepareAsync();
             } catch (IOException | RuntimeException e) {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
-                Log.e(TAG, "Failed to play asset: " + assetPath + " -> " + err, e);
-                reportDiagnostic("Failed to play audio asset " + assetPath + ": " + err, true);
+                Log.e(TAG, "Failed to prepare asset: " + assetPath + " -> " + err, e);
+                reportDiagnostic("Failed to prepare audio asset " + assetPath + ": " + err, true);
                 releasePlayersOnly();
                 abandonFocusSafely();
                 if (token == null || token == playbackToken) {
-                    if (onDone != null) {
-                        onDone.onFinished(!strictStartCheck, err);
-                    }
+                    if (onDone != null) onDone.onFinished(!strictStartCheck, err);
                 }
             }
         };
