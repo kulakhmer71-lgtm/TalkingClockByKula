@@ -82,11 +82,11 @@ final class RecordedVoiceComposer {
                 i=end+1;
             }
             if (pauseIndexes != null && pauseDurations != null) {
-                for (int i=0;i<Math.min(pauseIndexes.length,pauseDurations.length);i++) {
-                    int old=pauseIndexes[i];
-                    if (old>=0 && old<oldToNew.length && pauseDurations[i]>0) {
+                for (int pauseIndex=0;pauseIndex<Math.min(pauseIndexes.length,pauseDurations.length);pauseIndex++) {
+                    int old=pauseIndexes[pauseIndex];
+                    if (old>=0 && old<oldToNew.length && pauseDurations[pauseIndex]>0) {
                         mappedPauseIndexes.add(oldToNew[old]);
-                        mappedPauseDurations.add(pauseDurations[i]);
+                        mappedPauseDurations.add(pauseDurations[pauseIndex]);
                     }
                 }
             }
