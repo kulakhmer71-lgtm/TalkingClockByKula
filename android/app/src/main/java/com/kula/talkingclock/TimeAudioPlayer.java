@@ -496,9 +496,9 @@ public class TimeAudioPlayer {
     private void triggerStrongOneShotVibrateIfEnabled(Context ctx, long durationMs) {
         boolean enabled = isVibrateEnabled(ctx);
         if (!enabled) {
-            if ("CUSTOM_ALARM".equals(diagnosticSource)) {                ClockAlarmReceiver.addDiagnostic(resolveContext(ctx),
-                        "ALARM_VIBRATION skipped reason=global_setting_off");
-            }
+            if ("CUSTOM_ALARM".equals(diagnosticSource)) {
+                ClockAlarmReceiver.addDiagnostic(resolveContext(ctx),
+                        "ALARM_VIBRATION skipped reason=global_setting_off");            }
             return;
         }
         Vibrator v = resolveVibrator(ctx);
@@ -990,15 +990,15 @@ public class TimeAudioPlayer {
 
         if (isUsingPhoneTts(resolved)) {
             String spokenDate = buildTtsDateText(resolved, Calendar.getInstance(), dateMode);
-            if (chimePath != null) {                List<String> chimeOnly = new ArrayList<>();
+            if (chimePath != null) {
+                List<String> chimeOnly = new ArrayList<>();
                 chimeOnly.add(chimePath);
                 playQueueSeamless(resolved, chimeOnly, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> {
                     if (token != playbackToken) return;
                     mainHandler.postDelayed(() -> {
                         if (token != playbackToken) return;
                         speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L, token, () -> notifyComplete(listener));
-                    }, CHIME_TO_SPEECH_GAP_MS);
-                });
+                    }, CHIME_TO_SPEECH_GAP_MS);                });
             } else {
                 speakWithPhoneTtsInternal(resolved, spokenDate, null, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
             }
@@ -1489,7 +1489,8 @@ public class TimeAudioPlayer {
         return buildDateQueueForMode(cal, fullDateMode ? DATE_MODE_FULL : DATE_MODE_DAY_DATE);
     }
 
-    public List<String> buildDateQueueForMode(Calendar cal, int dateMode) {        List<String> items = new ArrayList<>();
+    public List<String> buildDateQueueForMode(Calendar cal, int dateMode) {
+        List<String> items = new ArrayList<>();
         if (cal == null) {
             cal = Calendar.getInstance();
         }
@@ -1497,7 +1498,6 @@ public class TimeAudioPlayer {
         String dayOfWeekFile = getDayOfWeekFile(cal.get(Calendar.DAY_OF_WEEK));
         int dayOfMonth = cal.get(Calendar.DAY_OF_MONTH);
         String ordinalDayFile = getOrdinalDayFile(dayOfMonth);
-
         if (dateMode == DATE_MODE_DAY_DATE) {
             items.add(VOICE_FOLDER + "/" + FILE_TODAY_IS);
             if (dayOfWeekFile != null) {
