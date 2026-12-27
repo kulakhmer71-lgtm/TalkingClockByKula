@@ -91,6 +91,7 @@ public class TimeAudioPlayer {
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
+    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 320L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long TTS_INIT_TIMEOUT_MS = 8000L;
@@ -953,8 +954,26 @@ public class TimeAudioPlayer {
             return;
         }
 
-        long gapAfterChime = (chimeTransitionIndex >= 0) ? CHIME_TO_SPEECH_GAP_MS : 0L;
-        playQueueSeamless(resolved, queue, chimeTransitionIndex, gapAfterChime, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
+        int[] pauseIndexes;
+        long[] pauseDurations;
+        if (dateMode == DATE_MODE_FULL) {
+            int monthIndex = (chimeTransitionIndex >= 0 ? 1 : 0) + 3;
+            if (chimeTransitionIndex >= 0) {
+                pauseIndexes = new int[] {chimeTransitionIndex, monthIndex};
+                pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS, DATE_MONTH_TO_YEAR_GAP_MS};
+            } else {
+                pauseIndexes = new int[] {monthIndex};
+                pauseDurations = new long[] {DATE_MONTH_TO_YEAR_GAP_MS};
+            }
+        } else if (chimeTransitionIndex >= 0) {
+            pauseIndexes = new int[] {chimeTransitionIndex};
+            pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS};
+        } else {
+            pauseIndexes = new int[0];
+            pauseDurations = new long[0];
+        }
+        playQueueSeamless(resolved, queue, pauseIndexes, pauseDurations,
+                VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
     public void speakCurrentDate(Context ctx, boolean fullDateMode, OnCompleteListener listener) {
@@ -1174,7 +1193,7 @@ public class TimeAudioPlayer {
             if (dateMode == DATE_MODE_DAY_DATE_MONTH) {
                 return "ថ្ងៃនេះ " + dName + " ទី " + dayOfMonth + " ខែ" + mName;
             }
-            return "ថ្ងៃនេះ " + dName + " ទី " + dayOfMonth + " ខែ" + mName + " ឆ្នាំ " + year;
+            return "ថ្ងៃនេះ " + dName + " ទី " + dayOfMonth + " ខែ " + mName + "។ ឆ្នាំ " + year;
         } else {
             DateFormatSymbols dfs = new DateFormatSymbols(Locale.ENGLISH);
             String[] weekdays = dfs.getWeekdays();
@@ -1682,6 +1701,20 @@ public class TimeAudioPlayer {
             int token,
             Runnable onAllDone
     ) {
+        int[] indexes = pauseAfterIndex >= 0 ? new int[] {pauseAfterIndex} : new int[0];
+        long[] durations = pauseAfterIndex >= 0 ? new long[] {pauseDurationMs} : new long[0];
+        playQueueSeamless(ctx, queue, indexes, durations, vibrateDurationMs, token, onAllDone);
+    }
+
+    private void playQueueSeamless(
+            Context ctx,
+            List<String> queue,
+            int[] pauseAfterIndexes,
+            long[] pauseDurationsMs,
+            long vibrateDurationMs,
+            int token,
+            Runnable onAllDone
+    ) {
         if (token != playbackToken) {
             return;
         }
@@ -1725,7 +1758,16 @@ public class TimeAudioPlayer {
                 indexHolder[0] = idx + 1;
 
                 String currentPath = queue.get(idx);
-                final boolean shouldPauseAfterThis = (idx == pauseAfterIndex) && (pauseDurationMs > 0L) && (indexHolder[0] < queue.size());
+                long pauseDurationForThis = 0L;
+                for (int pauseIndex = 0; pauseAfterIndexes != null && pauseDurationsMs != null
+                        && pauseIndex < pauseAfterIndexes.length && pauseIndex < pauseDurationsMs.length; pauseIndex++) {
+                    if (idx == pauseAfterIndexes[pauseIndex]) {
+                        pauseDurationForThis = Math.max(0L, pauseDurationsMs[pauseIndex]);
+                        break;
+                    }
+                }
+                final boolean shouldPauseAfterThis = pauseDurationForThis > 0L && indexHolder[0] < queue.size();
+                final long selectedPauseDurationMs = pauseDurationForThis;
                 final boolean[] completedOnce = {false};
                 final Runnable advanceNext = () -> {
                     if (completedOnce[0]) return;
@@ -1743,7 +1785,7 @@ public class TimeAudioPlayer {
                                 return;
                             }
                             run();
-                        }, pauseDurationMs);
+                        }, selectedPauseDurationMs);
                     } else {
                         run();
                     }
