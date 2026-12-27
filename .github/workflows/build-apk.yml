@@ -12,6 +12,9 @@ on:
       - test/audio-performance-safety # isolated audio performance safety build
       - feature/khmer-calendar-test # isolated Khmer calendar verification build
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-24.04
@@ -19,6 +22,66 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Replace source audio assets with verified tail-trimmed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          archive = Path("Kula_TalkingClock_v1.28_AudioTailTrim_Pack.zip")
+          source_root = Path("android/app/src/main/assets/audio")
+          assert archive.is_file(), "Audio trim pack is missing from the test branch."
+
+          with ZipFile(archive) as z:
+              processed_prefix = "processed/assets/audio/"
+              backup_prefix = "original_backup/assets/audio/"
+              processed = {
+                  name[len(processed_prefix):]: z.read(name)
+                  for name in z.namelist()
+                  if name.startswith(processed_prefix) and name.lower().endswith(".mp3")
+              }
+              originals = {
+                  name[len(backup_prefix):]: z.read(name)
+                  for name in z.namelist()
+                  if name.startswith(backup_prefix) and name.lower().endswith(".mp3")
+              }
+
+          assert len(processed) == 127, f"Expected 127 processed audio files, got {len(processed)}."
+          assert len(originals) == 127, f"Expected 127 original backups, got {len(originals)}."
+          assert set(processed) == set(originals), "Processed and backup audio file sets do not match."
+
+          existing = {
+              p.relative_to(source_root).as_posix()
+              for p in source_root.rglob("*.mp3")
+          }
+          assert existing == set(processed), "Repository audio paths differ from the verified 127-file pack."
+
+          changed = []
+          for relative, audio_bytes in processed.items():
+              target = source_root / relative
+              if audio_bytes != originals[relative]:
+                  changed.append(relative)
+              target.write_bytes(audio_bytes)
+
+          assert len(changed) == 18, f"Expected exactly 18 trimmed files, got {len(changed)}."
+          assert len(list(source_root.rglob("*.mp3"))) == 127, "Audio file count changed unexpectedly."
+          archive.unlink()
+          print("Replaced 18 trimmed MP3s in their original paths; retained 109 unchanged files.")
+          print("Removed temporary root-level ZIP; original assets remain recoverable from Git history.")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- android/app/src/main/assets/audio Kula_TalkingClock_v1.28_AudioTailTrim_Pack.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Replace audio assets with trimmed tail versions"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Audio assets already match the trimmed pack; no commit needed."
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
