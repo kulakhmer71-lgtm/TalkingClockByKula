@@ -1856,8 +1856,6 @@ public class TimeAudioPlayer {
             Runnable onAllDone
     ) {
         if (token != playbackToken) return;
-        // Alarm tones and chimes need no PCM composition. Start those queues
-        // directly rather than paying for an unnecessary worker-thread handoff.
         boolean hasRoseVoice = false;
         for (String asset : queue) {
             if (asset != null && asset.startsWith("audio/voices/rose/")
@@ -1871,8 +1869,86 @@ public class TimeAudioPlayer {
                     vibrateDurationMs, token, onAllDone);
             return;
         }
-        // Decode and join adjacent recorded Rose clips off the UI thread. Chimes and
-        // explicit non-zero pauses remain separate queue boundaries.
+
+        // If a chime is first, do not make it wait for Rose PCM composition.
+        // Start the chime immediately while the remaining voice clips compose in parallel.
+        String first = queue.isEmpty() ? null : queue.get(0);
+        boolean chimeFirst = first != null && first.startsWith("audio/chimes/");
+        if (chimeFirst && queue.size() > 1) {
+            List<String> voiceQueue = new ArrayList<>(queue.subList(1, queue.size()));
+            int[] shiftedIndexes = new int[0];
+            long[] shiftedDurations = new long[0];
+            ArrayList<Integer> shiftedI = new ArrayList<>();
+            ArrayList<Long> shiftedD = new ArrayList<>();
+            long chimeSpeechGap = 0L;
+            for (int p = 0; pauseAfterIndexes != null && pauseDurationsMs != null
+                    && p < pauseAfterIndexes.length && p < pauseDurationsMs.length; p++) {
+                if (pauseAfterIndexes[p] == 0) {
+                    chimeSpeechGap = Math.max(chimeSpeechGap, pauseDurationsMs[p]);
+                } else if (pauseAfterIndexes[p] > 0) {
+                    shiftedI.add(pauseAfterIndexes[p] - 1);
+                    shiftedD.add(pauseDurationsMs[p]);
+                }
+            }
+            shiftedIndexes = new int[shiftedI.size()];
+            shiftedDurations = new long[shiftedD.size()];
+            for (int i = 0; i < shiftedI.size(); i++) {
+                shiftedIndexes[i] = shiftedI.get(i);
+                shiftedDurations[i] = shiftedD.get(i);
+            }
+
+            final long speechGapMs = chimeSpeechGap;
+            final RecordedVoiceComposer.Result[] composed = {null};
+            final boolean[] chimeDone = {false};
+            final boolean[] compositionDone = {false};
+            final boolean[] dispatched = {false};
+            final Runnable[] dispatch = new Runnable[1];
+            dispatch[0] = () -> {
+                if (dispatched[0] || !chimeDone[0] || !compositionDone[0]
+                        || token != playbackToken) return;
+                dispatched[0] = true;
+                RecordedVoiceComposer.Result result = composed[0];
+                if (result == null) {
+                    if (onAllDone != null) onAllDone.run();
+                    return;
+                }
+                if (result.error != null) {
+                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
+                } else if (!result.files.isEmpty()) {
+                    composedVoiceFiles.addAll(result.files);
+                    recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
+                            + " originalSegments=" + voiceQueue.size());
+                }
+                Runnable playSpeech = () -> playQueueSeamlessPrepared(ctx, result.queue,
+                        result.pauseIndexes, result.pauseDurations, 0L, token, onAllDone, false);
+                if (speechGapMs > 0L) mainHandler.postDelayed(playSpeech, speechGapMs);
+                else playSpeech.run();
+            };
+
+            // Start first audible cue before the background voice composition.
+            playQueueSeamlessPrepared(ctx, Collections.singletonList(first),
+                    new int[0], new long[0], vibrateDurationMs, token, () -> {
+                        chimeDone[0] = true;
+                        dispatch[0].run();
+                    });
+
+            Thread composerThread = new Thread(() -> {
+                RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
+                        ctx, voiceQueue, shiftedIndexes, shiftedDurations, ctx.getCacheDir());
+                mainHandler.post(() -> {
+                    if (token != playbackToken) {
+                        for (File file : result.files) try { file.delete(); } catch (Throwable ignored) {}
+                        return;
+                    }
+                    composed[0] = result;
+                    compositionDone[0] = true;
+                    dispatch[0].run();
+                });
+            }, "RoseVoiceComposer");
+            composerThread.start();
+            return;
+        }
+
         Thread composerThread = new Thread(() -> {
             RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
                     ctx, queue, pauseAfterIndexes, pauseDurationsMs, ctx.getCacheDir());
@@ -1882,9 +1958,7 @@ public class TimeAudioPlayer {
                     return;
                 }
                 if (result.error != null) {
-                    String warning = "RECORDED VOICE COMPOSITION FALLBACK: " + result.error;
-                    Log.w(TAG, warning);
-                    recordPlaybackEvent(warning);
+                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
                 } else if (!result.files.isEmpty()) {
                     composedVoiceFiles.addAll(result.files);
                     recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
@@ -1898,13 +1972,22 @@ public class TimeAudioPlayer {
     }
 
     private void playQueueSeamlessPrepared(
+            Context ctx, List<String> queue, int[] pauseAfterIndexes, long[] pauseDurationsMs,
+            long vibrateDurationMs, int token, Runnable onAllDone
+    ) {
+        playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                vibrateDurationMs, token, onAllDone, true);
+    }
+
+    private void playQueueSeamlessPrepared(
             Context ctx,
             List<String> queue,
             int[] pauseAfterIndexes,
             long[] pauseDurationsMs,
             long vibrateDurationMs,
             int token,
-            Runnable onAllDone
+            Runnable onAllDone,
+            boolean vibrateOnFirstCue
     ) {
         if (token != playbackToken) return;
         if (queue.isEmpty()) {
@@ -2004,12 +2087,14 @@ public class TimeAudioPlayer {
                                     active.start();
                                     recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
                                             + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
-                                    long hapticDuration = resolveVibrationDuration(
-                                            active, currentPath, vibrateDurationMs);
-                                    scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
-                                    recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
-                                            + " durationMs=" + active.getDuration()
-                                            + " hapticDurationMs=" + hapticDuration);
+                                    if (vibrateOnFirstCue) {
+                                        long hapticDuration = resolveVibrationDuration(
+                                                active, currentPath, vibrateDurationMs);
+                                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
+                                        recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
+                                                + " durationMs=" + active.getDuration()
+                                                + " hapticDurationMs=" + hapticDuration);
+                                    }
                                     recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
                                     int nextIdx = indexHolder[0];
                                     if (nextIdx < queue.size() && token == playbackToken) {
@@ -2056,7 +2141,7 @@ public class TimeAudioPlayer {
                         recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
                                 + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
                     }
-                    if (idx == 0) {
+                    if (idx == 0 && vibrateOnFirstCue) {
                         long hapticDuration = resolveVibrationDuration(active, currentPath, vibrateDurationMs);
                         scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
                         recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
