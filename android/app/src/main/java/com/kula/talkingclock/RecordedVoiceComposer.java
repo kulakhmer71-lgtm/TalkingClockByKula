@@ -158,27 +158,31 @@ final class RecordedVoiceComposer {
     }
 
     private static String buildQueueCacheKey(List<String> queue, int[] pauseIndexes,
-                                             long[] pauseDurations) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        for (String item : queue) {
-            digest.update((item == null ? "" : item).getBytes(StandardCharsets.UTF_8));
-            digest.update((byte) 0);
-        }
-        if (pauseIndexes != null) {
-            for (int value : pauseIndexes) {
-                digest.update((value + ",").getBytes(StandardCharsets.UTF_8));
+                                             long[] pauseDurations) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (String item : queue) {
+                digest.update((item == null ? "" : item).getBytes(StandardCharsets.UTF_8));
+                digest.update((byte) 0);
             }
-        }
-        digest.update((byte) 1);
-        if (pauseDurations != null) {
-            for (long value : pauseDurations) {
-                digest.update((value + ",").getBytes(StandardCharsets.UTF_8));
+            if (pauseIndexes != null) {
+                for (int value : pauseIndexes) {
+                    digest.update((value + ",").getBytes(StandardCharsets.UTF_8));
+                }
             }
+            digest.update((byte) 1);
+            if (pauseDurations != null) {
+                for (long value : pauseDurations) {
+                    digest.update((value + ",").getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            byte[] hash = digest.digest();
+            StringBuilder result = new StringBuilder(64);
+            for (byte value : hash) result.append(String.format(java.util.Locale.US, "%02x", value & 0xff));
+            return result.toString();
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 unavailable", impossible);
         }
-        byte[] hash = digest.digest();
-        StringBuilder result = new StringBuilder(64);
-        for (byte value : hash) result.append(String.format(java.util.Locale.US, "%02x", value & 0xff));
-        return result.toString();
     }
 
     private static void trimComposedCache(File directory) {
