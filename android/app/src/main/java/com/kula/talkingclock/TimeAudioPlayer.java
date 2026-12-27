@@ -91,7 +91,7 @@ public class TimeAudioPlayer {
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
-    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
+    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 100L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long TTS_INIT_TIMEOUT_MS = 8000L;
@@ -955,7 +955,7 @@ public class TimeAudioPlayer {
             return;
         }
 
-        // Explicitly configure zero added delay after the month clip.
+        // Restore the original 100 ms pause between the month and year clips.
         // The day-to-month transition and the TTS path remain unchanged.
         int monthIndex = dateStartIndex + 3;
         int[] pauseIndexes;
