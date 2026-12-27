@@ -1559,6 +1559,13 @@ public class TimeAudioPlayer {
     }
 
     private void appendYearFiles(List<String> items, int year) {
+        // 2026 is packaged as one continuous audio asset by the release workflow.
+        // This avoids decoder/track hand-off gaps between the three original clips.
+        if (year == 2026) {
+            items.add(VOICE_FOLDER + "/2026.mp3");
+            return;
+        }
+
         int thousands = year / 1000;
         int remainder = year % 1000;
         if (thousands > 0) {
