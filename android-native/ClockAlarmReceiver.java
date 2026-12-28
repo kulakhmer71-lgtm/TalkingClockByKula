@@ -838,6 +838,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     cancelDateAnnouncement(appCtx);
                 }
                 scheduleNextCustomTtsReminder(appCtx);
+                KhmerObservanceReminder.scheduleAll(appCtx);
                 releaseWakeLock(finalWakeLock);
                 return;
             }

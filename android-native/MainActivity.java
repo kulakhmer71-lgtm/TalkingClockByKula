@@ -47,6 +47,8 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -168,6 +170,7 @@ public class MainActivity extends BridgeActivity {
     private TextView statusDisplayText;
     private Button speakNowBtn;
     private Button speakDateBtn;
+    private Button khmerCalendarBtn;
 
     private TextView settingsTitleText;
     private Button backBtn;
@@ -424,6 +427,7 @@ public class MainActivity extends BridgeActivity {
         applyTextViewTypeface(statusDisplayText, false);
         applyTextViewTypeface(speakNowBtn, true);
         applyTextViewTypeface(speakDateBtn, true);
+        applyTextViewTypeface(khmerCalendarBtn, true);
 
         applyTextViewTypeface(settingsTitleText, true);
         applyTextViewTypeface(backBtn, true);
@@ -652,7 +656,9 @@ public class MainActivity extends BridgeActivity {
             bgExecutor.execute(() -> {
                 try {
                     syncBackgroundServicesAndAlarms();
-                } catch (Throwable ignored) {
+                    KhmerObservanceReminder.scheduleAll(getApplicationContext());
+                } catch (Throwable error) {
+                    ClockAlarmReceiver.addDiagnostic(this, "ERROR SOURCE=KHMER_OBSERVANCE_REMINDER | RESYNC_FAILED | " + error);
                 }
             });
             if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
@@ -1395,6 +1401,25 @@ public class MainActivity extends BridgeActivity {
         );
         speakDateLp.topMargin = dp(14);
         mainScreen.addView(speakDateBtn, speakDateLp);
+
+        khmerCalendarBtn = new Button(this);
+        khmerCalendarBtn.setAllCaps(false);
+        khmerCalendarBtn.setTextColor(Color.WHITE);
+        khmerCalendarBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        khmerCalendarBtn.setTypeface(null, Typeface.BOLD);
+        khmerCalendarBtn.setGravity(Gravity.CENTER);
+        khmerCalendarBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
+        khmerCalendarBtn.setBackground(makeGradientBg(Color.parseColor("#24523F"), Color.parseColor("#32785B"), Color.parseColor("#77B88A"), 22));
+        khmerCalendarBtn.setElevation(dp(3));
+        khmerCalendarBtn.setMinHeight(dp(84));
+        khmerCalendarBtn.setFocusable(true);
+        khmerCalendarBtn.setClickable(true);
+        khmerCalendarBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LinearLayout.LayoutParams khmerCalendarLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(84)
+        );
+        khmerCalendarLp.topMargin = dp(14);
+        mainScreen.addView(khmerCalendarBtn, khmerCalendarLp);
 
         rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -2649,6 +2674,8 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setContentDescription(s("Announce the current time", "ប្រកាសម៉ោងបច្ចុប្បន្ន"));
         speakDateBtn.setText(s("ANNOUNCE DATE", "ប្រាប់ថ្ងៃខែឆ្នាំ"));
         speakDateBtn.setContentDescription(s("Announce the current date", "ប្រកាសថ្ងៃខែឆ្នាំបច្ចុប្បន្ន"));
+        khmerCalendarBtn.setText(s("KHMER CALENDAR", "ប្រតិទិនខ្មែរ"));
+        khmerCalendarBtn.setContentDescription(s("Open Khmer lunar calendar", "បើកប្រតិទិនចន្ទគតិខ្មែរ"));
         testChimeBtn.setText(s("Test Chime", "សាកល្បងសំឡេងជួង"));
         testChimeBtn.setContentDescription(s("Play a test chime", "ចាក់សំឡេងជួងសាកល្បង"));
         testBeatBtn.setText(s("Test Alarm", "សាកល្បងសំឡេងម៉ោងរោទ៍"));
@@ -3145,6 +3172,7 @@ public class MainActivity extends BridgeActivity {
         speakNowBtn.setOnClickListener(v -> announceCurrentTime(chimeEnabled));
 
         speakDateBtn.setOnClickListener(v -> announceCurrentDate());
+        khmerCalendarBtn.setOnClickListener(v -> showKhmerCalendarDialog());
 
         testChimeBtn.setOnClickListener(v -> {
             stopPlayback();
@@ -3390,6 +3418,281 @@ public class MainActivity extends BridgeActivity {
                 runOnUiThread(this::updateStatusText);
             });
         }
+    }
+
+    private void showKhmerCalendarDialog() {
+        final LocalDate today = LocalDate.now(KhmerCalendarEngine.CAMBODIA_ZONE);
+        final java.time.YearMonth[] shownMonth = {java.time.YearMonth.from(today)};
+        final String[] selectedCategory = {"all"};
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(12), dp(8), dp(12), dp(8));
+
+        LinearLayout monthNavigation = new LinearLayout(this);
+        monthNavigation.setOrientation(LinearLayout.HORIZONTAL);
+        monthNavigation.setGravity(Gravity.CENTER_VERTICAL);
+        Button previousMonth = new Button(this);
+        previousMonth.setAllCaps(false);
+        previousMonth.setText(s("Previous month", "ខែមុន"));
+        previousMonth.setContentDescription(s("Show previous month", "បង្ហាញខែមុន"));
+        monthNavigation.addView(previousMonth, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        TextView monthTitle = new TextView(this);
+        monthTitle.setTextColor(Color.WHITE);
+        monthTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        monthTitle.setTypeface(null, Typeface.BOLD);
+        monthTitle.setGravity(Gravity.CENTER);
+        monthTitle.setFocusable(true);
+        monthTitle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        monthNavigation.addView(monthTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
+        Button nextMonth = new Button(this);
+        nextMonth.setAllCaps(false);
+        nextMonth.setText(s("Next month", "ខែបន្ទាប់"));
+        nextMonth.setContentDescription(s("Show next month", "បង្ហាញខែបន្ទាប់"));
+        monthNavigation.addView(nextMonth, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        content.addView(monthNavigation);
+
+        Button reminderSettingsButton = new Button(this);
+        reminderSettingsButton.setAllCaps(false);
+        reminderSettingsButton.setText(s("Reminder settings", "ការកំណត់ការជូនដំណឹង"));
+        reminderSettingsButton.setContentDescription(reminderSettingsButton.getText());
+        content.addView(reminderSettingsButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+
+        Button categoryButton = new Button(this);
+        categoryButton.setAllCaps(false);
+        categoryButton.setText(s("Holiday category: All", "ប្រភេទថ្ងៃបុណ្យ៖ ទាំងអស់"));
+        categoryButton.setContentDescription(categoryButton.getText());
+        content.addView(categoryButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+
+        TextView instructions = new TextView(this);
+        instructions.setText(s("Each date includes its Khmer lunar day. Choose a holiday category to show matching dates only. Select a date for details and Read aloud.",
+                "ថ្ងៃនីមួយៗបង្ហាញថ្ងៃចន្ទគតិខ្មែរ។ ជ្រើសប្រភេទថ្ងៃបុណ្យដើម្បីបង្ហាញតែថ្ងៃដែលត្រូវនឹងប្រភេទនោះ។ ជ្រើសថ្ងៃដើម្បីមើលព័ត៌មាន និងអានជាសំឡេង។"));
+        instructions.setTextColor(Color.LTGRAY);
+        instructions.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        instructions.setPadding(dp(4), dp(8), dp(4), dp(8));
+        content.addView(instructions);
+
+        ScrollView monthScroll = new ScrollView(this);
+        LinearLayout dayList = new LinearLayout(this);
+        dayList.setOrientation(LinearLayout.VERTICAL);
+        monthScroll.addView(dayList);
+        content.addView(monthScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(390)));
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(s("Khmer Lunar Calendar and Holidays", "ប្រតិទិនចន្ទគតិខ្មែរ និងថ្ងៃបុណ្យ"))
+                .setView(content)
+                .setPositiveButton(s("Close", "បិទ"), null)
+                .create();
+
+        String[] categoryOptions = new String[]{
+                s("All dates", "បង្ហាញគ្រប់ថ្ងៃ"),
+                s("Cambodian national public holidays", "ថ្ងៃបុណ្យជាតិខ្មែរ"),
+                s("Buddhist holidays and observances", "ថ្ងៃបុណ្យ និងថ្ងៃសីលព្រះពុទ្ធសាសនា"),
+                s("International days and cultural celebrations", "ទិវាអន្តរជាតិ និងពិធីបុណ្យសកល")
+        };
+        String[] categoryKeys = {"all", KhmerCalendarEngine.CATEGORY_NATIONAL,
+                KhmerCalendarEngine.CATEGORY_BUDDHIST, KhmerCalendarEngine.CATEGORY_INTERNATIONAL};
+
+        Runnable renderMonth = () -> {
+            java.time.YearMonth month = shownMonth[0];
+            Locale dateLocale = isKm() ? new Locale("km", "KH") : Locale.US;
+            monthTitle.setText(month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy", dateLocale)));
+            monthTitle.setContentDescription(s("Calendar month", "ខែប្រតិទិន") + " " + monthTitle.getText());
+            dayList.removeAllViews();
+            int shownCount = 0;
+            for (int day = 1; day <= month.lengthOfMonth(); day++) {
+                final LocalDate date = month.atDay(day);
+                final KhmerCalendarEngine.DateInfo info = KhmerCalendarEngine.fromDate(date);
+                boolean categoryMatch = "all".equals(selectedCategory[0])
+                        || (KhmerCalendarEngine.CATEGORY_BUDDHIST.equals(selectedCategory[0]) && info.silDay);
+                for (KhmerCalendarEngine.HolidayInfo holiday : info.holidays) {
+                    if (holiday.category.equals(selectedCategory[0])) categoryMatch = true;
+                }
+                if (!categoryMatch) continue;
+                shownCount++;
+
+                LinearLayout dayRow = new LinearLayout(this);
+                dayRow.setOrientation(LinearLayout.VERTICAL);
+                dayRow.setGravity(Gravity.CENTER_VERTICAL);
+                dayRow.setPadding(dp(12), dp(10), dp(12), dp(10));
+                dayRow.setBackground(makeCardBg(
+                        date.equals(today) ? Color.parseColor("#24523F") : Color.parseColor("#183047"),
+                        date.equals(today) ? Color.parseColor("#77B88A") : Color.parseColor("#35536A"), 12));
+                dayRow.setFocusable(true);
+                dayRow.setClickable(true);
+
+                String solar = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", dateLocale));
+                TextView solarLine = new TextView(this);
+                solarLine.setText(solar + (date.equals(today) ? " · " + s("Today", "ថ្ងៃនេះ") : ""));
+                solarLine.setTextColor(Color.WHITE);
+                solarLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                solarLine.setTypeface(null, Typeface.BOLD);
+                dayRow.addView(solarLine);
+
+                TextView lunarLine = new TextView(this);
+                lunarLine.setText(info.toKhmerText());
+                lunarLine.setTextColor(Color.parseColor("#D7E8E8"));
+                lunarLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                lunarLine.setPadding(0, dp(4), 0, 0);
+                dayRow.addView(lunarLine);
+
+                StringBuilder eventText = new StringBuilder();
+                if (info.silDay) eventText.append(KhmerCalendarEngine.getSilDayName(info.lunarDay));
+                for (KhmerCalendarEngine.HolidayInfo holiday : info.holidays) {
+                    if (eventText.length() > 0) eventText.append(" · ");
+                    eventText.append(isKm() ? holiday.khmerName : holiday.englishName);
+                }
+                if (eventText.length() > 0) {
+                    TextView eventLine = new TextView(this);
+                    eventLine.setText(eventText.toString());
+                    eventLine.setTextColor(Color.parseColor("#FFE08A"));
+                    eventLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                    eventLine.setPadding(0, dp(4), 0, 0);
+                    dayRow.addView(eventLine);
+                }
+
+                String accessible = solar + ". " + info.toKhmerText()
+                        + (info.silDay ? ". " + KhmerCalendarEngine.getSilDayName(info.lunarDay) : "")
+                        + (eventText.length() > 0 ? ". " + eventText : "");
+                dayRow.setContentDescription(accessible);
+                dayRow.setOnClickListener(v -> new AlertDialog.Builder(this)
+                        .setTitle(s("Date details", "ព័ត៌មានថ្ងៃ"))
+                        .setMessage(accessible)
+                        .setNegativeButton(s("Close", "បិទ"), null)
+                        .setPositiveButton(s("Read aloud", "អានជាសំឡេង"), (detailDialog, which) -> {
+                            if (timeAudioPlayer != null) {
+                                timeAudioPlayer.setDiagnosticContext("KHMER_CALENDAR_SPEECH");
+                                ClockAlarmReceiver.addDiagnostic(this, "SOURCE=KHMER_CALENDAR_SPEECH | DATE=" + date);
+                                timeAudioPlayer.speakCustomReminderText(this, accessible, "km-KH", () ->
+                                        ClockAlarmReceiver.addDiagnostic(this, "SOURCE=KHMER_CALENDAR_SPEECH | COMPLETED"));
+                            } else {
+                                Toast.makeText(this, s("Speech is unavailable", "មិនអាចអានជាសំឡេងបានទេ"), Toast.LENGTH_SHORT).show();
+                            }
+                        }).show());
+
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rowParams.bottomMargin = dp(7);
+                dayList.addView(dayRow, rowParams);
+            }
+            if (shownCount == 0) {
+                TextView empty = new TextView(this);
+                empty.setText(s("No entries in this category for this month.",
+                        "មិនមានទិន្នន័យក្នុងប្រភេទនេះសម្រាប់ខែនេះទេ។"));
+                empty.setTextColor(Color.WHITE);
+                empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                empty.setPadding(dp(12), dp(18), dp(12), dp(18));
+                dayList.addView(empty);
+            }
+        };
+
+        reminderSettingsButton.setOnClickListener(v -> showKhmerObservanceReminderSettingsDialog());
+
+        categoryButton.setOnClickListener(v -> showDialogList(
+                s("Choose holiday category", "ជ្រើសរើសប្រភេទថ្ងៃបុណ្យ"),
+                categoryOptions,
+                "all".equals(selectedCategory[0]) ? 0 :
+                        (KhmerCalendarEngine.CATEGORY_NATIONAL.equals(selectedCategory[0]) ? 1 :
+                        (KhmerCalendarEngine.CATEGORY_BUDDHIST.equals(selectedCategory[0]) ? 2 : 3)),
+                idx -> {
+                    selectedCategory[0] = categoryKeys[idx];
+                    categoryButton.setText(s("Holiday category: ", "ប្រភេទថ្ងៃបុណ្យ៖ ") + categoryOptions[idx]);
+                    categoryButton.setContentDescription(categoryButton.getText());
+                    renderMonth.run();
+                    monthScroll.scrollTo(0, 0);
+                }));
+
+        previousMonth.setOnClickListener(v -> {
+            shownMonth[0] = shownMonth[0].minusMonths(1);
+            renderMonth.run();
+            monthScroll.scrollTo(0, 0);
+        });
+        nextMonth.setOnClickListener(v -> {
+            shownMonth[0] = shownMonth[0].plusMonths(1);
+            renderMonth.run();
+            monthScroll.scrollTo(0, 0);
+        });
+
+        renderMonth.run();
+        dialog.show();
+    }
+
+    private void showKhmerObservanceReminderSettingsDialog() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(8), dp(18), dp(8));
+
+        CheckBox beforeEnabled = new CheckBox(this);
+        beforeEnabled.setText(s("Remind me one day before", "ជូនដំណឹងមុនមួយថ្ងៃ"));
+        beforeEnabled.setTextColor(Color.WHITE);
+        beforeEnabled.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        beforeEnabled.setChecked(KhmerObservanceReminder.isDayBeforeEnabled(this));
+        panel.addView(beforeEnabled);
+
+        Button beforeTime = new Button(this);
+        beforeTime.setAllCaps(false);
+        panel.addView(beforeTime, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+
+        CheckBox todayEnabled = new CheckBox(this);
+        todayEnabled.setText(s("Remind me again on the event day", "ជូនដំណឹងម្ដងទៀតនៅថ្ងៃពិធីផ្ទាល់"));
+        todayEnabled.setTextColor(Color.WHITE);
+        todayEnabled.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        todayEnabled.setChecked(KhmerObservanceReminder.isEventDayEnabled(this));
+        LinearLayout.LayoutParams todayParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        todayParams.topMargin = dp(14);
+        panel.addView(todayEnabled, todayParams);
+
+        Button todayTime = new Button(this);
+        todayTime.setAllCaps(false);
+        panel.addView(todayTime, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+
+        TextView soundNote = new TextView(this);
+        soundNote.setText(s("Notification sound: silent for now. Pinpeat sound can be added after you provide the short audio file.",
+                "សំឡេងជូនដំណឹង៖ បច្ចុប្បន្ននៅស្ងាត់សិន។ យើងអាចបន្ថែមភ្លេងពិណពាទ្យបាន បន្ទាប់ពីអ្នកផ្ញើឯកសារសំឡេងខ្លីមក។"));
+        soundNote.setTextColor(Color.LTGRAY);
+        soundNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        soundNote.setPadding(0, dp(12), 0, dp(6));
+        panel.addView(soundNote);
+
+        Runnable refreshLabels = () -> {
+            beforeTime.setText(s("Day-before reminder time: ", "ម៉ោងជូនដំណឹងមុនមួយថ្ងៃ៖ ")
+                    + String.format(Locale.US, "%02d:%02d", KhmerObservanceReminder.getDayBeforeHour(this),
+                    KhmerObservanceReminder.getDayBeforeMinute(this)));
+            todayTime.setText(s("Event-day reminder time: ", "ម៉ោងជូនដំណឹងនៅថ្ងៃពិធី៖ ")
+                    + String.format(Locale.US, "%02d:%02d", KhmerObservanceReminder.getEventDayHour(this),
+                    KhmerObservanceReminder.getEventDayMinute(this)));
+            beforeTime.setEnabled(beforeEnabled.isChecked());
+            todayTime.setEnabled(todayEnabled.isChecked());
+        };
+        beforeEnabled.setOnCheckedChangeListener((button, checked) -> {
+            KhmerObservanceReminder.setDayBefore(this, checked,
+                    KhmerObservanceReminder.getDayBeforeHour(this), KhmerObservanceReminder.getDayBeforeMinute(this));
+            refreshLabels.run();
+        });
+        todayEnabled.setOnCheckedChangeListener((button, checked) -> {
+            KhmerObservanceReminder.setEventDay(this, checked,
+                    KhmerObservanceReminder.getEventDayHour(this), KhmerObservanceReminder.getEventDayMinute(this));
+            refreshLabels.run();
+        });
+        beforeTime.setOnClickListener(v -> new TimePickerDialog(this, (picker, hour, minute) -> {
+            KhmerObservanceReminder.setDayBefore(this, beforeEnabled.isChecked(), hour, minute);
+            refreshLabels.run();
+        }, KhmerObservanceReminder.getDayBeforeHour(this), KhmerObservanceReminder.getDayBeforeMinute(this), true).show());
+        todayTime.setOnClickListener(v -> new TimePickerDialog(this, (picker, hour, minute) -> {
+            KhmerObservanceReminder.setEventDay(this, todayEnabled.isChecked(), hour, minute);
+            refreshLabels.run();
+        }, KhmerObservanceReminder.getEventDayHour(this), KhmerObservanceReminder.getEventDayMinute(this), true).show());
+        refreshLabels.run();
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(panel);
+        new AlertDialog.Builder(this)
+                .setTitle(s("Khmer observance reminder settings", "ការកំណត់ការជូនដំណឹងថ្ងៃបុណ្យខ្មែរ"))
+                .setView(scroll).setPositiveButton(s("Close", "បិទ"), null).show();
     }
 
     private void announceCurrentDate() {

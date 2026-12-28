@@ -54,11 +54,32 @@ if (fs.existsSync(srcMainActivityPath)) {
 const javaDir = path.join(javaRoot, "com", "kula", "talkingclock");
 fs.mkdirSync(javaDir, { recursive: true });
 
-for (const file of ["ClockAlarmReceiver.java", "WelcomeSpeech.java", "VolumeShortcutAccessibilityService.java"]) {
+for (const file of ["ClockAlarmReceiver.java", "KhmerObservanceReminder.java", "WelcomeSpeech.java", "VolumeShortcutAccessibilityService.java"]) {
   const srcJava = path.join("android-native", file);
   if (fs.existsSync(srcJava)) {
     fs.copyFileSync(srcJava, path.join(javaDir, file));
   }
+}
+
+const khmerCalendarSourceRoot = path.join("android-native", "khmer-calendar-lib", "src", "main", "java");
+function copyKhmerCalendarSources(sourceDir, targetRoot) {
+  if (!fs.existsSync(sourceDir)) return;
+  for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+    const sourcePath = path.join(sourceDir, entry.name);
+    if (entry.isDirectory()) {
+      copyKhmerCalendarSources(sourcePath, targetRoot);
+    } else if (entry.isFile() && entry.name.endsWith(".java")) {
+      const relativePath = path.relative(khmerCalendarSourceRoot, sourcePath);
+      const targetPath = path.join(targetRoot, relativePath);
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+      fs.copyFileSync(sourcePath, targetPath);
+    }
+  }
+}
+copyKhmerCalendarSources(khmerCalendarSourceRoot, javaRoot);
+const khmerCalendarEngineSource = path.join("android-native", "KhmerCalendarEngine.java");
+if (fs.existsSync(khmerCalendarEngineSource)) {
+  fs.copyFileSync(khmerCalendarEngineSource, path.join(javaDir, "KhmerCalendarEngine.java"));
 }
 
 const shortcutXmlSource = path.join("android-native", "res", "xml", "volume_shortcut_accessibility_service.xml");
@@ -125,6 +146,16 @@ if (fs.existsSync(manifestPath)) {
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+`;
+    manifest = manifest.replace("</application>", `${receiver}\n    </application>`);
+  }
+
+  if (!manifest.includes(`${pkgName}.KhmerObservanceReminder`)) {
+    const receiver = `
+        <receiver
+            android:name="${pkgName}.KhmerObservanceReminder"
+            android:enabled="true"
+            android:exported="false" />
 `;
     manifest = manifest.replace("</application>", `${receiver}\n    </application>`);
   }

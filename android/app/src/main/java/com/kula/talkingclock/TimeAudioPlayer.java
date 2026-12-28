@@ -23,6 +23,7 @@ import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 
 import java.io.IOException;
+import java.io.File;
 import java.text.DateFormatSymbols;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -91,8 +92,10 @@ public class TimeAudioPlayer {
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
-    private static final long VIBRATE_DURATION_DEFAULT_MS = 700L;
+    private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
+    private static final long VIBRATE_DURATION_DEFAULT_MS = VIBRATE_DURATION_ALARM_MS;
+    // Keep haptics immediate. Optimize audio startup rather than delaying vibration.
     private static final long TTS_INIT_TIMEOUT_MS = 8000L;
     private static final long TTS_SPEAK_TIMEOUT_MS = 25000L;
     private static final int VIBRATE_STRONG_AMPLITUDE = 255;
@@ -119,9 +122,12 @@ public class TimeAudioPlayer {
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private boolean hasAudioFocus = false;
+    private final List<File> composedVoiceFiles = Collections.synchronizedList(new ArrayList<>());
     private MediaPlayer playerA;
     private MediaPlayer playerB;
     private TextToSpeech ttsEngine;
+    private String activeTtsEnginePackage;
+    private boolean ttsEngineReady = false;
     private TextToSpeech probeTtsEngine;
     private volatile OnDiagnosticListener diagnosticListener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -148,6 +154,7 @@ public class TimeAudioPlayer {
             this.context = context.getApplicationContext();
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
             PLAYER_INSTANCES.put(this, Boolean.TRUE);
+            RecordedVoiceComposer.prewarm(this.context);
         }
     }
 
@@ -197,6 +204,7 @@ public class TimeAudioPlayer {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
             PLAYER_INSTANCES.put(this, Boolean.TRUE);
+            RecordedVoiceComposer.prewarm(this.context);
         }
         if (this.context != null && this.audioManager == null) {
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
@@ -539,6 +547,35 @@ public class TimeAudioPlayer {
                 ClockAlarmReceiver.addDiagnostic(resolveContext(ctx),
                         "ALARM_VIBRATION failed error=" + error.getClass().getSimpleName());
             }
+        }
+    }
+
+    private long resolveVibrationDuration(MediaPlayer player, String assetPath, long fallbackMs) {
+        // Match the complete chime/alarm cue. Speech-only notifications use
+        // the same standard duration so every announcement has consistent haptics.
+        if (assetPath != null && (assetPath.startsWith(CHIME_FOLDER + "/")
+                || assetPath.startsWith(ALARM_FOLDER + "/")) && player != null) {
+            try {
+                int durationMs = player.getDuration();
+                if (durationMs > 0) {
+                    // The vibration motor has a physical ramp-up/ramp-down time.
+                    // A small 150 ms allowance makes the perceived vibration cover
+                    // the full chime/alarm instead of ending slightly before the audio.
+                    return (long) durationMs + 150L;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return Math.max(50L, VIBRATE_DURATION_ALARM_MS);
+    }
+
+    private void scheduleMediaVibrationAtAudibleStart(Context ctx, long durationMs, int token) {
+        // Vibration already starts promptly on the user's device. Never delay it
+        // to compensate for slow audio preparation; the audio path must be optimized.
+        long safeDurationMs = Math.max(50L, durationMs);
+        if (token == playbackToken) {
+            triggerStrongOneShotVibrateIfEnabled(ctx, safeDurationMs);
+            recordPlaybackEvent("HAPTIC STARTED immediately durationMs=" + safeDurationMs);
         }
     }
 
@@ -919,10 +956,8 @@ public class TimeAudioPlayer {
                 chimeOnly.add(chimePath);
                 playQueueSeamless(resolved, chimeOnly, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> {
                     if (token != playbackToken) return;
-                    mainHandler.postDelayed(() -> {
-                        if (token != playbackToken) return;
-                        speakWithPhoneTtsInternal(resolved, spokenText, null, 0L, token, () -> notifyComplete(listener));
-                    }, CHIME_TO_SPEECH_GAP_MS);
+                    // Start TTS immediately when the chime playback callback fires.
+                    speakWithPhoneTtsInternal(resolved, spokenText, null, 0L, token, () -> notifyComplete(listener));
                 });
             } else {
                 speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
@@ -942,6 +977,7 @@ public class TimeAudioPlayer {
         }
 
         queue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
+        int dateStartIndex = queue.size();
         if (shouldIncludeDate) {
             queue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
         }
@@ -953,8 +989,26 @@ public class TimeAudioPlayer {
             return;
         }
 
-        long gapAfterChime = (chimeTransitionIndex >= 0) ? CHIME_TO_SPEECH_GAP_MS : 0L;
-        playQueueSeamless(resolved, queue, chimeTransitionIndex, gapAfterChime, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
+        // Keep the recorded date month-to-year transition gap at the configured value.
+        // The day-to-month transition and the TTS path remain unchanged.
+        int monthIndex = dateStartIndex + 3;
+        int[] pauseIndexes;
+        long[] pauseDurations;
+        if (shouldIncludeDate && dateMode == DATE_MODE_FULL && chimeTransitionIndex >= 0) {
+            pauseIndexes = new int[] {chimeTransitionIndex, monthIndex};
+            pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS, DATE_MONTH_TO_YEAR_GAP_MS};
+        } else if (shouldIncludeDate && dateMode == DATE_MODE_FULL) {
+            pauseIndexes = new int[] {monthIndex};
+            pauseDurations = new long[] {DATE_MONTH_TO_YEAR_GAP_MS};
+        } else if (chimeTransitionIndex >= 0) {
+            pauseIndexes = new int[] {chimeTransitionIndex};
+            pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS};
+        } else {
+            pauseIndexes = new int[0];
+            pauseDurations = new long[0];
+        }
+        playQueueSeamless(resolved, queue, pauseIndexes, pauseDurations,
+                VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
     public void speakCurrentDate(Context ctx, boolean fullDateMode, OnCompleteListener listener) {
@@ -1000,6 +1054,7 @@ public class TimeAudioPlayer {
             queue.add(chimePath);
             chimeTransitionIndex = 0;
         }
+        int dateStartIndex = queue.size();
         queue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
         if (queue.isEmpty()) {
             releasePlayersOnly();
@@ -1007,8 +1062,24 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
-        long gapAfterChime = (chimeTransitionIndex >= 0) ? CHIME_TO_SPEECH_GAP_MS : 0L;
-        playQueueSeamless(resolved, queue, chimeTransitionIndex, gapAfterChime, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
+        int monthIndex = dateStartIndex + 3;
+        int[] pauseIndexes;
+        long[] pauseDurations;
+        if (dateMode == DATE_MODE_FULL && chimeTransitionIndex >= 0) {
+            pauseIndexes = new int[] {chimeTransitionIndex, monthIndex};
+            pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS, DATE_MONTH_TO_YEAR_GAP_MS};
+        } else if (dateMode == DATE_MODE_FULL) {
+            pauseIndexes = new int[] {monthIndex};
+            pauseDurations = new long[] {DATE_MONTH_TO_YEAR_GAP_MS};
+        } else if (chimeTransitionIndex >= 0) {
+            pauseIndexes = new int[] {chimeTransitionIndex};
+            pauseDurations = new long[] {CHIME_TO_SPEECH_GAP_MS};
+        } else {
+            pauseIndexes = new int[0];
+            pauseDurations = new long[0];
+        }
+        playQueueSeamless(resolved, queue, pauseIndexes, pauseDurations,
+                VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
     public void speakCustomReminderText(Context ctx, String message, String language, OnCompleteListener listener) {
@@ -1204,171 +1275,204 @@ public class TimeAudioPlayer {
             return;
         }
 
-        final boolean[] finishedOnce = {false};
-        final Runnable[] timeoutHolder = {null};
-
-        final Runnable finishTts = () -> {
-            if (finishedOnce[0]) {
-                return;
-            }
-            finishedOnce[0] = true;
-            if (timeoutHolder[0] != null) {
-                mainHandler.removeCallbacks(timeoutHolder[0]);
-            }
-            releaseTtsOnly();
-            // Phone TTS does not request audio focus; leave TalkBack/audio state untouched.
-            if (onDone != null) {
-                mainHandler.post(onDone);
-            }
-        };
-
-        timeoutHolder[0] = finishTts;
-
         mainHandler.post(() -> {
-            if (token != playbackToken || finishedOnce[0]) {
-                finishTts.run();
+            if (token != playbackToken) {
+                if (onDone != null) onDone.run();
+                return;
+            }
+            final String selectedEnginePkg = getConfiguredTtsEnginePackage(resolved);
+            final float speechRate = getTtsSpeechRate(resolved);
+            final boolean[] finishedOnce = {false};
+            final Runnable[] initTimeoutHolder = {null};
+            final Runnable[] speakTimeoutHolder = {null};
+            final Runnable finishTts = () -> {
+                if (finishedOnce[0]) return;
+                finishedOnce[0] = true;
+                if (initTimeoutHolder[0] != null) mainHandler.removeCallbacks(initTimeoutHolder[0]);
+                if (speakTimeoutHolder[0] != null) mainHandler.removeCallbacks(speakTimeoutHolder[0]);
+                // Keep the engine alive after completion so the next announcement
+                // does not pay the TextToSpeech service initialization delay.
+                if (onDone != null) mainHandler.post(onDone);
+            };
+
+            boolean sameEngine = ttsEngine != null && ttsEngineReady
+                    && ((activeTtsEnginePackage == null && selectedEnginePkg == null)
+                    || (activeTtsEnginePackage != null && activeTtsEnginePackage.equals(selectedEnginePkg)));
+            if (sameEngine) {
+                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, vibrateMs, speechRate,
+                        selectedEnginePkg, finishTts, speakTimeoutHolder);
                 return;
             }
 
-            // Do not request audio focus for phone TTS: the clock announcement
-            // should be allowed to speak while TalkBack is speaking.
-            if (vibrateMs > 0L) {
-                triggerStrongOneShotVibrateIfEnabled(resolved, vibrateMs);
-            }
+            // Engine preference changed, or no initialized engine exists.
+            // Shutdown is only needed on this path, not after every utterance.
             releaseTtsOnly();
-
-            final Runnable[] initTimeoutHolder = {null};
-            final Runnable onInitTimeout = () -> {
+            final String[] enginePackageHolder = {selectedEnginePkg};
+            final boolean[] fallbackAttempted = {false};
+            initTimeoutHolder[0] = () -> {
                 if (token == playbackToken && !finishedOnce[0]) {
+                    releaseTtsOnly();
                     finishTts.run();
                 }
             };
-            initTimeoutHolder[0] = onInitTimeout;
-            mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
+            mainHandler.postDelayed(initTimeoutHolder[0], TTS_INIT_TIMEOUT_MS);
 
-            final String selectedEnginePkg = getConfiguredTtsEnginePackage(resolved);
-            final float speechRate = getTtsSpeechRate(resolved);
-            final boolean[] defaultEngineFallbackAttempted = {false};
-
-            TextToSpeech.OnInitListener initListener = new TextToSpeech.OnInitListener() {
-                @Override
-                public void onInit(int status) {
-                if (initTimeoutHolder[0] != null) {
-                    mainHandler.removeCallbacks(initTimeoutHolder[0]);
-                }
+            final TextToSpeech.OnInitListener[] listenerHolder = new TextToSpeech.OnInitListener[1];
+            listenerHolder[0] = status -> {
+                if (initTimeoutHolder[0] != null) mainHandler.removeCallbacks(initTimeoutHolder[0]);
                 if (token != playbackToken || finishedOnce[0]) {
                     finishTts.run();
                     return;
                 }
                 if (status != TextToSpeech.SUCCESS || ttsEngine == null) {
+                    ttsEngineReady = false;
                     recordPlaybackEvent("TTS INIT FAILED status=" + status);
                     reportDiagnostic("Text-to-speech engine initialization failed (status=" + status + ")", true);
-                    if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
-                        defaultEngineFallbackAttempted[0] = true;
+                    if (selectedEnginePkg != null && !fallbackAttempted[0]) {
+                        fallbackAttempted[0] = true;
                         try {
                             if (ttsEngine != null) {
                                 ttsEngine.shutdown();
+                                ttsEngine = null;
                             }
-                            ttsEngine = new TextToSpeech(resolved, this);
-                            mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
+                            enginePackageHolder[0] = null;
+                            ttsEngine = new TextToSpeech(resolved, listenerHolder[0]);
+                            initTimeoutHolder[0] = () -> {
+                                if (token == playbackToken && !finishedOnce[0]) {
+                                    releaseTtsOnly();
+                                    finishTts.run();
+                                }
+                            };
+                            mainHandler.postDelayed(initTimeoutHolder[0], TTS_INIT_TIMEOUT_MS);
                             return;
                         } catch (Throwable fallbackError) {
                             Log.e(TAG, "Failed to initialize default TTS fallback", fallbackError);
                         }
                     }
+                    releaseTtsOnly();
                     finishTts.run();
                     return;
                 }
 
-                if (!configureTtsLocale(ttsEngine, resolved, language, cleanMsg)) {
-                    finishTts.run();
-                    return;
-                }
-
-                try {
-                    ttsEngine.setSpeechRate(speechRate);
-                } catch (Throwable ignored) {
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    ttsEngine.setAudioAttributes(buildPhoneTtsAudioAttributes());
-                }
-
-                ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                    @Override
-                    public void onStart(String utteranceId) {
-                        recordPlaybackEvent("TTS PLAYBACK STARTED utteranceId=" + utteranceId);
-                    }
-
-                    @Override
-                    public void onDone(String utteranceId) {
-                        recordPlaybackEvent("TTS PLAYBACK COMPLETED utteranceId=" + utteranceId);
-                        mainHandler.post(finishTts);
-                    }
-
-                    @Override
-                    @SuppressWarnings("deprecation")
-                    public void onError(String utteranceId) {
-                        recordPlaybackEvent("TTS PLAYBACK FAILED utteranceId=" + utteranceId);
-                        reportDiagnostic("Text-to-speech playback failed", true);
-                        mainHandler.post(finishTts);
-                    }
-                });
-
-                long dynamicSpeakTimeout = Math.max(
-                        TTS_SPEAK_TIMEOUT_MS,
-                        (long) ((cleanMsg.length() * 160L) / Math.max(0.3f, speechRate)) + 5000L
-                );
-                mainHandler.postDelayed(finishTts, dynamicSpeakTimeout);
-
-                String utteranceId = "tts_" + UUID.randomUUID();
-                int speakRes;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    Bundle params = new Bundle();
-                    params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
-                    speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
-                } else {
-                    @SuppressWarnings("deprecation")
-                    HashMap<String, String> map = new HashMap<>();
-                    map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
-                    speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, map);
-                }
-
-                if (speakRes != TextToSpeech.SUCCESS) {
-                    recordPlaybackEvent("TTS REQUEST REJECTED status=" + speakRes);
-                    reportDiagnostic("Text-to-speech request was rejected (status=" + speakRes + ")", true);
-                    finishTts.run();
-                } else {
-                    recordPlaybackEvent("TTS REQUEST ACCEPTED language=" + language + ", engine=" + (selectedEnginePkg == null ? "system-default" : selectedEnginePkg));
-                }
-                }
+                ttsEngineReady = true;
+                activeTtsEnginePackage = enginePackageHolder[0];
+                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, vibrateMs, speechRate,
+                        enginePackageHolder[0], finishTts, speakTimeoutHolder);
             };
 
             try {
                 if (selectedEnginePkg != null && !selectedEnginePkg.isEmpty()) {
-                    ttsEngine = new TextToSpeech(resolved, initListener, selectedEnginePkg);
+                    ttsEngine = new TextToSpeech(resolved, listenerHolder[0], selectedEnginePkg);
                 } else {
-                    ttsEngine = new TextToSpeech(resolved, initListener);
+                    ttsEngine = new TextToSpeech(resolved, listenerHolder[0]);
                 }
-            } catch (Throwable t) {
-                Log.e(TAG, "Failed to initialize selected TextToSpeech engine", t);
-                reportDiagnostic("Failed to initialize selected text-to-speech engine: " + t.getClass().getSimpleName(), true);
-                if (selectedEnginePkg != null && !defaultEngineFallbackAttempted[0]) {
-                    defaultEngineFallbackAttempted[0] = true;
+            } catch (Throwable error) {
+                Log.e(TAG, "Failed to initialize selected TextToSpeech engine", error);
+                reportDiagnostic("Failed to initialize selected text-to-speech engine: "
+                        + error.getClass().getSimpleName(), true);
+                if (selectedEnginePkg != null && !fallbackAttempted[0]) {
+                    fallbackAttempted[0] = true;
                     try {
-                        ttsEngine = new TextToSpeech(resolved, initListener);
-                        mainHandler.postDelayed(onInitTimeout, TTS_INIT_TIMEOUT_MS);
+                        enginePackageHolder[0] = null;
+                        ttsEngine = new TextToSpeech(resolved, listenerHolder[0]);
                         return;
                     } catch (Throwable fallbackError) {
                         Log.e(TAG, "Failed to initialize default TTS fallback", fallbackError);
                     }
                 }
-                if (initTimeoutHolder[0] != null) {
-                    mainHandler.removeCallbacks(initTimeoutHolder[0]);
-                }
+                if (initTimeoutHolder[0] != null) mainHandler.removeCallbacks(initTimeoutHolder[0]);
+                releaseTtsOnly();
                 finishTts.run();
             }
         });
+    }
+
+    private void speakWithReadyPhoneTts(
+            Context resolved,
+            String cleanMsg,
+            String language,
+            int token,
+            long vibrateMs,
+            float speechRate,
+            String selectedEnginePkg,
+            Runnable finishTts,
+            Runnable[] speakTimeoutHolder
+    ) {
+        if (token != playbackToken || ttsEngine == null || !ttsEngineReady) {
+            finishTts.run();
+            return;
+        }
+        if (!configureTtsLocale(ttsEngine, resolved, language, cleanMsg)) {
+            finishTts.run();
+            return;
+        }
+        try {
+            ttsEngine.setSpeechRate(speechRate);
+        } catch (Throwable ignored) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            ttsEngine.setAudioAttributes(buildPhoneTtsAudioAttributes());
+        }
+        ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            private final boolean[] hapticsStarted = {false};
+
+            @Override
+            public void onStart(String utteranceId) {
+                recordPlaybackEvent("TTS PLAYBACK STARTED utteranceId=" + utteranceId);
+                // Start haptics on the TTS engine's utterance-start callback,
+                // not when the request is merely accepted into its queue.
+                if (!hapticsStarted[0] && vibrateMs > 0L && token == playbackToken) {
+                    hapticsStarted[0] = true;
+                    triggerStrongOneShotVibrateIfEnabled(resolved, vibrateMs);
+                    recordPlaybackEvent("HAPTIC STARTED fromTtsOnStart durationMs=" + vibrateMs);
+                }
+            }
+
+            @Override
+            public void onDone(String utteranceId) {
+                recordPlaybackEvent("TTS PLAYBACK COMPLETED utteranceId=" + utteranceId);
+                mainHandler.post(finishTts);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onError(String utteranceId) {
+                recordPlaybackEvent("TTS PLAYBACK FAILED utteranceId=" + utteranceId);
+                reportDiagnostic("Text-to-speech playback failed", true);
+                mainHandler.post(finishTts);
+            }
+        });
+
+        long dynamicSpeakTimeout = Math.max(
+                TTS_SPEAK_TIMEOUT_MS,
+                (long) ((cleanMsg.length() * 160L) / Math.max(0.3f, speechRate)) + 5000L
+        );
+        speakTimeoutHolder[0] = finishTts;
+        mainHandler.postDelayed(finishTts, dynamicSpeakTimeout);
+
+        String utteranceId = "tts_" + UUID.randomUUID();
+        int speakRes;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            Bundle params = new Bundle();
+            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+            speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
+        } else {
+            @SuppressWarnings("deprecation")
+            HashMap<String, String> map = new HashMap<>();
+            map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
+            speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, map);
+        }
+
+        if (speakRes != TextToSpeech.SUCCESS) {
+            recordPlaybackEvent("TTS REQUEST REJECTED status=" + speakRes);
+            reportDiagnostic("Text-to-speech request was rejected (status=" + speakRes + ")", true);
+            finishTts.run();
+        } else {
+            recordPlaybackEvent("TTS REQUEST ACCEPTED language=" + language + ", engine="
+                    + (selectedEnginePkg == null ? "system-default" : selectedEnginePkg));
+            // Haptics are started from UtteranceProgressListener.onStart(), avoiding
+            // vibration during TTS queue latency.
+        }
     }
 
     private boolean configureTtsLocale(TextToSpeech tts, Context ctx, String rawLang, String text) {
@@ -1522,6 +1626,13 @@ public class TimeAudioPlayer {
     }
 
     private void appendYearFiles(List<String> items, int year) {
+        // 2026 is packaged as one continuous audio asset by the release workflow.
+        // This avoids decoder/track hand-off gaps between the three original clips.
+        if (year == 2026) {
+            items.add(VOICE_FOLDER + "/2026.mp3");
+            return;
+        }
+
         int thousands = year / 1000;
         int remainder = year % 1000;
         if (thousands > 0) {
@@ -1630,6 +1741,47 @@ public class TimeAudioPlayer {
         return mp;
     }
 
+    private interface MediaPrepareCallback {
+        void onPrepared();
+        void onError(String detail);
+    }
+
+    private void configureAndPreparePlayerAsync(
+            Context ctx, MediaPlayer mp, String assetPath, MediaPrepareCallback callback
+    ) throws IOException {
+        try {
+            if (mp.isPlaying()) mp.stop();
+        } catch (IllegalStateException ignored) {
+        }
+        mp.reset();
+        applyAudioAttributes(ctx, mp);
+        if (assetPath != null && assetPath.startsWith("file:")) {
+            mp.setDataSource(assetPath.substring("file:".length()));
+        } else {
+            AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+            try {
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            } finally {
+                afd.close();
+            }
+        }
+        mp.setVolume(1.0f, 1.0f);
+        final long prepareStartedAt = SystemClock.elapsedRealtime();
+        mp.setOnPreparedListener(prepared -> {
+            long elapsed = SystemClock.elapsedRealtime() - prepareStartedAt;
+            recordPlaybackEvent("FIRST CUE ASYNC PREPARED asset=" + assetPath
+                    + " prepareDurationMs=" + elapsed);
+            if (callback != null) callback.onPrepared();
+        });
+        mp.setOnErrorListener((player, what, extra) -> {
+            String detail = "MP error (" + what + "/" + extra + ") on " + assetPath;
+            if (callback != null) callback.onError(detail);
+            return true;
+        });
+        recordPlaybackEvent("FIRST CUE ASYNC PREPARE REQUESTED asset=" + assetPath);
+        mp.prepareAsync();
+    }
+
     private void configureAndLoadPlayer(Context ctx, MediaPlayer mp, String assetPath) throws IOException {
         try {
             if (mp.isPlaying()) {
@@ -1640,11 +1792,15 @@ public class TimeAudioPlayer {
         mp.reset();
         applyAudioAttributes(ctx, mp);
 
-        AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
-        try {
-            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-        } finally {
-            afd.close();
+        if (assetPath != null && assetPath.startsWith("file:")) {
+            mp.setDataSource(assetPath.substring("file:".length()));
+        } else {
+            AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+            try {
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            } finally {
+                afd.close();
+            }
         }
         mp.setVolume(1.0f, 1.0f);
         // Keep the existing synchronous preparation behavior for this safe
@@ -1661,15 +1817,16 @@ public class TimeAudioPlayer {
         }
     }
 
-    private void linkNextMediaPlayerSafely(MediaPlayer current, MediaPlayer next) {
-        if (current == null || next == null) {
-            return;
+    private boolean linkNextMediaPlayerSafely(MediaPlayer current, MediaPlayer next) {
+        if (current == null || next == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN) {
+            return false;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN) {
-            try {
-                current.setNextMediaPlayer(next);
-            } catch (Throwable ignored) {
-            }
+        try {
+            current.setNextMediaPlayer(next);
+            return true;
+        } catch (Throwable error) {
+            Log.w(TAG, "Unable to link next audio segment; using prepared sequential playback", error);
+            return false;
         }
     }
 
@@ -1682,40 +1839,101 @@ public class TimeAudioPlayer {
             int token,
             Runnable onAllDone
     ) {
-        if (token != playbackToken) {
+        int[] indexes = pauseAfterIndex >= 0 ? new int[] {pauseAfterIndex} : new int[0];
+        long[] durations = pauseAfterIndex >= 0 ? new long[] {pauseDurationMs} : new long[0];
+        playQueueSeamless(ctx, queue, indexes, durations, vibrateDurationMs, token, onAllDone);
+    }
+
+    private void playQueueSeamless(
+            Context ctx,
+            List<String> queue,
+            int[] pauseAfterIndexes,
+            long[] pauseDurationsMs,
+            long vibrateDurationMs,
+            int token,
+            Runnable onAllDone
+    ) {
+        if (token != playbackToken) return;
+        boolean hasRoseVoice = false;
+        for (String asset : queue) {
+            if (asset != null && asset.startsWith("audio/voices/rose/")
+                    && asset.toLowerCase(Locale.US).endsWith(".mp3")) {
+                hasRoseVoice = true;
+                break;
+            }
+        }
+        if (!hasRoseVoice) {
+            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                    vibrateDurationMs, token, onAllDone);
             return;
         }
+
+        Thread composerThread = new Thread(() -> {
+            RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
+                    ctx, queue, pauseAfterIndexes, pauseDurationsMs, ctx.getCacheDir());
+            mainHandler.post(() -> {
+                if (token != playbackToken) {
+                    for (File file : result.files) try { file.delete(); } catch (Throwable ignored) {}
+                    return;
+                }
+                if (result.error != null) {
+                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
+                } else if (!result.files.isEmpty()) {
+                    composedVoiceFiles.addAll(result.files);
+                    recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
+                            + " originalSegments=" + queue.size());
+                }
+                playQueueSeamlessPrepared(ctx, result.queue, result.pauseIndexes,
+                        result.pauseDurations, vibrateDurationMs, token, onAllDone);
+            });
+        }, "RoseVoiceComposer");
+        composerThread.start();
+    }
+
+    private void playQueueSeamlessPrepared(
+            Context ctx, List<String> queue, int[] pauseAfterIndexes, long[] pauseDurationsMs,
+            long vibrateDurationMs, int token, Runnable onAllDone
+    ) {
+        playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                vibrateDurationMs, token, onAllDone, true);
+    }
+
+    private void playQueueSeamlessPrepared(
+            Context ctx,
+            List<String> queue,
+            int[] pauseAfterIndexes,
+            long[] pauseDurationsMs,
+            long vibrateDurationMs,
+            int token,
+            Runnable onAllDone,
+            boolean vibrateOnFirstCue
+    ) {
+        if (token != playbackToken) return;
         if (queue.isEmpty()) {
             releasePlayersOnly();
             abandonFocusSafely();
-            if (onAllDone != null) {
-                onAllDone.run();
-            }
+            if (onAllDone != null) onAllDone.run();
             return;
         }
 
         requestFocusForContext(ctx);
-
         if (playerA == null) playerA = createConfiguredPlayer(ctx);
         if (playerB == null) playerB = createConfiguredPlayer(ctx);
 
         final int[] indexHolder = {0};
         final boolean[] slotA = {true};
         final boolean[] standbyReady = {false};
+        final boolean[] nextWillAutoStart = {false};
 
         final Runnable stepRunner = new Runnable() {
             @Override
             public void run() {
-                if (token != playbackToken) {
-                    return;
-                }
+                if (token != playbackToken) return;
                 int idx = indexHolder[0];
                 if (idx >= queue.size()) {
                     releasePlayersOnly();
                     abandonFocusSafely();
-                    if (onAllDone != null) {
-                        onAllDone.run();
-                    }
+                    if (onAllDone != null) onAllDone.run();
                     return;
                 }
 
@@ -1724,9 +1942,22 @@ public class TimeAudioPlayer {
                 slotA[0] = !slotA[0];
                 indexHolder[0] = idx + 1;
 
+                final boolean activeAlreadyStarted = nextWillAutoStart[0];
+                nextWillAutoStart[0] = false;
+
                 String currentPath = queue.get(idx);
-                final boolean shouldPauseAfterThis = (idx == pauseAfterIndex) && (pauseDurationMs > 0L) && (indexHolder[0] < queue.size());
+                long pauseDurationForThis = 0L;
+                for (int p = 0; pauseAfterIndexes != null && pauseDurationsMs != null
+                        && p < pauseAfterIndexes.length && p < pauseDurationsMs.length; p++) {
+                    if (idx == pauseAfterIndexes[p]) {
+                        pauseDurationForThis = Math.max(0L, pauseDurationsMs[p]);
+                        break;
+                    }
+                }
+                final boolean shouldPauseAfterThis = pauseDurationForThis > 0L && indexHolder[0] < queue.size();
+                final long selectedPauseDurationMs = pauseDurationForThis;
                 final boolean[] completedOnce = {false};
+
                 final Runnable advanceNext = () -> {
                     if (completedOnce[0]) return;
                     completedOnce[0] = true;
@@ -1743,7 +1974,7 @@ public class TimeAudioPlayer {
                                 return;
                             }
                             run();
-                        }, pauseDurationMs);
+                        }, selectedPauseDurationMs);
                     } else {
                         run();
                     }
@@ -1753,7 +1984,6 @@ public class TimeAudioPlayer {
                     recordPlaybackEvent("TIME VOICE ASSET COMPLETED " + currentPath);
                     advanceNext.run();
                 });
-
                 active.setOnErrorListener((player, what, extra) -> {
                     String error = "MP error (" + what + "/" + extra + ") on " + currentPath;
                     Log.e(TAG, error);
@@ -1763,29 +1993,101 @@ public class TimeAudioPlayer {
                 });
 
                 try {
+                    // Prepare the first audible cue asynchronously. Synchronous
+                    // MediaPlayer.prepare() can block the UI thread and leave haptics
+                    // noticeably ahead of the chime. Keep vibration immediate once
+                    // the decoder reports ready; do not change speech rate or cue gaps.
+                    if (idx == 0 && !standbyReady[0]) {
+                        configureAndPreparePlayerAsync(ctx, active, currentPath, new MediaPrepareCallback() {
+                            @Override
+                            public void onPrepared() {
+                                if (token != playbackToken) return;
+                                try {
+                                    active.start();
+                                    recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
+                                            + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
+                                    if (vibrateOnFirstCue) {
+                                        long hapticDuration = resolveVibrationDuration(
+                                                active, currentPath, vibrateDurationMs);
+                                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
+                                        recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
+                                                + " durationMs=" + active.getDuration()
+                                                + " hapticDurationMs=" + hapticDuration);
+                                    }
+                                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
+                                    int nextIdx = indexHolder[0];
+                                    if (nextIdx < queue.size() && token == playbackToken) {
+                                        try {
+                                            configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
+                                            standbyReady[0] = true;
+                                            nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
+                                        } catch (IOException | RuntimeException error) {
+                                            standbyReady[0] = false;
+                                            nextWillAutoStart[0] = false;
+                                            recordPlaybackEvent("STANDBY PREPARE FAILED nextAsset="
+                                                    + queue.get(nextIdx) + " error="
+                                                    + error.getClass().getSimpleName());
+                                        }
+                                    }
+                                } catch (RuntimeException startError) {
+                                    Log.e(TAG, "Failed to start first cue: " + currentPath, startError);
+                                    reportDiagnostic("Failed to start audio asset " + currentPath
+                                            + ": " + startError.getClass().getSimpleName(), true);
+                                    advanceNext.run();
+                                }
+                            }
+
+                            @Override
+                            public void onError(String detail) {
+                                if (token != playbackToken) return;
+                                Log.e(TAG, detail);
+                                reportDiagnostic(detail, true);
+                                advanceNext.run();
+                            }
+                        });
+                        return;
+                    }
                     if (!standbyReady[0]) {
                         configureAndLoadPlayer(ctx, active, currentPath);
                     }
                     standbyReady[0] = false;
 
+                    // Start the first cue immediately after its own preparation.
+                    // Preparing the second player BEFORE active.start() delayed both
+                    // audible output and haptics, especially for short chimes.
+                    if (!activeAlreadyStarted) {
+                        active.start();
+                        recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
+                                + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
+                    }
+                    if (idx == 0 && vibrateOnFirstCue) {
+                        long hapticDuration = resolveVibrationDuration(active, currentPath, vibrateDurationMs);
+                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
+                        recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
+                                + " durationMs=" + active.getDuration()
+                                + " hapticDurationMs=" + hapticDuration);
+                    }
+                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
+
+                    // Prepare and link the following cue only AFTER current audio has
+                    // started. This preserves gapless handoff where preparation finishes
+                    // in time, without making the first sound wait for standby.prepare().
                     int nextIdx = indexHolder[0];
                     if (nextIdx < queue.size() && token == playbackToken) {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
-                            linkNextMediaPlayerSafely(active, standby);
-                        } catch (IOException ignored) {
+                            nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
+                        } catch (IOException | RuntimeException error) {
                             standbyReady[0] = false;
+                            nextWillAutoStart[0] = false;
+                            recordPlaybackEvent("STANDBY PREPARE FAILED nextAsset="
+                                    + queue.get(nextIdx) + " error=" + error.getClass().getSimpleName());
                         }
                     }
-
-                    if (idx == 0) {
-                        triggerStrongOneShotVibrateIfEnabled(ctx, vibrateDurationMs);
-                    }
-                    active.start();
-                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
+                    nextWillAutoStart[0] = false;
                     Log.e(TAG, "Failed to play asset: " + currentPath, e);
                     reportDiagnostic("Failed to play audio asset " + currentPath + ": " + e.getClass().getSimpleName(), true);
                     advanceNext.run();
@@ -1831,9 +2133,20 @@ public class TimeAudioPlayer {
             try {
                 if (playerA == null) playerA = createConfiguredPlayer(ctx);
                 MediaPlayer mp = playerA;
-                configureAndLoadPlayer(ctx, mp, assetPath);
-
+                final long prepareStartedAt = SystemClock.elapsedRealtime();
                 final boolean[] completedOnce = {false};
+                final boolean[] startHandled = {false};
+
+                Runnable finishFailure = () -> {
+                    if (completedOnce[0]) return;
+                    completedOnce[0] = true;
+                    releasePlayersOnly();
+                    abandonFocusSafely();
+                    if (token == null || token == playbackToken) {
+                        if (onDone != null) onDone.onFinished(!strictStartCheck, "asynchronous media preparation failed");
+                    }
+                };
+
                 mp.setOnCompletionListener(player -> {
                     recordPlaybackEvent("TIME VOICE ASSET COMPLETED " + assetPath);
                     if (completedOnce[0]) return;
@@ -1843,40 +2156,71 @@ public class TimeAudioPlayer {
                         releasePlayersOnly();
                         return;
                     }
-                    if (onDone != null) {
-                        onDone.onFinished(true, null);
-                    }
+                    if (onDone != null) onDone.onFinished(true, null);
                 });
 
                 mp.setOnErrorListener((player, what, extra) -> {
                     String err = "MP error (" + what + "/" + extra + ")";
                     Log.e(TAG, err + " on " + assetPath);
                     reportDiagnostic(err + " on " + assetPath, true);
-                    if (completedOnce[0]) return true;
-                    completedOnce[0] = true;
-                    releasePlayersOnly();
-                    abandonFocusSafely();
-                    if (token == null || token == playbackToken) {
-                        if (onDone != null) {
-                            onDone.onFinished(!strictStartCheck, err);
-                        }
-                    }
+                    finishFailure.run();
                     return true;
                 });
 
-                triggerStrongOneShotVibrateIfEnabled(ctx, VIBRATE_DURATION_DEFAULT_MS);
-                mp.start();
-                recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + assetPath);
+                mp.setOnPreparedListener(prepared -> {
+                    if (startHandled[0]) return;
+                    startHandled[0] = true;
+                    if (token != null && token != playbackToken) {
+                        releasePlayersOnly();
+                        return;
+                    }
+                    long prepareDurationMs = SystemClock.elapsedRealtime() - prepareStartedAt;
+                    recordPlaybackEvent("MEDIA PREPARED asset=" + assetPath
+                            + " prepareDurationMs=" + prepareDurationMs);
+                    try {
+                        prepared.start();
+                        recordPlaybackEvent("MEDIA START REQUESTED asset=" + assetPath
+                                + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
+                        scheduleMediaVibrationAtAudibleStart(ctx,
+                                resolveVibrationDuration(prepared, assetPath, VIBRATE_DURATION_DEFAULT_MS),
+                                token == null ? playbackToken : token);
+                        recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + assetPath);
+                    } catch (RuntimeException startError) {
+                        Log.e(TAG, "Failed to start prepared asset: " + assetPath, startError);
+                        reportDiagnostic("Failed to start audio asset " + assetPath + ": "
+                                + startError.getClass().getSimpleName(), true);
+                        finishFailure.run();
+                    }
+                });
+
+                // Configure the source without synchronously decoding it on the UI thread.
+                try {
+                    if (mp.isPlaying()) mp.stop();
+                } catch (IllegalStateException ignored) {
+                }
+                mp.reset();
+                applyAudioAttributes(ctx, mp);
+                if (assetPath != null && assetPath.startsWith("file:")) {
+                    mp.setDataSource(assetPath.substring("file:".length()));
+                } else {
+                    AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+                    try {
+                        mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                    } finally {
+                        afd.close();
+                    }
+                }
+                mp.setVolume(1.0f, 1.0f);
+                recordPlaybackEvent("MEDIA PREPARE ASYNC REQUESTED asset=" + assetPath);
+                mp.prepareAsync();
             } catch (IOException | RuntimeException e) {
                 String err = e.getClass().getSimpleName() + ": " + e.getMessage();
-                Log.e(TAG, "Failed to play asset: " + assetPath + " -> " + err, e);
-                reportDiagnostic("Failed to play audio asset " + assetPath + ": " + err, true);
+                Log.e(TAG, "Failed to prepare asset: " + assetPath + " -> " + err, e);
+                reportDiagnostic("Failed to prepare audio asset " + assetPath + ": " + err, true);
                 releasePlayersOnly();
                 abandonFocusSafely();
                 if (token == null || token == playbackToken) {
-                    if (onDone != null) {
-                        onDone.onFinished(!strictStartCheck, err);
-                    }
+                    if (onDone != null) onDone.onFinished(!strictStartCheck, err);
                 }
             }
         };
@@ -1909,6 +2253,12 @@ public class TimeAudioPlayer {
         playerA = null;
         releaseSingle(playerB);
         playerB = null;
+        synchronized (composedVoiceFiles) {
+            for (File file : composedVoiceFiles) {
+                try { file.delete(); } catch (Throwable ignored) {}
+            }
+            composedVoiceFiles.clear();
+        }
     }
 
     private void releaseTtsOnly() {
@@ -1924,6 +2274,8 @@ public class TimeAudioPlayer {
             }
             ttsEngine = null;
         }
+        ttsEngineReady = false;
+        activeTtsEnginePackage = null;
     }
 
     public void stop() {
