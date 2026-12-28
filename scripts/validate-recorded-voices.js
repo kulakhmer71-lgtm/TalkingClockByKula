@@ -29,17 +29,35 @@ for (const profile of profiles) {
     failed = true;
     continue;
   }
-  const files = new Set(fs.readdirSync(folder).filter(name => name.toLowerCase().endsWith(".mp3")));
+  const mp3Files = fs.readdirSync(folder).filter(name => name.toLowerCase().endsWith(".mp3"));
+  const files = new Set(mp3Files);
+  const lowerNames = new Map(mp3Files.map(name => [name.toLowerCase(), name]));
   const missing = required.filter(name => !files.has(name));
-  if (files.has("hundred.mp3")) {
-    console.error("FAIL " + profile + ": forbidden hundred.mp3 is present");
+  const wrongCase = required.filter(name => !files.has(name) && lowerNames.has(name.toLowerCase()))
+    .map(name => name + " (found as " + lowerNames.get(name.toLowerCase()) + ")");
+  const emptyFiles = mp3Files.filter(name => {
+    try { return fs.statSync(path.join(folder, name)).size === 0; }
+    catch (_) { return true; }
+  });
+  const forbiddenHundred = mp3Files.filter(name => name.toLowerCase() === "hundred.mp3");
+  if (forbiddenHundred.length) {
+    console.error("FAIL " + profile + ": forbidden hundred.mp3 is present (" + forbiddenHundred.join(", ") + ")");
     failed = true;
   }
   if (missing.length) {
     console.error("FAIL " + profile + ": missing " + missing.join(", "));
     failed = true;
-  } else if (!files.has("hundred.mp3")) {
-    console.log("PASS " + profile + ": " + files.size + " MP3 files; core time/date/year assets complete; no hundred.mp3");
+  }
+  if (wrongCase.length) {
+    console.error("FAIL " + profile + ": filename case mismatch: " + wrongCase.join(", "));
+    failed = true;
+  }
+  if (emptyFiles.length) {
+    console.error("FAIL " + profile + ": empty MP3 files: " + emptyFiles.join(", "));
+    failed = true;
+  }
+  if (!missing.length && !wrongCase.length && !emptyFiles.length && !forbiddenHundred.length) {
+    console.log("PASS " + profile + ": " + mp3Files.length + " non-empty MP3 files; core time/date/year assets complete; no hundred.mp3");
   }
 }
 
