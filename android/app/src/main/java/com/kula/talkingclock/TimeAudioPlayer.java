@@ -217,6 +217,11 @@ public class TimeAudioPlayer {
         return this.context;
     }
 
+    /** Refresh the selected recorded voice after the user changes profiles in Settings. */
+    public void refreshVoiceProfile(Context ctx) {
+        resolveContext(ctx);
+    }
+
     public static String normalizeVoiceProfile(String raw) {
         if (raw == null) return "rose";
         String value = raw.trim().toLowerCase(Locale.US);
