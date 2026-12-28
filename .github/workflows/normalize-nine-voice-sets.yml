@@ -53,7 +53,7 @@ jobs:
           report = {
               "target": {"codec":"mp3","channels":1,"sample_rate_hz":48000,"encoder":"libmp3lame","quality":"-q:a 0"},
               "silence_policy": {
-                  "edge_trimming_enabled": false,
+                  "edge_trimming_enabled": False,
                   "rule":"preserve all original leading, trailing, and internal silence; no silence-removal filter is applied"
               },
               "voices": {}, "files": []
