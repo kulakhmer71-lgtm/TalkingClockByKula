@@ -57,6 +57,7 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, shutil, subprocess
           root = pathlib.Path("android/app/src/main/assets/audio/voices")
+          voices = ["alan","anne","bernadette","chris","kymberli","paula","richard","ryan","taffy"]
           backup_root = pathlib.Path("/tmp/original-nine-voices")
           candidates = [p.parent for p in backup_root.rglob("alan") if p.is_dir() and all((p.parent / v).is_dir() for v in voices)]
           if not candidates:
@@ -64,7 +65,6 @@ jobs:
               raise SystemExit("Could not locate the nine original voice folders in the downloaded backup.")
           source_root = candidates[0]
           print("Located original voice source root:", source_root)
-          voices = ["alan","anne","bernadette","chris","kymberli","paula","richard","ryan","taffy"]
           canonical = {
               "itIs.mp3": "it is.mp3",
               "oclock.mp3": "o'clock.mp3",
