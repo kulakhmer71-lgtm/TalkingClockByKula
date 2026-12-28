@@ -1232,6 +1232,9 @@ public class MainActivity extends BridgeActivity {
     private void autoApplyAndSave() {
         ClockAlarmReceiver.addDiagnostic(this, "SOURCE=SETTINGS_USER_CHANGE | SAVE");
         savePreferences();
+        if (timeAudioPlayer != null) {
+            timeAudioPlayer.refreshVoiceProfile(this);
+        }
         applyLanguageAndValues();
         updateClockUI();
         bgExecutor.execute(this::syncBackgroundServicesAndAlarms);
