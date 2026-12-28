@@ -52,6 +52,7 @@ public class TimeAudioPlayer {
     public static final String KEY_TTS_LANGUAGE = "ttsLanguage";
     public static final String KEY_TTS_SPEECH_RATE = "ttsSpeechRate";
     public static final String KEY_DATE_DISPLAY_MODE = "dateDisplayMode";
+    public static final String KEY_VOICE_PROFILE = "voiceProfile";
 
     public static final String ENGINE_TIME_VOICE = "time_voice";
     public static final String ENGINE_PHONE_TTS = "phone_tts";
@@ -76,10 +77,12 @@ public class TimeAudioPlayer {
 
     public static final String STYLE_THE_TIME_IS = "the_time_is";
     public static final String STYLE_IT_IS = "it_is";
+    public static final String STYLE_IT_IS_NOW = "it_is_now";
+    public static final String STYLE_ITS = "its";
 
     private static final String CHIME_FOLDER = "audio/chimes";
     private static final String ALARM_FOLDER = "audio/alarm";
-    private static final String VOICE_FOLDER = "audio/voices/rose";
+    private String voiceFolder = "audio/voices/rose";
 
     private static final String FILE_HOURS = "hours.mp3";
     private static final String FILE_ON = "on.mp3";
@@ -153,6 +156,7 @@ public class TimeAudioPlayer {
         if (context != null) {
             this.context = context.getApplicationContext();
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
+            this.voiceFolder = resolveVoiceFolder(this.context);
             PLAYER_INSTANCES.put(this, Boolean.TRUE);
             RecordedVoiceComposer.prewarm(this.context);
         }
@@ -203,6 +207,7 @@ public class TimeAudioPlayer {
     private Context resolveContext(Context ctx) {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
+            this.voiceFolder = resolveVoiceFolder(this.context);
             PLAYER_INSTANCES.put(this, Boolean.TRUE);
             RecordedVoiceComposer.prewarm(this.context);
         }
@@ -210,6 +215,24 @@ public class TimeAudioPlayer {
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
         }
         return this.context;
+    }
+
+    public static String normalizeVoiceProfile(String raw) {
+        if (raw == null) return "rose";
+        String value = raw.trim().toLowerCase(Locale.US);
+        switch (value) {
+            case "rose": case "alan": case "anne": case "bernadette": case "chris":
+            case "kymberli": case "paula": case "richard": case "ryan": case "taffy":
+                return value;
+            default: return "rose";
+        }
+    }
+
+    private static String resolveVoiceFolder(Context ctx) {
+        if (ctx == null) return "audio/voices/rose";
+        SharedPreferences prefs = ctx.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String profile = normalizeVoiceProfile(prefs.getString(KEY_VOICE_PROFILE, "rose"));
+        return "audio/voices/" + profile;
     }
 
     public static String normalizeVoiceEngine(String raw) {
@@ -1530,29 +1553,33 @@ public class TimeAudioPlayer {
         List<String> items = new ArrayList<>();
 
         if (includeIntro) {
-            if (STYLE_IT_IS.equals(speechStyle)) {
-                items.add(VOICE_FOLDER + "/it is.mp3");
+            if (STYLE_IT_IS_NOW.equals(speechStyle)) {
+                items.add(voiceFolder + "/itIsNow.mp3");
+            } else if (STYLE_ITS.equals(speechStyle)) {
+                items.add(voiceFolder + "/its.mp3");
+            } else if (STYLE_IT_IS.equals(speechStyle)) {
+                items.add(voiceFolder + "/it is.mp3");
             } else {
-                items.add(VOICE_FOLDER + "/the time is.mp3");
+                items.add(voiceFolder + "/the time is.mp3");
             }
         }
 
         if (is24Hour) {
             if (rawHour == 0) {
-                items.add(VOICE_FOLDER + "/" + FILE_ZERO);
-                items.add(VOICE_FOLDER + "/" + FILE_HOURS);
+                items.add(voiceFolder + "/" + FILE_ZERO);
+                items.add(voiceFolder + "/" + FILE_HOURS);
             } else {
-                items.add(VOICE_FOLDER + "/" + rawHour + ".mp3");
-                items.add(VOICE_FOLDER + "/" + FILE_HOURS);
+                items.add(voiceFolder + "/" + rawHour + ".mp3");
+                items.add(voiceFolder + "/" + FILE_HOURS);
             }
 
             if (minute > 0) {
-                items.add(VOICE_FOLDER + "/" + FILE_ON);
+                items.add(voiceFolder + "/" + FILE_ON);
                 if (minute >= 1 && minute <= 9) {
-                    items.add(VOICE_FOLDER + "/" + FILE_ZERO);
+                    items.add(voiceFolder + "/" + FILE_ZERO);
                 }
-                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
-                items.add(VOICE_FOLDER + "/" + FILE_MINUTES);
+                items.add(voiceFolder + "/" + minute + ".mp3");
+                items.add(voiceFolder + "/" + FILE_MINUTES);
             }
         } else {
             int hour12 = rawHour % 12;
@@ -1561,18 +1588,18 @@ public class TimeAudioPlayer {
             }
             String amPm = (rawHour >= 12) ? "pm.mp3" : "am.mp3";
 
-            items.add(VOICE_FOLDER + "/" + hour12 + ".mp3");
+            items.add(voiceFolder + "/" + hour12 + ".mp3");
 
             if (minute == 0) {
-                items.add(VOICE_FOLDER + "/" + FILE_OCLOCK);
+                items.add(voiceFolder + "/" + FILE_OCLOCK);
             } else if (minute < 10) {
-                items.add(VOICE_FOLDER + "/" + FILE_OH);
-                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
+                items.add(voiceFolder + "/" + FILE_OH);
+                items.add(voiceFolder + "/" + minute + ".mp3");
             } else {
-                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
+                items.add(voiceFolder + "/" + minute + ".mp3");
             }
 
-            items.add(VOICE_FOLDER + "/" + amPm);
+            items.add(voiceFolder + "/" + amPm);
         }
 
         return items;
@@ -1593,27 +1620,27 @@ public class TimeAudioPlayer {
         String ordinalDayFile = getOrdinalDayFile(dayOfMonth);
 
         if (dateMode == DATE_MODE_DAY_DATE) {
-            items.add(VOICE_FOLDER + "/" + FILE_TODAY_IS);
+            items.add(voiceFolder + "/" + FILE_TODAY_IS);
             if (dayOfWeekFile != null) {
-                items.add(VOICE_FOLDER + "/" + dayOfWeekFile);
+                items.add(voiceFolder + "/" + dayOfWeekFile);
             }
             if (ordinalDayFile != null) {
-                items.add(VOICE_FOLDER + "/" + ordinalDayFile);
+                items.add(voiceFolder + "/" + ordinalDayFile);
             }
             return items;
         }
 
-        items.add(VOICE_FOLDER + "/" + FILE_THE_DATE_IS);
+        items.add(voiceFolder + "/" + FILE_THE_DATE_IS);
         if (dayOfWeekFile != null) {
-            items.add(VOICE_FOLDER + "/" + dayOfWeekFile);
+            items.add(voiceFolder + "/" + dayOfWeekFile);
         }
         if (ordinalDayFile != null) {
-            items.add(VOICE_FOLDER + "/" + ordinalDayFile);
+            items.add(voiceFolder + "/" + ordinalDayFile);
         }
 
         String monthFile = getMonthFile(cal.get(Calendar.MONTH));
         if (monthFile != null) {
-            items.add(VOICE_FOLDER + "/" + monthFile);
+            items.add(voiceFolder + "/" + monthFile);
         }
 
         if (dateMode == DATE_MODE_DAY_DATE_MONTH) {
@@ -1629,18 +1656,18 @@ public class TimeAudioPlayer {
         // 2026 is packaged as one continuous audio asset by the release workflow.
         // This avoids decoder/track hand-off gaps between the three original clips.
         if (year == 2026) {
-            items.add(VOICE_FOLDER + "/2026.mp3");
+            items.add(voiceFolder + "/2026.mp3");
             return;
         }
 
         int thousands = year / 1000;
         int remainder = year % 1000;
         if (thousands > 0) {
-            items.add(VOICE_FOLDER + "/" + thousands + ".mp3");
-            items.add(VOICE_FOLDER + "/" + FILE_THOUSAND);
+            items.add(voiceFolder + "/" + thousands + ".mp3");
+            items.add(voiceFolder + "/" + FILE_THOUSAND);
         }
         if (remainder > 0) {
-            items.add(VOICE_FOLDER + "/" + remainder + ".mp3");
+            items.add(voiceFolder + "/" + remainder + ".mp3");
         }
     }
 
@@ -1854,15 +1881,15 @@ public class TimeAudioPlayer {
             Runnable onAllDone
     ) {
         if (token != playbackToken) return;
-        boolean hasRoseVoice = false;
+        boolean hasRecordedVoice = false;
         for (String asset : queue) {
-            if (asset != null && asset.startsWith("audio/voices/rose/")
+            if (asset != null && asset.startsWith("audio/voices/")
                     && asset.toLowerCase(Locale.US).endsWith(".mp3")) {
-                hasRoseVoice = true;
+                hasRecordedVoice = true;
                 break;
             }
         }
-        if (!hasRoseVoice) {
+        if (!hasRecordedVoice) {
             playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
                     vibrateDurationMs, token, onAllDone);
             return;
@@ -1886,7 +1913,7 @@ public class TimeAudioPlayer {
                 playQueueSeamlessPrepared(ctx, result.queue, result.pauseIndexes,
                         result.pauseDurations, vibrateDurationMs, token, onAllDone);
             });
-        }, "RoseVoiceComposer");
+        }, "RecordedVoiceComposer");
         composerThread.start();
     }
 
