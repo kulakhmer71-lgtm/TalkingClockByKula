@@ -122,7 +122,7 @@ checkSource(timePlayerPath, [
   ["time/date fallback speaks the complete announcement", "buildTtsTimeAndDateText("],
   ["chime time/date queue checked before playback", "findMissingAsset(resolved, voiceQueue)"],
   ["profile-specific audio folder refreshed from preferences", "this.voiceFolder = resolveVoiceFolder(this.context)"],
-  ["time/date replacement path used by time announcement", "stopAllPlayersForAnnouncement(this);"]
+  ["time/date replacement path used by time announcement", "stopAllPlayersForAnnouncement(this);"],
   ["24-hour clock branch is implemented", "if (is24Hour) {"],
   ["24-hour midnight uses zero-hour recording", "if (rawHour == 0) {"],
   ["24-hour hour unit recording is included", "items.add(voiceFolder + \"/\" + FILE_HOURS);"],
