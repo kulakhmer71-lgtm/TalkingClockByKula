@@ -2945,8 +2945,10 @@ public class MainActivity extends BridgeActivity {
         btnSpeechStyle.setOnClickListener(v -> {
             List<String> styles = getAvailableSpeechStyleKeys();
             if (styles.isEmpty()) {
-                showDialogList(lblSpeechStyle.getText().toString(),
-                        new String[]{"The time is"}, 0, idx -> { });
+                Toast.makeText(this,
+                        s("No recorded speech styles are available for this voice.",
+                                "សំឡេងនេះមិនមានឃ្លាបើកការប្រកាសដែលអាចជ្រើសរើសបានទេ។"),
+                        Toast.LENGTH_LONG).show();
                 return;
             }
             String[] opts = new String[styles.size()];
@@ -2993,7 +2995,12 @@ public class MainActivity extends BridgeActivity {
 
         btnVoice.setOnClickListener(v -> {
             List<String> profiles = getAvailableVoiceProfiles();
-            if (profiles.isEmpty()) profiles.add("rose");
+            if (profiles.isEmpty()) {
+                Toast.makeText(this,
+                        s("No recorded voices are available.", "មិនមានសំឡេងថតទុកសម្រាប់ជ្រើសរើសទេ។"),
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
             String[] labels = new String[profiles.size()];
             int current = 0;
             for (int i = 0; i < profiles.size(); i++) {
