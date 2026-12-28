@@ -6,7 +6,6 @@ on:
       - feature/new-announcement-audio
     paths:
       - "Speach Time.zip"
-      - ".github/workflows/normalize-nine-voice-sets.yml"
   workflow_dispatch:
 
 concurrency:
