@@ -39,6 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::Voice restoration failed at line $LINENO (exit $rc)"; exit $rc' ERR
           ROSE_SOURCE_COMMIT="0ded19722d72535ee944c4da335d083bdfb9d543"
           VOICE_ROOT="android/app/src/main/assets/audio/voices"
 
@@ -60,7 +61,13 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, shutil, subprocess
           root = pathlib.Path("android/app/src/main/assets/audio/voices")
-          source_root = pathlib.Path("/tmp/original-nine-voices/Speach Time")
+          backup_root = pathlib.Path("/tmp/original-nine-voices")
+          candidates = [p.parent for p in backup_root.rglob("alan") if p.is_dir() and all((p.parent / v).is_dir() for v in voices)]
+          if not candidates:
+              print("Extracted backup tree:", [str(p) for p in backup_root.rglob("*") if p.is_dir()][:40])
+              raise SystemExit("Could not locate the nine original voice folders in the downloaded backup.")
+          source_root = candidates[0]
+          print("Located original voice source root:", source_root)
           voices = ["alan","anne","bernadette","chris","kymberli","paula","richard","ryan","taffy"]
           canonical = {
               "itIs.mp3": "it is.mp3",
