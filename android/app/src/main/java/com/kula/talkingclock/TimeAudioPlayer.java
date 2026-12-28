@@ -174,6 +174,22 @@ public class TimeAudioPlayer {
         }
     }
 
+    /**
+     * Start a replacement time/date announcement with no audio left running
+     * in this player or any other player instance.
+     */
+    private static void stopAllPlayersForAnnouncement(TimeAudioPlayer current) {
+        ArrayList<TimeAudioPlayer> players;
+        synchronized (PLAYER_INSTANCES) {
+            players = new ArrayList<>(PLAYER_INSTANCES.keySet());
+        }
+        for (TimeAudioPlayer player : players) {
+            if (player != null) {
+                player.stop();
+            }
+        }
+    }
+
     public void setDiagnosticListener(OnDiagnosticListener listener) {
         diagnosticListener = listener;
     }
@@ -922,7 +938,7 @@ public class TimeAudioPlayer {
             return;
         }
 
-        stopOtherPlayers(this);
+        stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
         boolean shouldIncludeDate = isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
@@ -981,7 +997,7 @@ public class TimeAudioPlayer {
 
         // All time/date entry points (app buttons and hardware volume shortcuts)
         // share one exclusive playback session across TimeAudioPlayer instances.
-        stopOtherPlayers(this);
+        stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
         boolean shouldIncludeDate = includeDate || isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
@@ -1084,7 +1100,7 @@ public class TimeAudioPlayer {
             return;
         }
 
-        stopOtherPlayers(this);
+        stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
         String chimePath = (chimeNum > 0) ? resolveFirstAvailableChimePath(resolved, chimeNum) : null;
 
