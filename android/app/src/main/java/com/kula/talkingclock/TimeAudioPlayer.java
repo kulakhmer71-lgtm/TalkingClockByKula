@@ -1090,6 +1090,34 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
+
+        // Never play a partial recorded date (for example, "two thousand"
+        // when the selected voice has no "sixty.mp3" for a future year).
+        // If any required asset is missing, speak the complete date through
+        // the configured phone TTS engine instead of silently skipping a word.
+        String missingDateAsset = findMissingAsset(resolved, queue);
+        if (missingDateAsset != null) {
+            recordPlaybackEvent("RECORDED DATE ASSET MISSING path=" + missingDateAsset
+                    + " | FALLBACK=PHONE_TTS");
+            String spokenDate = buildTtsDateText(resolved, Calendar.getInstance(), dateMode);
+            if (chimePath != null) {
+                List<String> chimeOnly = new ArrayList<>();
+                chimeOnly.add(chimePath);
+                playQueueSeamless(resolved, chimeOnly, -1, 0L,
+                        VIBRATE_DURATION_DEFAULT_MS, token, () -> {
+                            if (token != playbackToken) return;
+                            mainHandler.postDelayed(() -> {
+                                if (token != playbackToken) return;
+                                speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L,
+                                        token, () -> notifyComplete(listener));
+                            }, CHIME_TO_SPEECH_GAP_MS);
+                        });
+            } else {
+                speakWithPhoneTtsInternal(resolved, spokenDate, null,
+                        VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
+            }
+            return;
+        }
         int monthIndex = dateStartIndex + 3;
         int[] pauseIndexes;
         long[] pauseDurations;
@@ -1655,6 +1683,19 @@ public class TimeAudioPlayer {
         int year = cal.get(Calendar.YEAR);
         appendYearFiles(items, year);
         return items;
+    }
+
+    private String findMissingAsset(Context ctx, List<String> assetPaths) {
+        if (ctx == null || assetPaths == null) return null;
+        for (String assetPath : assetPaths) {
+            if (assetPath == null || assetPath.trim().isEmpty()) return String.valueOf(assetPath);
+            try (java.io.InputStream ignored = ctx.getAssets().open(assetPath)) {
+                // Opening the asset verifies it is packaged and readable.
+            } catch (Throwable error) {
+                return assetPath;
+            }
+        }
+        return null;
     }
 
     private void appendYearFiles(List<String> items, int year) {
