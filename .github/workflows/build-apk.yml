@@ -18,8 +18,8 @@ permissions:
 
 jobs:
   build-apk:
-    # APK builds require an explicit manual workflow dispatch; source pushes must never build APKs.
-    if: ${{ github.event_name == 'workflow_dispatch' && !contains(github.event.head_commit.message || '', 'voice restoration') && !contains(github.event.head_commit.message || '', 'Restore original MP3 bitstreams') }}
+    # Build manually, or on an explicitly marked [build-apk] commit on the approved branch.
+    if: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message || '', '[build-apk]'))) && !contains(github.event.head_commit.message || '', 'voice restoration') && !contains(github.event.head_commit.message || '', 'Restore original MP3 bitstreams') }}
     runs-on: ubuntu-24.04
 
     steps:
