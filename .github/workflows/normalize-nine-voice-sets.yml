@@ -106,33 +106,64 @@ jobs:
                   })
                   total+=1
               report["voices"][voice]=stats
-          # Standardize only confirmed filename spelling/case variants. The original ZIP remains untouched.
-          rename_map = {
+          # Keep the original ZIP untouched. Match Rose's canonical names for shared phrases,
+          # preserve extra recorded intro variants only where they exist, and remove hundred.mp3.
+          variant_map = {
               "anne": {"it's.mp3": "its.mp3"},
               "kymberli": {"itisnow.mp3": "itIsNow.mp3"}
           }
+          canonical_map = {
+              "itIs.mp3": "it is.mp3",
+              "oclock.mp3": "o'clock.mp3",
+              "theDateIs.mp3": "the date is.mp3",
+              "theTimeIs.mp3": "the time is.mp3",
+              "todayIs.mp3": "today is.mp3"
+          }
           renamed = []
-          for voice, mapping in rename_map.items():
+          removed_hundred = []
+          for voice in expected:
               folder = out / voice
-              for old_name, new_name in mapping.items():
+              for old_name, new_name in variant_map.get(voice, {}).items():
                   old_path, new_path = folder / old_name, folder / new_name
                   if old_path.exists():
                       if new_path.exists():
                           raise SystemExit(f"Refusing ambiguous filename rename: both {voice}/{old_name} and {voice}/{new_name} exist")
                       old_path.rename(new_path)
-                      for item in report["files"]:
-                          if item["voice"] == voice and item["file"] == old_name:
+                      renamed.append({"voice": voice, "from": old_name, "to": new_name})
+              for old_name, new_name in canonical_map.items():
+                  old_path, new_path = folder / old_name, folder / new_name
+                  if old_path.exists():
+                      if new_path.exists():
+                          raise SystemExit(f"Refusing ambiguous Rose-standard rename: both {voice}/{old_name} and {voice}/{new_name} exist")
+                      old_path.rename(new_path)
+                      renamed.append({"voice": voice, "from": old_name, "to": new_name})
+              for item in list(folder.iterdir()):
+                  if item.is_file() and item.name.lower() == "hundred.mp3":
+                      item.unlink()
+                      removed_hundred.append(voice)
+              for item in report["files"]:
+                  if item["voice"] == voice:
+                      for old_name, new_name in canonical_map.items():
+                          if item["file"] == old_name:
                               item["original_file"] = old_name
                               item["file"] = new_name
-                      renamed.append({"voice": voice, "from": old_name, "to": new_name})
+                      for old_name, new_name in variant_map.get(voice, {}).items():
+                          if item["file"] == old_name:
+                              item["original_file"] = old_name
+                              item["file"] = new_name
+          rose_standard = ["it is.mp3", "o'clock.mp3", "the date is.mp3",
+                           "the time is.mp3", "today is.mp3"]
           report["filename_normalization"] = {
-              "policy": "Use the majority spelling/case across the nine sets; do not alter audio content.",
-              "renamed": renamed
+              "policy": "Shared phrase filenames follow Rose exactly; extra intro recordings remain optional; hundred.mp3 is excluded.",
+              "renamed": renamed,
+              "hundred_removed_from": removed_hundred
           }
-          required_common = ["its.mp3", "itIsNow.mp3"]
           report["filename_coverage"] = {
-              voice: {"missing_common_files": [name for name in required_common if not (out / voice / name).is_file()],
-                      "missing_hundred": not (out / voice / "hundred.mp3").is_file()}
+              voice: {
+                  "missing_rose_standard_names": [name for name in rose_standard if not (out / voice / name).is_file()],
+                  "optional_intro_variants": [name for name in ("itIsNow.mp3", "its.mp3") if (out / voice / name).is_file()],
+                  "hundred_present": any(item.is_file() and item.name.lower() == "hundred.mp3" for item in (out / voice).iterdir())
+              }
               for voice in expected
           }
           report["total_files"]=total
