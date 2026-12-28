@@ -166,5 +166,17 @@ checkSource(activityPath, [
   ["voice profile refreshes audio player after settings save", "timeAudioPlayer.refreshVoiceProfile(this)"]
 ], "MainActivity");
 
+const composerPath = path.join(process.cwd(), "android", "app", "src", "main", "java",
+  "com", "kula", "talkingclock", "RecordedVoiceComposer.java");
+checkSource(composerPath, [
+  ["decoded PCM cache has a 24 MiB memory budget", "MAX_DECODE_CACHE_BYTES = 24L * 1024L * 1024L"],
+  ["decoded cache evicts least-recently-used completed entries", "Collections.sort(completedKeys, (left, right) ->"],
+  ["in-flight decodes are not evicted", "if (!task.isDone()) continue;"],
+  ["current decoded asset is protected during cache trimming", "if (protectedAsset.equals(key)) continue;"],
+  ["prewarm checks selected profile before decoding each clip", "if (!profile.equals(activeProfile)) return;"],
+  ["prewarm decodes only MP3 assets", 'name.toLowerCase(java.util.Locale.US).endsWith(".mp3")'],
+  ["composed cache key changes after app update", '"app-update:"+appUpdateTime']
+], "RecordedVoiceComposer");
+
 if (failed) process.exit(1);
 console.log("PASS: all 10 recorded voice profiles and runtime regression checks passed.");
