@@ -61,5 +61,44 @@ for (const profile of profiles) {
   }
 }
 
+// Static regression checks keep the runtime whole-announcement fallback and
+// per-profile phrase picker connected to the asset rules validated above.
+const timePlayerPath = path.join(process.cwd(), "android", "app", "src", "main", "java",
+  "com", "kula", "talkingclock", "TimeAudioPlayer.java");
+const activityPath = path.join(process.cwd(), "android-native", "MainActivity.java");
+function checkSource(sourcePath, checks, label) {
+  if (!fs.existsSync(sourcePath)) {
+    console.error("FAIL: " + label + " source file is missing: " + sourcePath);
+    failed = true;
+    return;
+  }
+  const source = fs.readFileSync(sourcePath, "utf8");
+  const missingChecks = checks.filter(([description, snippet]) => !source.includes(snippet))
+    .map(([description]) => description);
+  if (missingChecks.length) {
+    console.error("FAIL: " + label + " regression checks: " + missingChecks.join("; "));
+    failed = true;
+  } else {
+    console.log("PASS: " + label + " regression checks (" + checks.length + ")");
+  }
+}
+checkSource(timePlayerPath, [
+  ["year built from selected voice thousands clip", 'items.add(voiceFolder + "/" + FILE_THOUSAND)'],
+  ["year remainder built from selected voice number clip", 'items.add(voiceFolder + "/" + remainder + ".mp3")'],
+  ["date queue checked before recorded playback", "String missingDateAsset = findMissingAsset(resolved, queue)"],
+  ["date fallback speaks the complete date", "String spokenDate = buildTtsDateText(resolved, Calendar.getInstance(), dateMode)"],
+  ["time/date queue checked before recorded playback", "String missingVoiceAsset = findMissingAsset(resolved, queue)"],
+  ["time/date fallback speaks the complete announcement", "buildTtsTimeAndDateText("],
+  ["chime time/date queue checked before playback", "findMissingAsset(resolved, voiceQueue)"],
+  ["profile-specific audio folder refreshed from preferences", "this.voiceFolder = resolveVoiceFolder(this.context)"]
+], "TimeAudioPlayer");
+checkSource(activityPath, [
+  ["only existing time-is phrase offered", 'hasVoicePhrase("the time is.mp3")'],
+  ["only existing it-is phrase offered", 'hasVoicePhrase("it is.mp3")'],
+  ["only existing it-is-now phrase offered", 'hasVoicePhrase("itIsNow.mp3")'],
+  ["only existing its phrase offered", 'hasVoicePhrase("its.mp3")'],
+  ["voice-specific speech style preference", '"speechStyle_" + voiceProfile']
+], "MainActivity");
+
 if (failed) process.exit(1);
-console.log("PASS: all 10 recorded voice profiles passed the asset integrity checks.");
+console.log("PASS: all 10 recorded voice profiles and runtime regression checks passed.");
