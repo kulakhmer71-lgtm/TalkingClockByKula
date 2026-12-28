@@ -149,7 +149,10 @@ checkSource(activityPath, [
   ["only existing it-is phrase offered", 'hasVoicePhrase("it is.mp3")'],
   ["only existing it-is-now phrase offered", 'hasVoicePhrase("itIsNow.mp3")'],
   ["only existing its phrase offered", 'hasVoicePhrase("its.mp3")'],
-  ["voice-specific speech style preference", '"speechStyle_" + voiceProfile']
+  ["voice-specific speech style preference", '"speechStyle_" + voiceProfile'],
+  ["selected voice profile saved to preferences", 'ed.putString("voiceProfile", voiceProfile)'],
+  ["selected voice profile restored from preferences", 'prefs.getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose")'],
+  ["voice profile refreshes audio player after settings save", "timeAudioPlayer.refreshVoiceProfile(this)"]
 ], "MainActivity");
 
 if (failed) process.exit(1);
