@@ -3699,7 +3699,7 @@
     },
     {
       "voice": "anne",
-      "file": "it's.mp3",
+      "file": "its.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -3713,7 +3713,8 @@
         "duration": 0.264
       },
       "duration_removed_seconds": 0.1017,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "it's.mp3"
     },
     {
       "voice": "anne",
@@ -10467,7 +10468,7 @@
     },
     {
       "voice": "kymberli",
-      "file": "itisnow.mp3",
+      "file": "itIsNow.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -10481,7 +10482,8 @@
         "duration": 0.744
       },
       "duration_removed_seconds": 0.0919,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itisnow.mp3"
     },
     {
       "voice": "kymberli",
@@ -20276,6 +20278,62 @@
       "edge_trimmed": true
     }
   ],
+  "filename_normalization": {
+    "policy": "Use the majority spelling/case across the nine sets; do not alter audio content.",
+    "renamed": [
+      {
+        "voice": "anne",
+        "from": "it's.mp3",
+        "to": "its.mp3"
+      },
+      {
+        "voice": "kymberli",
+        "from": "itisnow.mp3",
+        "to": "itIsNow.mp3"
+      }
+    ]
+  },
+  "filename_coverage": {
+    "alan": {
+      "missing_common_files": [],
+      "missing_hundred": false
+    },
+    "anne": {
+      "missing_common_files": [],
+      "missing_hundred": false
+    },
+    "bernadette": {
+      "missing_common_files": [],
+      "missing_hundred": false
+    },
+    "chris": {
+      "missing_common_files": [],
+      "missing_hundred": false
+    },
+    "kymberli": {
+      "missing_common_files": [],
+      "missing_hundred": false
+    },
+    "paula": {
+      "missing_common_files": [],
+      "missing_hundred": false
+    },
+    "richard": {
+      "missing_common_files": [
+        "its.mp3",
+        "itIsNow.mp3"
+      ],
+      "missing_hundred": true
+    },
+    "ryan": {
+      "missing_common_files": [],
+      "missing_hundred": false
+    },
+    "taffy": {
+      "missing_common_files": [],
+      "missing_hundred": false
+    }
+  },
   "total_files": 1122,
   "total_voice_sets": 9
 }
