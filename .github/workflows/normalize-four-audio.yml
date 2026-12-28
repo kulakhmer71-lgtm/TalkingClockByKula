@@ -1,0 +1,73 @@
+name: Normalize remaining four audio assets to 48 kHz VBR q0
+
+on:
+  push:
+    paths:
+      - ".github/workflows/normalize-four-audio.yml"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg zip
+      - name: Back up and normalize the four existing 48 kHz files
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            "android/app/src/main/assets/audio/alarm/beep.mp3"
+            "android/app/src/main/assets/audio/alarm/rooster.mp3"
+            "android/app/src/main/assets/audio/chimes/chime1.mp3"
+            "android/app/src/main/assets/audio/chimes/chime2.mp3"
+          )
+          mkdir -p /tmp/audio-original /tmp/audio-qc
+          for f in "${files[@]}"; do
+            test -f "$f"
+            cp "$f" "/tmp/audio-original/$(basename "$f")"
+            codec=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=nw=1:nk=1 "$f")
+            channels=$(ffprobe -v error -select_streams a:0 -show_entries stream=channels -of default=nw=1:nk=1 "$f")
+            test "$codec" = "mp3"
+            test "$channels" = "1"
+            tmp="${f%.mp3}.normalized.mp3"
+            ffmpeg -hide_banner -loglevel error -y -i "$f" -map_metadata 0 -vn -ac 1 -ar 48000 -c:a libmp3lame -q:a 0 "$tmp"
+            mv "$tmp" "$f"
+            rate=$(ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate -of default=nw=1:nk=1 "$f")
+            channels_after=$(ffprobe -v error -select_streams a:0 -show_entries stream=channels -of default=nw=1:nk=1 "$f")
+            codec_after=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=nw=1:nk=1 "$f")
+            bitrate=$(ffprobe -v error -select_streams a:0 -show_entries stream=bit_rate -of default=nw=1:nk=1 "$f")
+            test "$rate" = "48000"
+            test "$channels_after" = "1"
+            test "$codec_after" = "mp3"
+            ffmpeg -v error -i "$f" -f null -
+            printf '%s | codec=%s | sample_rate=%s Hz | channels=%s | stream_bitrate=%s bps\n' "$f" "$codec_after" "$rate" "$channels_after" "$bitrate" | tee -a /tmp/audio-qc/report.txt
+          done
+          cd /tmp/audio-original
+          zip -q /tmp/audio-qc/original_four_audio_backup.zip ./*.mp3
+      - name: Upload original backup and QC report
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-four-audio-backup-and-qc
+          path: /tmp/audio-qc/
+          retention-days: 90
+      - name: Commit four normalized files and remove temporary workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/normalize-four-audio.yml
+          git add android/app/src/main/assets/audio/alarm/beep.mp3 android/app/src/main/assets/audio/alarm/rooster.mp3 android/app/src/main/assets/audio/chimes/chime1.mp3 android/app/src/main/assets/audio/chimes/chime2.mp3
+          git commit -m "Normalize remaining four audio assets to 48 kHz VBR q0"
+          git push origin HEAD:main
