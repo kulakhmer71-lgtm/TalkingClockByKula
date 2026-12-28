@@ -1868,27 +1868,6 @@ public class TimeAudioPlayer {
             return;
         }
 
-        // Compose the complete queue before playback, then send cue and speech
-        // through the SAME two-player pipeline. This lets the next speech asset
-        // be decoded and linked while the chime/alarm is still playing, avoiding
-        // the fresh-player prepare delay at the cue-to-speech boundary.
-        Thread composerThread = new Thread(() -> {
-                RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
-                        ctx, voiceQueue, shiftedIndexes, shiftedDurations, ctx.getCacheDir());
-                mainHandler.post(() -> {
-                    if (token != playbackToken) {
-                        for (File file : result.files) try { file.delete(); } catch (Throwable ignored) {}
-                        return;
-                    }
-                    composed[0] = result;
-                    compositionDone[0] = true;
-                    if (!dispatched[0]) dispatch[0].run();
-                });
-            }, "RoseVoiceComposer");
-            composerThread.start();
-            return;
-        }
-
         Thread composerThread = new Thread(() -> {
             RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
                     ctx, queue, pauseAfterIndexes, pauseDurationsMs, ctx.getCacheDir());
