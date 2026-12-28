@@ -53,11 +53,8 @@ jobs:
           report = {
               "target": {"codec":"mp3","channels":1,"sample_rate_hz":48000,"encoder":"libmp3lame","quality":"-q:a 0"},
               "silence_policy": {
-                  "scope":"leading and trailing silence only",
-                  "threshold":"-55 dB",
-                  "minimum_silence_duration_seconds":0.12,
-                  "retained_edge_silence_seconds":0.05,
-                  "rule":"trim only confirmed edge silence; preserve 50 ms guard; never remove internal pauses"
+                  "edge_trimming_enabled": false,
+                  "rule":"preserve all original leading, trailing, and internal silence; no silence-removal filter is applied"
               },
               "voices": {}, "files": []
           }
@@ -77,6 +74,9 @@ jobs:
               if not files:
                   raise SystemExit(f"No MP3 files in voice folder {voice}")
               dest=out/voice
+              # Remove prior normalized output first so no old trimmed/renamed clips survive.
+              if dest.exists():
+                  shutil.rmtree(dest)
               dest.mkdir(parents=True, exist_ok=True)
               stats={"count":0,"trimmed":0,"unchanged_edges":0,"input_duration_seconds":0.0,
                      "output_duration_seconds":0.0}
@@ -175,6 +175,13 @@ jobs:
               }
               for voice in expected
           }
+          for voice in expected:
+              actual_count = len(list((out / voice).glob("*.mp3")))
+              expected_count = len(list((src / voice).glob("*.mp3"))) - sum(
+                  1 for item in (src / voice).glob("*.mp3") if item.name.lower() == "hundred.mp3"
+              )
+              if actual_count != expected_count:
+                  raise SystemExit(f"Output folder contains stale or missing MP3 files: {voice}: expected={expected_count}, actual={actual_count}")
           report["total_files"]=total
           report["total_voice_sets"]=len(expected)
           pathlib.Path("reports/nine_voice_audio_qc.json").write_text(
