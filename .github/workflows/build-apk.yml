@@ -91,11 +91,16 @@ jobs:
             cp -r "/tmp/talkingclock_keep/assets/audio" "android/app/src/main/assets/"
           fi
 
-      - name: Verify original 2026 recorded voice asset without modification
+      - name: Verify original year voice components without modification
         run: |
           voice_dir="android/app/src/main/assets/audio/voices/rose"
-          test -s "$voice_dir/2026.mp3"
-          echo "Verified original 2026.mp3 is present; all original MP3 assets remain untouched."
+          for asset in 2.mp3 thousand.mp3 26.mp3; do
+            test -s "$voice_dir/$asset" || {
+              echo "::error::Required original year voice component is missing: $asset"
+              exit 1
+            }
+          done
+          echo "Verified original year components 2.mp3, thousand.mp3, and 26.mp3; no generated or re-encoded 2026.mp3 is required."
 
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
