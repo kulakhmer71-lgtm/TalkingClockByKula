@@ -58,7 +58,7 @@ jobs:
           # The other nine profiles: copy the untouched source MP3 bytes to the app's
           # established canonical filenames. No filtering, trimming, resampling or re-encoding.
           python3 - <<'PY'
-          import json, pathlib, shutil, subprocess
+          import json, pathlib, shutil, subprocess, os
           root = pathlib.Path("android/app/src/main/assets/audio/voices")
           source_root = pathlib.Path("/tmp/original-nine-voices/Speach Time")
           voices = ["alan","anne","bernadette","chris","kymberli","paula","richard","ryan","taffy"]
