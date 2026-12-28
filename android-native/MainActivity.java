@@ -3009,6 +3009,11 @@ public class MainActivity extends BridgeActivity {
             }
             showDialogList(lblVoice.getText().toString(), labels, current, idx -> {
                 if (idx >= 0 && idx < profiles.size()) {
+                    // Stop the previous profile's announcement before switching
+                    // the selected voice, preventing old/new voice overlap.
+                    stopPlayback();
+                    ClockAlarmReceiver.addDiagnostic(this,
+                            "SOURCE=VOICE_PROFILE_CHANGE | STOP_OLD_PROFILE_PLAYBACK");
                     SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
                     prefs.edit().putString("speechStyle_" + voiceProfile, speechStyle).apply();
                     voiceProfile = profiles.get(idx);
