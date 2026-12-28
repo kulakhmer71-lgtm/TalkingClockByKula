@@ -75,6 +75,13 @@ final class RecordedVoiceComposer {
                 String[] assets = app.getAssets().list(folder);
                 if (assets == null) return;
                 for (String name : assets) {
+                    // A profile can change while this background prewarm is running.
+                    // Stop the old worker promptly instead of decoding clips for a
+                    // voice the user has already left.
+                    String activeProfile = TimeAudioPlayer.normalizeVoiceProfile(
+                            app.getSharedPreferences(TimeAudioPlayer.PREFS_NAME, Context.MODE_PRIVATE)
+                                    .getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
+                    if (!profile.equals(activeProfile)) return;
                     if (name != null && name.toLowerCase(java.util.Locale.US).endsWith(".mp3")) {
                         try { decodeCached(app, folder + "/" + name); }
                         catch (Throwable ignored) { }
