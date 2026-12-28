@@ -1272,7 +1272,15 @@ public class TimeAudioPlayer {
         } else {
             String prefix = "";
             if (includeIntro) {
-                prefix = STYLE_IT_IS.equals(speechStyle) ? "It is " : "The time is ";
+                if (STYLE_IT_IS_NOW.equals(speechStyle)) {
+                    prefix = "It is now ";
+                } else if (STYLE_ITS.equals(speechStyle)) {
+                    prefix = "It's ";
+                } else if (STYLE_IT_IS.equals(speechStyle)) {
+                    prefix = "It is ";
+                } else {
+                    prefix = "The time is ";
+                }
             }
             if (is24Hour) {
                 if (minute == 0) {
