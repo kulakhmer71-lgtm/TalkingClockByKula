@@ -4,7 +4,13 @@ on:
   push:
     branches:
       - feature/new-announcement-audio
+    paths:
+      - "Speach Time.zip"
   workflow_dispatch:
+
+concurrency:
+  group: normalize-nine-voice-sets-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
