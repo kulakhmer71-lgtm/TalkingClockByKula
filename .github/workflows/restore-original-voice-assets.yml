@@ -43,11 +43,7 @@ jobs:
           ROSE_SOURCE_COMMIT="0ded19722d72535ee944c4da335d083bdfb9d543"
           VOICE_ROOT="android/app/src/main/assets/audio/voices"
 
-          OUTER_ZIP="$(find /tmp/voice-backup-artifact -type f -name 'Kula-Original-Voices-No-Trim-Final.zip' -print -quit)"
-          test -n "$OUTER_ZIP"
-          mkdir -p /tmp/voice-backup-outer
-          unzip -q "$OUTER_ZIP" -d /tmp/voice-backup-outer
-          SOURCE_ZIP="$(find /tmp/voice-backup-outer -type f -name 'original_Speach_Time_backup.zip' -print -quit)"
+          SOURCE_ZIP="$(find /tmp/voice-backup-artifact -type f -name 'original_Speach_Time_backup.zip' -print -quit)"
           test -n "$SOURCE_ZIP"
           mkdir -p /tmp/original-nine-voices
           unzip -q "$SOURCE_ZIP" -d /tmp/original-nine-voices
