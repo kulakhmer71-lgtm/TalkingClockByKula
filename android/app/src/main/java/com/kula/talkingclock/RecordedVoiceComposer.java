@@ -28,9 +28,7 @@ import java.util.concurrent.FutureTask;
 
 /** Runtime PCM joiner shared by all selected recorded voice profiles. Chimes and explicit pauses remain separate. */
 final class RecordedVoiceComposer {
-    private static final int OUTPUT_RATE = 44100;
-    private static final int SILENCE_THRESHOLD = 220;
-    private static final int MAX_EDGE_TRIM_SAMPLES = OUTPUT_RATE / 2;
+    private static final int OUTPUT_RATE = 48000;
     private static final long MAX_COMPOSED_CACHE_BYTES = 32L * 1024L * 1024L;
     // Decoded PCM is reused across announcements; decoding MP3 on every button press
     // caused a noticeable 1-2 second start delay.
@@ -94,7 +92,7 @@ final class RecordedVoiceComposer {
             }
         }
         int[] oldToNew = new int[original.size()];
-        File composedCacheDir = new File(cacheDir, "recorded_voice_composed_v1");
+        File composedCacheDir = new File(cacheDir, "recorded_voice_composed_v2_48k");
         if (!composedCacheDir.exists() && !composedCacheDir.mkdirs()) {
             return new Result(new ArrayList<>(original), pauseIndexes, pauseDurations,
                     new ArrayList<File>(), "Unable to create composed voice cache");
@@ -122,9 +120,8 @@ final class RecordedVoiceComposer {
                         ByteArrayOutputStream pcm = new ByteArrayOutputStream();
                         for (int j=start;j<=end;j++) {
                             Decoded decoded=decodeCached(context, original.get(j));
-                            byte[] normalized=toMono44100(decoded.pcm, decoded.sampleRate,
+                            byte[] normalized=toMono48000(decoded.pcm, decoded.sampleRate,
                                     decoded.channels, decoded.encoding);
-                            normalized=trimEdges(normalized);
                             pcm.write(normalized);
                         }
                         File pendingWav = File.createTempFile("rose_join_", ".part", composedCacheDir);
@@ -298,7 +295,7 @@ final class RecordedVoiceComposer {
         }
     }
 
-    private static byte[] toMono44100(byte[] input,int rate,int channels,int encoding) throws IOException {
+    private static byte[] toMono48000(byte[] input,int rate,int channels,int encoding) throws IOException {
         if(channels<1) channels=1;
         boolean isFloat=encoding==4;
         int bytesPerSample=isFloat?4:2;
@@ -328,17 +325,6 @@ final class RecordedVoiceComposer {
         }
         return out.array();
     }
-
-    private static byte[] trimEdges(byte[] pcm) {
-        int samples=pcm.length/2, first=0, last=samples-1;
-        while(first<samples && first<MAX_EDGE_TRIM_SAMPLES && Math.abs(sampleAt(pcm,first))<SILENCE_THRESHOLD) first++;
-        while(last>=first && samples-1-last<MAX_EDGE_TRIM_SAMPLES && Math.abs(sampleAt(pcm,last))<SILENCE_THRESHOLD) last--;
-        if(last<first) return new byte[0];
-        byte[] result=new byte[(last-first+1)*2];
-        System.arraycopy(pcm,first*2,result,0,result.length);
-        return result;
-    }
-    private static int sampleAt(byte[] b,int i){return (short)((b[i*2]&255)|((b[i*2+1]&255)<<8));}
 
     private static void writeWav(File file,byte[] pcm,int rate) throws IOException {
         try(FileOutputStream out=new FileOutputStream(file)){
