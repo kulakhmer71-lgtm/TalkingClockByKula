@@ -1940,16 +1940,18 @@ public class TimeAudioPlayer {
     }
 
     private boolean linkNextMediaPlayerSafely(MediaPlayer current, MediaPlayer next) {
-        if (current == null || next == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN) {
-            return false;
-        }
-        try {
-            current.setNextMediaPlayer(next);
-            return true;
-        } catch (Throwable error) {
-            Log.w(TAG, "Unable to link next audio segment; using prepared sequential playback", error);
-            return false;
-        }
+        /*
+         * Do not use MediaPlayer.setNextMediaPlayer() for recorded voice queues.
+         * The original voice assets intentionally retain their source formats,
+         * including mixed MP3 sample rates/bitrates. Android's native chained
+         * player handoff is not reliable across those format changes, and it
+         * also starts the next cue immediately even when a pause is scheduled.
+         *
+         * The next player is still prepared in advance and started by the
+         * completion callback, which preserves queue order and explicit pauses
+         * without modifying or re-encoding any source MP3.
+         */
+        return false;
     }
 
     private void playQueueSeamless(
