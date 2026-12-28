@@ -39,6 +39,31 @@ for (const profile of profiles) {
     try { return fs.statSync(path.join(folder, name)).size === 0; }
     catch (_) { return true; }
   });
+  const invalidMp3Files = mp3Files.filter(name => {
+    try {
+      const fd = fs.openSync(path.join(folder, name), "r");
+      try {
+        const buffer = Buffer.alloc(65536);
+        const bytesRead = fs.readSync(fd, buffer, 0, buffer.length, 0);
+        for (let i = 0; i + 3 < bytesRead; i++) {
+          // MPEG audio frame sync plus non-reserved version, layer,
+          // bitrate, and sample-rate fields. ID3 tags may precede frames.
+          if (buffer[i] !== 0xff || (buffer[i + 1] & 0xe0) !== 0xe0) continue;
+          const version = (buffer[i + 1] >> 3) & 0x03;
+          const layer = (buffer[i + 1] >> 1) & 0x03;
+          const bitrateIndex = (buffer[i + 2] >> 4) & 0x0f;
+          const sampleRateIndex = (buffer[i + 2] >> 2) & 0x03;
+          if (version !== 0x01 && layer !== 0 && bitrateIndex !== 0
+              && bitrateIndex !== 0x0f && sampleRateIndex !== 0x03) return false;
+        }
+        return true;
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch (_) {
+      return true;
+    }
+  });
   const forbiddenHundred = mp3Files.filter(name => name.toLowerCase() === "hundred.mp3");
   if (forbiddenHundred.length) {
     console.error("FAIL " + profile + ": forbidden hundred.mp3 is present (" + forbiddenHundred.join(", ") + ")");
@@ -56,8 +81,12 @@ for (const profile of profiles) {
     console.error("FAIL " + profile + ": empty MP3 files: " + emptyFiles.join(", "));
     failed = true;
   }
-  if (!missing.length && !wrongCase.length && !emptyFiles.length && !forbiddenHundred.length) {
-    console.log("PASS " + profile + ": " + mp3Files.length + " non-empty MP3 files; core time/date/year assets complete; no hundred.mp3");
+  if (invalidMp3Files.length) {
+    console.error("FAIL " + profile + ": files without a valid MPEG audio frame header: " + invalidMp3Files.join(", "));
+    failed = true;
+  }
+  if (!missing.length && !wrongCase.length && !emptyFiles.length && !invalidMp3Files.length && !forbiddenHundred.length) {
+    console.log("PASS " + profile + ": " + mp3Files.length + " MP3 files passed frame-header checks; core time/date/year assets complete; no hundred.mp3");
   }
 }
 
