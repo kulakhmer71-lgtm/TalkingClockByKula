@@ -53,8 +53,10 @@ for (const profile of profiles) {
           const layer = (buffer[i + 1] >> 1) & 0x03;
           const bitrateIndex = (buffer[i + 2] >> 4) & 0x0f;
           const sampleRateIndex = (buffer[i + 2] >> 2) & 0x03;
-          if (version !== 0x01 && layer !== 0 && bitrateIndex !== 0
-              && bitrateIndex !== 0x0f && sampleRateIndex !== 0x03) return false;
+          // Reject a header if any required MPEG field is reserved or invalid.
+          if (version === 0x01 || layer === 0 || bitrateIndex === 0
+              || bitrateIndex === 0x0f || sampleRateIndex === 0x03) continue;
+          return false;
         }
         return true;
       } finally {
