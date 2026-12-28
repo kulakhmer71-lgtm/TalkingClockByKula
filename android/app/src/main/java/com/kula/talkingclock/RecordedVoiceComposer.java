@@ -54,6 +54,15 @@ final class RecordedVoiceComposer {
         final String profile = TimeAudioPlayer.normalizeVoiceProfile(app.getSharedPreferences(
                 TimeAudioPlayer.PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
+        String selectedFolder = "audio/voices/" + profile + "/";
+        // Keep only the selected voice's decoded PCM in memory. Switching among
+        // ten voices must not accumulate every profile's full decoded recording set.
+        for (String cachedAsset : new ArrayList<>(DECODE_CACHE.keySet())) {
+            if (!cachedAsset.startsWith(selectedFolder)) DECODE_CACHE.remove(cachedAsset);
+        }
+        for (String cachedProfile : new ArrayList<>(PREWARMED_PROFILES)) {
+            if (!profile.equals(cachedProfile)) PREWARMED_PROFILES.remove(cachedProfile);
+        }
         if (!PREWARMED_PROFILES.add(profile)) return;
         Thread warmThread = new Thread(() -> {
             try {
