@@ -124,6 +124,24 @@ checkSource(timePlayerPath, [
   ["profile-specific audio folder refreshed from preferences", "this.voiceFolder = resolveVoiceFolder(this.context)"],
   ["time/date replacement path used by time announcement", "stopAllPlayersForAnnouncement(this);"]
 ], "TimeAudioPlayer");
+function checkOccurrenceCount(sourcePath, snippet, expected, label) {
+  if (!fs.existsSync(sourcePath)) {
+    console.error("FAIL: " + label + " source file is missing: " + sourcePath);
+    failed = true;
+    return;
+  }
+  const source = fs.readFileSync(sourcePath, "utf8");
+  const actual = source.split(snippet).length - 1;
+  if (actual !== expected) {
+    console.error("FAIL: " + label + " expected " + expected + " occurrences, found " + actual);
+    failed = true;
+  } else {
+    console.log("PASS: " + label + " (" + actual + " occurrences)");
+  }
+}
+checkOccurrenceCount(timePlayerPath, "stopAllPlayersForAnnouncement(this);", 3,
+  "time/date announcement entry points use exclusive playback");
+
 checkSource(activityPath, [
   ["old announcement stopped before voice profile switch", "stopPlayback();"],
   ["voice profile switch diagnostic is recorded", "SOURCE=VOICE_PROFILE_CHANGE | STOP_OLD_PROFILE_PLAYBACK"],
