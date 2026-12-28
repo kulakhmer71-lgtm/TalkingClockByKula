@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+
+const root = path.join(process.cwd(), "android", "app", "src", "main", "assets", "audio", "voices");
+const profiles = ["rose", "alan", "anne", "bernadette", "chris", "kymberli", "paula", "richard", "ryan", "taffy"];
+const weekdays = ["monday.mp3", "tuesday.mp3", "wednesday.mp3", "thursday.mp3", "friday.mp3", "saturday.mp3", "sunday.mp3"];
+const months = ["january.mp3", "february.mp3", "march.mp3", "april.mp3", "may.mp3", "june.mp3", "july.mp3", "august.mp3", "september.mp3", "october.mp3", "november.mp3", "december.mp3"];
+const ordinals = ["first.mp3", "second.mp3", "third.mp3", "fourth.mp3", "fifth.mp3", "sixth.mp3", "seventh.mp3", "eighth.mp3", "ninth.mp3", "tenth.mp3", "eleventh.mp3", "twelfth.mp3", "thirteenth.mp3", "fourteenth.mp3", "fifteenth.mp3", "sixteenth.mp3", "seventeenth.mp3", "eighteenth.mp3", "nineteenth.mp3", "twentieth.mp3", "twentyfirst.mp3", "twentysecond.mp3", "twentythird.mp3", "twentyfourth.mp3", "twentyfifth.mp3", "twentysixth.mp3", "twentyseventh.mp3", "twentyeighth.mp3", "twentyninth.mp3", "thirtieth.mp3", "thirtyfirst.mp3"];
+const required = [
+  ...Array.from({ length: 60 }, (_, n) => n + ".mp3"),
+  "thousand.mp3", "today is.mp3", "the date is.mp3", "the time is.mp3",
+  "hours.mp3", "minutes.mp3", "on.mp3", "o'clock.mp3", "oh.mp3", "am.mp3", "pm.mp3",
+  ...weekdays, ...months, ...ordinals
+];
+
+if (!fs.existsSync(root)) {
+  console.error("FAIL: recorded voice asset directory does not exist: " + root);
+  process.exit(1);
+}
+
+let failed = false;
+for (const profile of profiles) {
+  const folder = path.join(root, profile);
+  if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
+    console.error("FAIL " + profile + ": profile folder is missing");
+    failed = true;
+    continue;
+  }
+  const files = new Set(fs.readdirSync(folder).filter(name => name.toLowerCase().endsWith(".mp3")));
+  const missing = required.filter(name => !files.has(name));
+  if (files.has("hundred.mp3")) {
+    console.error("FAIL " + profile + ": forbidden hundred.mp3 is present");
+    failed = true;
+  }
+  if (missing.length) {
+    console.error("FAIL " + profile + ": missing " + missing.join(", "));
+    failed = true;
+  } else if (!files.has("hundred.mp3")) {
+    console.log("PASS " + profile + ": " + files.size + " MP3 files; core time/date/year assets complete; no hundred.mp3");
+  }
+}
+
+if (failed) process.exit(1);
+console.log("PASS: all 10 recorded voice profiles passed the asset integrity checks.");
