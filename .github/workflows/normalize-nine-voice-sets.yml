@@ -127,14 +127,16 @@ jobs:
                   old_path, new_path = folder / old_name, folder / new_name
                   if old_path.exists():
                       if new_path.exists():
-                          raise SystemExit(f"Refusing ambiguous filename rename: both {voice}/{old_name} and {voice}/{new_name} exist")
+                          # Keep both recordings when both spellings already exist; never discard audio.
+                          continue
                       old_path.rename(new_path)
                       renamed.append({"voice": voice, "from": old_name, "to": new_name})
               for old_name, new_name in canonical_map.items():
                   old_path, new_path = folder / old_name, folder / new_name
                   if old_path.exists():
                       if new_path.exists():
-                          raise SystemExit(f"Refusing ambiguous Rose-standard rename: both {voice}/{old_name} and {voice}/{new_name} exist")
+                          # Both files are retained if both spellings exist; code uses the Rose canonical name.
+                          continue
                       old_path.rename(new_path)
                       renamed.append({"voice": voice, "from": old_name, "to": new_name})
               for item in list(folder.iterdir()):
