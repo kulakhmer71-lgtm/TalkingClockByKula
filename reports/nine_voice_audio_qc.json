@@ -7,11 +7,8 @@
     "quality": "-q:a 0"
   },
   "silence_policy": {
-    "scope": "leading and trailing silence only",
-    "threshold": "-55 dB",
-    "minimum_silence_duration_seconds": 0.12,
-    "retained_edge_silence_seconds": 0.05,
-    "rule": "trim only confirmed edge silence; preserve 50 ms guard; never remove internal pauses"
+    "edge_trimming_enabled": false,
+    "rule": "preserve all original leading, trailing, and internal silence; no silence-removal filter is applied"
   },
   "voices": {
     "alan": {
@@ -20325,7 +20322,243 @@
   ],
   "filename_normalization": {
     "policy": "Shared phrase filenames follow Rose exactly; extra intro recordings remain optional; hundred.mp3 is excluded.",
-    "renamed": [],
+    "renamed": [
+      {
+        "voice": "alan",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "alan",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "alan",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "alan",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "alan",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      },
+      {
+        "voice": "anne",
+        "from": "it's.mp3",
+        "to": "its.mp3"
+      },
+      {
+        "voice": "anne",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "anne",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "anne",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "anne",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "anne",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      },
+      {
+        "voice": "bernadette",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "bernadette",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "bernadette",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "bernadette",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "bernadette",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      },
+      {
+        "voice": "chris",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "chris",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "chris",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "chris",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "chris",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      },
+      {
+        "voice": "kymberli",
+        "from": "itisnow.mp3",
+        "to": "itIsNow.mp3"
+      },
+      {
+        "voice": "kymberli",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "kymberli",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "kymberli",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "kymberli",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "kymberli",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      },
+      {
+        "voice": "paula",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "paula",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "paula",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "paula",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "paula",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      },
+      {
+        "voice": "richard",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "richard",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "richard",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "richard",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "richard",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      },
+      {
+        "voice": "ryan",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "ryan",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "ryan",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "ryan",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "ryan",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      },
+      {
+        "voice": "taffy",
+        "from": "itIs.mp3",
+        "to": "it is.mp3"
+      },
+      {
+        "voice": "taffy",
+        "from": "oclock.mp3",
+        "to": "o'clock.mp3"
+      },
+      {
+        "voice": "taffy",
+        "from": "theDateIs.mp3",
+        "to": "the date is.mp3"
+      },
+      {
+        "voice": "taffy",
+        "from": "theTimeIs.mp3",
+        "to": "the time is.mp3"
+      },
+      {
+        "voice": "taffy",
+        "from": "todayIs.mp3",
+        "to": "today is.mp3"
+      }
+    ],
     "hundred_removed_from": [
       "alan",
       "anne",
