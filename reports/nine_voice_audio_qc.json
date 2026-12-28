@@ -1449,7 +1449,7 @@
     },
     {
       "voice": "alan",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -1463,7 +1463,8 @@
         "duration": 0.672
       },
       "duration_removed_seconds": 0.1117,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "alan",
@@ -1683,7 +1684,7 @@
     },
     {
       "voice": "alan",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -1697,7 +1698,8 @@
         "duration": 0.48
       },
       "duration_removed_seconds": 0.1208,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "alan",
@@ -1935,7 +1937,7 @@
     },
     {
       "voice": "alan",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -1949,11 +1951,12 @@
         "duration": 0.984
       },
       "duration_removed_seconds": 0.087,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "alan",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -1967,7 +1970,8 @@
         "duration": 1.056
       },
       "duration_removed_seconds": 0.1195,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "alan",
@@ -2079,7 +2083,7 @@
     },
     {
       "voice": "alan",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -2093,7 +2097,8 @@
         "duration": 0.84
       },
       "duration_removed_seconds": 0.1004,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "alan",
@@ -3718,7 +3723,7 @@
     },
     {
       "voice": "anne",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -3732,7 +3737,8 @@
         "duration": 0.48
       },
       "duration_removed_seconds": 0.0947,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "anne",
@@ -3934,7 +3940,7 @@
     },
     {
       "voice": "anne",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -3948,7 +3954,8 @@
         "duration": 0.576
       },
       "duration_removed_seconds": 0.1032,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "anne",
@@ -4186,7 +4193,7 @@
     },
     {
       "voice": "anne",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -4200,11 +4207,12 @@
         "duration": 0.768
       },
       "duration_removed_seconds": 0.094,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "anne",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -4218,7 +4226,8 @@
         "duration": 0.72
       },
       "duration_removed_seconds": 0.0898,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "anne",
@@ -4330,7 +4339,7 @@
     },
     {
       "voice": "anne",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -4344,7 +4353,8 @@
         "duration": 1.08
       },
       "duration_removed_seconds": 0.1216,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "anne",
@@ -5950,7 +5960,7 @@
     },
     {
       "voice": "bernadette",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -5964,7 +5974,8 @@
         "duration": 0.6
       },
       "duration_removed_seconds": 0.1053,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "bernadette",
@@ -6184,7 +6195,7 @@
     },
     {
       "voice": "bernadette",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -6198,7 +6209,8 @@
         "duration": 0.672
       },
       "duration_removed_seconds": 0.0856,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "bernadette",
@@ -6436,7 +6448,7 @@
     },
     {
       "voice": "bernadette",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -6450,11 +6462,12 @@
         "duration": 1.032
       },
       "duration_removed_seconds": 0.1174,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "bernadette",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -6468,7 +6481,8 @@
         "duration": 1.104
       },
       "duration_removed_seconds": 0.0976,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "bernadette",
@@ -6580,7 +6594,7 @@
     },
     {
       "voice": "bernadette",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -6594,7 +6608,8 @@
         "duration": 0.888
       },
       "duration_removed_seconds": 0.1047,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "bernadette",
@@ -8200,7 +8215,7 @@
     },
     {
       "voice": "chris",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -8214,7 +8229,8 @@
         "duration": 0.6
       },
       "duration_removed_seconds": 0.1053,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "chris",
@@ -8434,7 +8450,7 @@
     },
     {
       "voice": "chris",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -8448,7 +8464,8 @@
         "duration": 0.624
       },
       "duration_removed_seconds": 0.1074,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "chris",
@@ -8686,7 +8703,7 @@
     },
     {
       "voice": "chris",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -8700,11 +8717,12 @@
         "duration": 1.008
       },
       "duration_removed_seconds": 0.0891,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "chris",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -8718,7 +8736,8 @@
         "duration": 1.128
       },
       "duration_removed_seconds": 0.0998,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "chris",
@@ -8830,7 +8849,7 @@
     },
     {
       "voice": "chris",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -8844,7 +8863,8 @@
         "duration": 1.008
       },
       "duration_removed_seconds": 0.0891,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "chris",
@@ -10450,7 +10470,7 @@
     },
     {
       "voice": "kymberli",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -10464,7 +10484,8 @@
         "duration": 0.384
       },
       "duration_removed_seconds": 0.1123,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "kymberli",
@@ -10685,7 +10706,7 @@
     },
     {
       "voice": "kymberli",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -10699,7 +10720,8 @@
         "duration": 0.504
       },
       "duration_removed_seconds": 0.0968,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "kymberli",
@@ -10937,7 +10959,7 @@
     },
     {
       "voice": "kymberli",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -10951,11 +10973,12 @@
         "duration": 1.056
       },
       "duration_removed_seconds": 0.0934,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "kymberli",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -10969,7 +10992,8 @@
         "duration": 1.176
       },
       "duration_removed_seconds": 0.104,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "kymberli",
@@ -11081,7 +11105,7 @@
     },
     {
       "voice": "kymberli",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -11095,7 +11119,8 @@
         "duration": 0.744
       },
       "duration_removed_seconds": 0.0919,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "kymberli",
@@ -12701,7 +12726,7 @@
     },
     {
       "voice": "paula",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -12715,7 +12740,8 @@
         "duration": 0.384
       },
       "duration_removed_seconds": 0.1123,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "paula",
@@ -12935,7 +12961,7 @@
     },
     {
       "voice": "paula",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -12949,7 +12975,8 @@
         "duration": 0.528
       },
       "duration_removed_seconds": 0.0989,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "paula",
@@ -13187,7 +13214,7 @@
     },
     {
       "voice": "paula",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -13201,11 +13228,12 @@
         "duration": 0.888
       },
       "duration_removed_seconds": 0.1047,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "paula",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -13219,7 +13247,8 @@
         "duration": 0.84
       },
       "duration_removed_seconds": 0.1265,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "paula",
@@ -13331,7 +13360,7 @@
     },
     {
       "voice": "paula",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -13345,7 +13374,8 @@
         "duration": 0.744
       },
       "duration_removed_seconds": 0.0919,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "paula",
@@ -14933,7 +14963,7 @@
     },
     {
       "voice": "richard",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -14947,7 +14977,8 @@
         "duration": 0.456
       },
       "duration_removed_seconds": 0.0926,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "richard",
@@ -15131,7 +15162,7 @@
     },
     {
       "voice": "richard",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -15145,7 +15176,8 @@
         "duration": 0.672
       },
       "duration_removed_seconds": 0.0856,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "richard",
@@ -15383,7 +15415,7 @@
     },
     {
       "voice": "richard",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -15397,11 +15429,12 @@
         "duration": 0.936
       },
       "duration_removed_seconds": 0.1089,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "richard",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -15415,7 +15448,8 @@
         "duration": 0.84
       },
       "duration_removed_seconds": 0.1004,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "richard",
@@ -15527,7 +15561,7 @@
     },
     {
       "voice": "richard",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -15541,7 +15575,8 @@
         "duration": 0.768
       },
       "duration_removed_seconds": 0.1202,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "richard",
@@ -17147,7 +17182,7 @@
     },
     {
       "voice": "ryan",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -17161,7 +17196,8 @@
         "duration": 0.624
       },
       "duration_removed_seconds": 0.0813,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "ryan",
@@ -17381,7 +17417,7 @@
     },
     {
       "voice": "ryan",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -17395,7 +17431,8 @@
         "duration": 0.6
       },
       "duration_removed_seconds": 0.1053,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "ryan",
@@ -17633,7 +17670,7 @@
     },
     {
       "voice": "ryan",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -17647,11 +17684,12 @@
         "duration": 0.792
       },
       "duration_removed_seconds": 0.0962,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "ryan",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -17665,7 +17703,8 @@
         "duration": 0.768
       },
       "duration_removed_seconds": 0.094,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "ryan",
@@ -17777,7 +17816,7 @@
     },
     {
       "voice": "ryan",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -17791,7 +17830,8 @@
         "duration": 0.744
       },
       "duration_removed_seconds": 0.0919,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "ryan",
@@ -19397,7 +19437,7 @@
     },
     {
       "voice": "taffy",
-      "file": "itIs.mp3",
+      "file": "it is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -19411,7 +19451,8 @@
         "duration": 0.624
       },
       "duration_removed_seconds": 0.1074,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "itIs.mp3"
     },
     {
       "voice": "taffy",
@@ -19631,7 +19672,7 @@
     },
     {
       "voice": "taffy",
-      "file": "oclock.mp3",
+      "file": "o'clock.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -19645,7 +19686,8 @@
         "duration": 0.552
       },
       "duration_removed_seconds": 0.1011,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "oclock.mp3"
     },
     {
       "voice": "taffy",
@@ -19883,7 +19925,7 @@
     },
     {
       "voice": "taffy",
-      "file": "theDateIs.mp3",
+      "file": "the date is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -19897,11 +19939,12 @@
         "duration": 0.912
       },
       "duration_removed_seconds": 0.1068,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theDateIs.mp3"
     },
     {
       "voice": "taffy",
-      "file": "theTimeIs.mp3",
+      "file": "the time is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -19915,7 +19958,8 @@
         "duration": 0.912
       },
       "duration_removed_seconds": 0.1329,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "theTimeIs.mp3"
     },
     {
       "voice": "taffy",
@@ -20027,7 +20071,7 @@
     },
     {
       "voice": "taffy",
-      "file": "todayIs.mp3",
+      "file": "today is.mp3",
       "input": {
         "codec": "mp3",
         "sample_rate": 22050,
@@ -20041,7 +20085,8 @@
         "duration": 0.96
       },
       "duration_removed_seconds": 0.111,
-      "edge_trimmed": true
+      "edge_trimmed": true,
+      "original_file": "todayIs.mp3"
     },
     {
       "voice": "taffy",
@@ -20279,59 +20324,88 @@
     }
   ],
   "filename_normalization": {
-    "policy": "Use the majority spelling/case across the nine sets; do not alter audio content.",
-    "renamed": [
-      {
-        "voice": "anne",
-        "from": "it's.mp3",
-        "to": "its.mp3"
-      },
-      {
-        "voice": "kymberli",
-        "from": "itisnow.mp3",
-        "to": "itIsNow.mp3"
-      }
+    "policy": "Shared phrase filenames follow Rose exactly; extra intro recordings remain optional; hundred.mp3 is excluded.",
+    "renamed": [],
+    "hundred_removed_from": [
+      "alan",
+      "anne",
+      "bernadette",
+      "chris",
+      "kymberli",
+      "paula",
+      "ryan",
+      "taffy"
     ]
   },
   "filename_coverage": {
     "alan": {
-      "missing_common_files": [],
-      "missing_hundred": false
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [
+        "itIsNow.mp3",
+        "its.mp3"
+      ],
+      "hundred_present": false
     },
     "anne": {
-      "missing_common_files": [],
-      "missing_hundred": false
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [
+        "itIsNow.mp3",
+        "its.mp3"
+      ],
+      "hundred_present": false
     },
     "bernadette": {
-      "missing_common_files": [],
-      "missing_hundred": false
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [
+        "itIsNow.mp3",
+        "its.mp3"
+      ],
+      "hundred_present": false
     },
     "chris": {
-      "missing_common_files": [],
-      "missing_hundred": false
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [
+        "itIsNow.mp3",
+        "its.mp3"
+      ],
+      "hundred_present": false
     },
     "kymberli": {
-      "missing_common_files": [],
-      "missing_hundred": false
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [
+        "itIsNow.mp3",
+        "its.mp3"
+      ],
+      "hundred_present": false
     },
     "paula": {
-      "missing_common_files": [],
-      "missing_hundred": false
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [
+        "itIsNow.mp3",
+        "its.mp3"
+      ],
+      "hundred_present": false
     },
     "richard": {
-      "missing_common_files": [
-        "its.mp3",
-        "itIsNow.mp3"
-      ],
-      "missing_hundred": true
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [],
+      "hundred_present": false
     },
     "ryan": {
-      "missing_common_files": [],
-      "missing_hundred": false
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [
+        "itIsNow.mp3",
+        "its.mp3"
+      ],
+      "hundred_present": false
     },
     "taffy": {
-      "missing_common_files": [],
-      "missing_hundred": false
+      "missing_rose_standard_names": [],
+      "optional_intro_variants": [
+        "itIsNow.mp3",
+        "its.mp3"
+      ],
+      "hundred_present": false
     }
   },
   "total_files": 1122,
