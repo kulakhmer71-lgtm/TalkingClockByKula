@@ -8,7 +8,7 @@ on:
       - "android/app/src/main/assets/audio/**/*.mp3"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   prepare:
@@ -130,3 +130,18 @@ jobs:
             audio_48k_quality_report.json
           if-no-files-found: error
           retention-days: 14
+
+      - name: Replace the 127 original assets on main after QC
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a processed_audio/. android/app/src/main/assets/audio/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/app/src/main/assets/audio
+          if git diff --cached --quiet; then
+            echo "No audio asset changes are required."
+          else
+            git commit -m "Normalize 127 audio assets to 48 kHz [audio-48k-prepared]"
+            git push origin HEAD:main
+          fi
