@@ -123,6 +123,15 @@ checkSource(timePlayerPath, [
   ["chime time/date queue checked before playback", "findMissingAsset(resolved, voiceQueue)"],
   ["profile-specific audio folder refreshed from preferences", "this.voiceFolder = resolveVoiceFolder(this.context)"],
   ["time/date replacement path used by time announcement", "stopAllPlayersForAnnouncement(this);"]
+  ["24-hour clock branch is implemented", "if (is24Hour) {"],
+  ["24-hour midnight uses zero-hour recording", "if (rawHour == 0) {"],
+  ["24-hour hour unit recording is included", "items.add(voiceFolder + \"/\" + FILE_HOURS);"],
+  ["24-hour minute separator recording is included", "items.add(voiceFolder + \"/\" + FILE_ON);"],
+  ["12-hour clock converts midnight and noon to 12", "int hour12 = rawHour % 12;"],
+  ["12-hour zero-minute phrase is included", "if (minute == 0) {"],
+  ["12-hour short-minute pronunciation uses oh", "items.add(voiceFolder + \"/\" + FILE_OH);"],
+  ["12-hour AM and PM recordings are selected", 'String amPm = (rawHour >= 12) ? "pm.mp3" : "am.mp3";'],
+  ["minute recording is appended to the time queue", 'items.add(voiceFolder + "/" + minute + ".mp3");']
 ], "TimeAudioPlayer");
 function checkOccurrenceCount(sourcePath, snippet, expected, label) {
   if (!fs.existsSync(sourcePath)) {
