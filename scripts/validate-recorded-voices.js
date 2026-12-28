@@ -112,6 +112,8 @@ function checkSource(sourcePath, checks, label) {
   }
 }
 checkSource(timePlayerPath, [
+  ["replacement announcement stops every active player including current instance", "private static void stopAllPlayersForAnnouncement(TimeAudioPlayer current)"],
+  ["replacement announcement stops current player before new token", "player.stop();"],
   ["year built from selected voice thousands clip", 'items.add(voiceFolder + "/" + FILE_THOUSAND)'],
   ["year remainder built from selected voice number clip", 'items.add(voiceFolder + "/" + remainder + ".mp3")'],
   ["date queue checked before recorded playback", "String missingDateAsset = findMissingAsset(resolved, queue)"],
@@ -119,7 +121,8 @@ checkSource(timePlayerPath, [
   ["time/date queue checked before recorded playback", "String missingVoiceAsset = findMissingAsset(resolved, queue)"],
   ["time/date fallback speaks the complete announcement", "buildTtsTimeAndDateText("],
   ["chime time/date queue checked before playback", "findMissingAsset(resolved, voiceQueue)"],
-  ["profile-specific audio folder refreshed from preferences", "this.voiceFolder = resolveVoiceFolder(this.context)"]
+  ["profile-specific audio folder refreshed from preferences", "this.voiceFolder = resolveVoiceFolder(this.context)"],
+  ["time/date replacement path used by time announcement", "stopAllPlayersForAnnouncement(this);"]
 ], "TimeAudioPlayer");
 checkSource(activityPath, [
   ["old announcement stopped before voice profile switch", "stopPlayback();"],
