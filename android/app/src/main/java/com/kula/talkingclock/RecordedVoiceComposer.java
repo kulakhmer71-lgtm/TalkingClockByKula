@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -34,7 +35,7 @@ final class RecordedVoiceComposer {
     // Decoded PCM is reused across announcements; decoding MP3 on every button press
     // caused a noticeable 1-2 second start delay.
     private static final Map<String, FutureTask<Decoded>> DECODE_CACHE = new ConcurrentHashMap<>();
-    private static volatile boolean prewarmStarted = false;
+    private static final Set<String> PREWARMED_PROFILES = Collections.synchronizedSet(new HashSet<String>());
 
     static final class Result {
         final List<String> queue;
@@ -48,17 +49,14 @@ final class RecordedVoiceComposer {
     }
 
     static void prewarm(Context context) {
-        if (context == null || prewarmStarted) return;
-        synchronized (RecordedVoiceComposer.class) {
-            if (prewarmStarted) return;
-            prewarmStarted = true;
-        }
+        if (context == null) return;
         final Context app = context.getApplicationContext();
+        final String profile = TimeAudioPlayer.normalizeVoiceProfile(app.getSharedPreferences(
+                TimeAudioPlayer.PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
+        if (!PREWARMED_PROFILES.add(profile)) return;
         Thread warmThread = new Thread(() -> {
             try {
-                String profile = TimeAudioPlayer.normalizeVoiceProfile(app.getSharedPreferences(
-                        TimeAudioPlayer.PREFS_NAME, Context.MODE_PRIVATE)
-                        .getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
                 String folder = "audio/voices/" + profile;
                 String[] assets = app.getAssets().list(folder);
                 if (assets == null) return;
