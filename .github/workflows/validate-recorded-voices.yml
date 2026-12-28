@@ -1,4 +1,5 @@
 name: Validate Recorded Voice Assets
+# Re-run validation after restoring original no-trim voice files
 
 on:
   push:
