@@ -175,7 +175,7 @@ checkSource(composerPath, [
   ["current decoded asset is protected during cache trimming", "if (protectedAsset.equals(key)) continue;"],
   ["prewarm checks selected profile before decoding each clip", "if (!profile.equals(activeProfile)) return;"],
   ["prewarm decodes only MP3 assets", 'name.toLowerCase(java.util.Locale.US).endsWith(".mp3")'],
-  ["composed cache key changes after app update", '"app-update:"+appUpdateTime']
+  ["composed cache key includes app update timestamp", '"app-update:" + appUpdateTime']
 ], "RecordedVoiceComposer");
 
 if (failed) process.exit(1);
