@@ -1204,7 +1204,7 @@ public class TimeAudioPlayer {
             int dateMode
     ) {
         Calendar now = Calendar.getInstance();
-        String sample = includeDate ? "ម៉ោង ថ្ងៃ" : "ម៉ោង";
+        String sample = includeDate ? "time date" : "time";
         String effectiveLang = resolveEffectiveTtsLang(ctx, null, sample);
         boolean khmer = TTS_LANG_KM.equals(effectiveLang);
         String timeText = buildTtsTimeText(now, is24Hour, includeIntro, speechStyle, khmer);
@@ -1295,7 +1295,7 @@ public class TimeAudioPlayer {
     }
 
     private String buildTtsDateText(Context ctx, Calendar cal, int dateMode) {
-        String effectiveLang = resolveEffectiveTtsLang(ctx, null, "ថ្ងៃ");
+        String effectiveLang = resolveEffectiveTtsLang(ctx, null, "date");
         return buildTtsDateTextForLang(cal, dateMode, TTS_LANG_KM.equals(effectiveLang));
     }
 
