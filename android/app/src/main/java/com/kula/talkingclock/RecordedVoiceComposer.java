@@ -111,7 +111,12 @@ final class RecordedVoiceComposer {
             return new Result(new ArrayList<>(original), pauseIndexes, pauseDurations,
                     new ArrayList<File>(), "Unable to create composed voice cache");
         }
-        String queueKey = buildQueueCacheKey(original, pauseIndexes, pauseDurations);
+        long appUpdateTime = 0L;
+        try {
+            appUpdateTime = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
+        } catch (Throwable ignored) { }
+        String queueKey = buildQueueCacheKey(original, pauseIndexes, pauseDurations, appUpdateTime);
         try {
             int i=0;
             while (i<original.size()) {
@@ -180,9 +185,13 @@ final class RecordedVoiceComposer {
     }
 
     private static String buildQueueCacheKey(List<String> queue, int[] pauseIndexes,
-                                             long[] pauseDurations) {
+                                             long[] pauseDurations, long appUpdateTime) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            // Invalidate composed WAVs after an app update so changed voice assets
+            // are never shadowed by files cached by an older installed version.
+            digest.update(("app-update:" + appUpdateTime).getBytes(StandardCharsets.UTF_8));
+            digest.update((byte) 0);
             for (String item : queue) {
                 digest.update((item == null ? "" : item).getBytes(StandardCharsets.UTF_8));
                 digest.update((byte) 0);
