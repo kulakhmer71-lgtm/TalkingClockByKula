@@ -313,7 +313,7 @@ public class MainActivity extends BridgeActivity {
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int intervalMinutes = 60;
-    private final String voiceProfile = "rose";
+    private String voiceProfile = "rose";
     private String voiceEngine = TimeAudioPlayer.ENGINE_TIME_VOICE;
     private String ttsEnginePackage = "";
     private String ttsLanguage = TimeAudioPlayer.TTS_LANG_AUTO;
@@ -1120,9 +1120,13 @@ public class MainActivity extends BridgeActivity {
         if (!"24h".equals(timeFormat) && !"12h".equals(timeFormat)) {
             timeFormat = "12h";
         }
+        voiceProfile = TimeAudioPlayer.normalizeVoiceProfile(prefs.getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
         speechStyle = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
-        if (!TimeAudioPlayer.STYLE_THE_TIME_IS.equals(speechStyle) && !TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle)) {
-            speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
+        if (!getAvailableSpeechStyleKeys().contains(speechStyle)) {
+            List<String> availableStyles = getAvailableSpeechStyleKeys();
+            speechStyle = availableStyles.contains(TimeAudioPlayer.STYLE_THE_TIME_IS)
+                    ? TimeAudioPlayer.STYLE_THE_TIME_IS
+                    : (availableStyles.isEmpty() ? TimeAudioPlayer.STYLE_THE_TIME_IS : availableStyles.get(0));
         }
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
@@ -2198,10 +2202,60 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String getSpeechStyleLabel(String style) {
-        if (TimeAudioPlayer.STYLE_IT_IS.equals(style)) {
-            return "It is";
-        }
+        if (TimeAudioPlayer.STYLE_IT_IS_NOW.equals(style)) return "It is now";
+        if (TimeAudioPlayer.STYLE_ITS.equals(style)) return "It's";
+        if (TimeAudioPlayer.STYLE_IT_IS.equals(style)) return "It is";
         return "The time is";
+    }
+
+    private String getVoiceProfileLabel(String profile) {
+        if (profile == null || profile.isEmpty()) return "Rose";
+        return Character.toUpperCase(profile.charAt(0)) + profile.substring(1);
+    }
+
+    private List<String> getAvailableVoiceProfiles() {
+        List<String> available = new ArrayList<>();
+        try {
+            String[] folders = getAssets().list("audio/voices");
+            if (folders == null) return available;
+            String[] preferred = {"rose", "alan", "anne", "bernadette", "chris",
+                    "kymberli", "paula", "richard", "ryan", "taffy"};
+            for (String name : preferred) {
+                for (String folder : folders) {
+                    if (name.equals(folder)) {
+                        String[] files = getAssets().list("audio/voices/" + name);
+                        if (files != null) {
+                            for (String file : files) {
+                                if (file != null && file.toLowerCase(Locale.US).endsWith(".mp3")) {
+                                    available.add(name);
+                                    break;
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+        return available;
+    }
+
+    private boolean hasVoicePhrase(String filename) {
+        try {
+            String[] files = getAssets().list("audio/voices/" + voiceProfile);
+            if (files == null) return false;
+            for (String file : files) if (filename.equals(file)) return true;
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    private List<String> getAvailableSpeechStyleKeys() {
+        List<String> styles = new ArrayList<>();
+        if (hasVoicePhrase("the time is.mp3")) styles.add(TimeAudioPlayer.STYLE_THE_TIME_IS);
+        if (hasVoicePhrase("it is.mp3")) styles.add(TimeAudioPlayer.STYLE_IT_IS);
+        if (hasVoicePhrase("itIsNow.mp3")) styles.add(TimeAudioPlayer.STYLE_IT_IS_NOW);
+        if (hasVoicePhrase("its.mp3")) styles.add(TimeAudioPlayer.STYLE_ITS);
+        return styles;
     }
 
     private String formatCurrentDateForScreen(Calendar cal) {
@@ -2703,7 +2757,7 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnInterval, getIntervalLabel(intervalMinutes));
 
         lblVoice.setText(s("Voice", "សំឡេង"));
-        setOptionButtonText(btnVoice, "Rose");
+        setOptionButtonText(btnVoice, getVoiceProfileLabel(voiceProfile));
 
         lblVoiceEngine.setText(s("Speech Engine", "ប្រភេទម៉ាស៊ីនអានសំឡេង"));
         setOptionButtonText(btnVoiceEngine, getVoiceEngineLabel(voiceEngine));
@@ -2881,12 +2935,23 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnSpeechStyle.setOnClickListener(v -> {
-            String[] opts = new String[]{"The time is", "It is"};
-            int cur = TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle) ? 1 : 0;
-
+            List<String> styles = getAvailableSpeechStyleKeys();
+            if (styles.isEmpty()) {
+                showDialogList(lblSpeechStyle.getText().toString(),
+                        new String[]{"The time is"}, 0, idx -> { });
+                return;
+            }
+            String[] opts = new String[styles.size()];
+            int cur = 0;
+            for (int i = 0; i < styles.size(); i++) {
+                opts[i] = getSpeechStyleLabel(styles.get(i));
+                if (styles.get(i).equals(speechStyle)) cur = i;
+            }
             showDialogList(lblSpeechStyle.getText().toString(), opts, cur, idx -> {
-                speechStyle = (idx == 1) ? TimeAudioPlayer.STYLE_IT_IS : TimeAudioPlayer.STYLE_THE_TIME_IS;
-                autoApplyAndSave();
+                if (idx >= 0 && idx < styles.size()) {
+                    speechStyle = styles.get(idx);
+                    autoApplyAndSave();
+                }
             });
         });
 
@@ -2918,12 +2983,28 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        btnVoice.setOnClickListener(v -> showDialogList(
-                lblVoice.getText().toString(),
-                new String[]{"Rose"},
-                0,
-                idx -> autoApplyAndSave()
-        ));
+        btnVoice.setOnClickListener(v -> {
+            List<String> profiles = getAvailableVoiceProfiles();
+            if (profiles.isEmpty()) profiles.add("rose");
+            String[] labels = new String[profiles.size()];
+            int current = 0;
+            for (int i = 0; i < profiles.size(); i++) {
+                labels[i] = getVoiceProfileLabel(profiles.get(i));
+                if (profiles.get(i).equals(voiceProfile)) current = i;
+            }
+            showDialogList(lblVoice.getText().toString(), labels, current, idx -> {
+                if (idx >= 0 && idx < profiles.size()) {
+                    voiceProfile = profiles.get(idx);
+                    List<String> styles = getAvailableSpeechStyleKeys();
+                    if (!styles.contains(speechStyle)) {
+                        speechStyle = styles.contains(TimeAudioPlayer.STYLE_THE_TIME_IS)
+                                ? TimeAudioPlayer.STYLE_THE_TIME_IS
+                                : (styles.isEmpty() ? TimeAudioPlayer.STYLE_THE_TIME_IS : styles.get(0));
+                    }
+                    autoApplyAndSave();
+                }
+            });
+        });
 
         btnVoiceEngine.setOnClickListener(v -> {
             String[] opts = new String[]{
