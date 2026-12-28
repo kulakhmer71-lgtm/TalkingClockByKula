@@ -58,7 +58,7 @@ jobs:
           # The other nine profiles: copy the untouched source MP3 bytes to the app's
           # established canonical filenames. No filtering, trimming, resampling or re-encoding.
           python3 - <<'PY'
-          import json, pathlib, shutil, subprocess, os
+          import json, pathlib, shutil, subprocess
           root = pathlib.Path("android/app/src/main/assets/audio/voices")
           source_root = pathlib.Path("/tmp/original-nine-voices/Speach Time")
           voices = ["alan","anne","bernadette","chris","kymberli","paula","richard","ryan","taffy"]
@@ -109,7 +109,7 @@ jobs:
           rose_checks = []
           for p in rose_files:
               rel = p.as_posix()
-              original_blob = subprocess.check_output(["git","rev-parse",f"{os.environ.get('ROSE_SOURCE_COMMIT','0ded19722d72535ee944c4da335d083bdfb9d543')}:{rel}"], text=True).strip()
+              original_blob = subprocess.check_output(["git","rev-parse",f"0ded19722d72535ee944c4da335d083bdfb9d543:{rel}"], text=True).strip()
               current_blob = subprocess.check_output(["git","hash-object",str(p)], text=True).strip()
               if original_blob != current_blob:
                   raise SystemExit(f"Rose original bitstream mismatch: {rel}")
@@ -135,6 +135,8 @@ jobs:
           PY
 
           # Decode-test every restored MP3 without modifying it.
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           python3 - <<'PY'
           import pathlib, subprocess
           files = sorted(pathlib.Path("android/app/src/main/assets/audio/voices").glob("*/*.mp3"))
