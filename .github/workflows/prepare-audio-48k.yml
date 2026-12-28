@@ -1,0 +1,128 @@
+name: Prepare 127 audio assets at 48 kHz
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prepare-audio-48k.yml"
+      - "android/app/src/main/assets/audio/**/*.mp3"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: "!contains(github.event.head_commit.message, '[audio-48k-prepared]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Inspect, conservatively trim confirmed silence, and resample
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          import json, os, re, subprocess, sys, pathlib, shutil, zipfile
+          root = pathlib.Path("android/app/src/main/assets/audio")
+          files = sorted(root.rglob("*.mp3"))
+          if len(files) != 127:
+              raise SystemExit(f"STOP: expected exactly 127 MP3 files, found {len(files)}")
+          outroot = pathlib.Path("processed_audio")
+          if outroot.exists(): shutil.rmtree(outroot)
+          outroot.mkdir()
+          backup = pathlib.Path("original_audio_backup.zip")
+          report = []
+          def run(args):
+              return subprocess.run(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+          def probe(path):
+              data = json.loads(run(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(path)]).stdout)
+              streams = [s for s in data["streams"] if s.get("codec_type") == "audio"]
+              if len(streams) != 1: raise RuntimeError(f"expected one audio stream, got {len(streams)}")
+              s = streams[0]
+              return float(data["format"]["duration"]), int(s["sample_rate"]), int(s["channels"]), s.get("codec_name")
+          def silences(path):
+              p = subprocess.run(["ffmpeg","-hide_banner","-nostats","-i",str(path),"-af","silencedetect=noise=-55dB:d=0.15","-f","null","-"], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+              if p.returncode not in (0,): raise RuntimeError("silencedetect failed: "+p.stderr[-1000:])
+              starts = [float(x) for x in re.findall(r"silence_start:\s*([0-9.]+)", p.stderr)]
+              ends = [float(x) for x in re.findall(r"silence_end:\s*([0-9.]+)", p.stderr)]
+              return starts, ends
+          with zipfile.ZipFile(backup, "w", compression=zipfile.ZIP_STORED) as z:
+              for src in files:
+                  rel = src.relative_to(pathlib.Path("android/app/src/main/assets"))
+                  z.write(src, rel.as_posix())
+          for i, src in enumerate(files, 1):
+              rel = src.relative_to(root)
+              dest = outroot / rel
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              duration, rate, channels, codec = probe(src)
+              if codec != "mp3" or duration <= 0.04:
+                  raise RuntimeError(f"unsafe/unsupported input: {src} codec={codec} duration={duration}")
+              starts, ends = silences(src)
+              trim_start, trim_end = 0.0, duration
+              trim_notes = []
+              # Only trim a clearly detected leading silence beginning at the file boundary.
+              if starts and starts[0] <= 0.02 and ends and ends[0] >= 0.15 and ends[0] < duration - 0.08:
+                  candidate = max(0.0, ends[0] - 0.03)
+                  if candidate >= 0.03:
+                      trim_start = candidate
+                      trim_notes.append(f"leading:{candidate:.3f}s")
+              # Only trim a clearly detected trailing silence; keep 30 ms as a safety margin.
+              # A trailing silence is reported as a silence_start with no matching silence_end.
+              if starts:
+                  last_start = starts[-1]
+                  last_end_after = any(e > last_start for e in ends)
+                  if (not last_end_after) and last_start >= trim_start + 0.15 and (duration - last_start) >= 0.15:
+                      candidate_end = min(duration, last_start + 0.03)
+                      if candidate_end < trim_end - 0.03:
+                          trim_end = candidate_end
+                          trim_notes.append(f"trailing:{duration-trim_end:.3f}s")
+              if trim_end - trim_start < 0.04:
+                  raise RuntimeError(f"trim would leave too little audio: {src}")
+              args = ["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(src),
+                      "-map","0:a:0","-map_metadata","0","-vn","-af",
+                      f"atrim=start={trim_start:.6f}:end={trim_end:.6f},asetpts=N/SR/TB,aresample=48000",
+                      "-ar","48000","-c:a","libmp3lame","-q:a","0",str(dest)]
+              run(args)
+              new_duration, new_rate, new_channels, new_codec = probe(dest)
+              if new_rate != 48000 or new_channels != channels or new_codec != "mp3":
+                  raise RuntimeError(f"output metadata mismatch: {src}")
+              if abs(new_duration - (trim_end-trim_start)) > 0.12:
+                  raise RuntimeError(f"unexpected duration change: {src} expected~{trim_end-trim_start:.3f} got {new_duration:.3f}")
+              run(["ffmpeg","-v","error","-i",str(dest),"-f","null","-"])
+              report.append({
+                  "file": rel.as_posix(), "input_rate": rate, "output_rate": new_rate,
+                  "channels": channels, "input_seconds": round(duration,4),
+                  "output_seconds": round(new_duration,4),
+                  "trim": ",".join(trim_notes) if trim_notes else "none",
+                  "input_bytes": src.stat().st_size, "output_bytes": dest.stat().st_size
+              })
+              print(f"[{i}/127] OK {rel} | {rate}->48000 Hz | trim={','.join(trim_notes) or 'none'}")
+          if len(report) != 127:
+              raise SystemExit(f"STOP: only processed {len(report)} files")
+          with open("audio_48k_quality_report.json","w",encoding="utf-8") as f:
+              json.dump({"count":len(report),"target_sample_rate":48000,"silence_detection":"-55 dB for >=150 ms; 30 ms retained safety margin","files":report},f,ensure_ascii=False,indent=2)
+          with zipfile.ZipFile("processed_audio_48k.zip","w",compression=zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(outroot.rglob("*.mp3")):
+                  z.write(p,p.relative_to(outroot).as_posix())
+          print("ALL CHECKS PASSED: 127 files decoded, MP3, 48 kHz, original channel counts preserved.")
+          PY
+
+      - name: Upload processed audio, original backup, and QC report
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-48k-review
+          path: |
+            processed_audio_48k.zip
+            original_audio_backup.zip
+            audio_48k_quality_report.json
+          if-no-files-found: error
+          retention-days: 14
