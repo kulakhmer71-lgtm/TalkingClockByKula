@@ -87,11 +87,15 @@ jobs:
                           trim_notes.append(f"trailing:{duration-trim_end:.3f}s")
               if trim_end - trim_start < 0.04:
                   raise RuntimeError(f"trim would leave too little audio: {src}")
-              args = ["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(src),
-                      "-map","0:a:0","-map_metadata","0","-vn","-af",
-                      f"atrim=start={trim_start:.6f}:end={trim_end:.6f},asetpts=N/SR/TB,aresample=48000",
-                      "-ar","48000","-c:a","libmp3lame","-q:a","0",str(dest)]
-              run(args)
+              if rate == 48000 and not trim_notes:
+                  # Already at target rate: preserve the original MP3 bytes exactly.
+                  shutil.copy2(src, dest)
+              else:
+                  args = ["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(src),
+                          "-map","0:a:0","-map_metadata","0","-vn","-af",
+                          f"atrim=start={trim_start:.6f}:end={trim_end:.6f},asetpts=N/SR/TB,aresample=48000",
+                          "-ar","48000","-c:a","libmp3lame","-q:a","0",str(dest)]
+                  run(args)
               new_duration, new_rate, new_channels, new_codec = probe(dest)
               if new_rate != 48000 or new_channels != channels or new_codec != "mp3":
                   raise RuntimeError(f"output metadata mismatch: {src}")
