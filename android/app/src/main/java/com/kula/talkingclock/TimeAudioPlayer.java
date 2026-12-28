@@ -943,6 +943,16 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
+        String missingVoiceAsset = findMissingAsset(resolved, queue);
+        if (missingVoiceAsset != null) {
+            recordPlaybackEvent("RECORDED TIME/DATE ASSET MISSING path=" + missingVoiceAsset
+                    + " | FALLBACK=PHONE_TTS");
+            String spokenText = buildTtsTimeAndDateText(
+                    resolved, is24Hour, includeIntro, speechStyle, shouldIncludeDate, dateMode);
+            speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS,
+                    token, () -> notifyComplete(listener));
+            return;
+        }
         playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
@@ -1004,18 +1014,48 @@ public class TimeAudioPlayer {
             }
         }
 
-        queue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
-        int dateStartIndex = queue.size();
+        List<String> voiceQueue = new ArrayList<>(buildTimeQueue(is24Hour, includeIntro, speechStyle));
         if (shouldIncludeDate) {
-            queue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
+            voiceQueue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
         }
-
-        if (queue.isEmpty()) {
+        if (voiceQueue.isEmpty()) {
             releasePlayersOnly();
             abandonFocusSafely();
             notifyComplete(listener);
             return;
         }
+        String missingVoiceAsset = findMissingAsset(resolved, voiceQueue);
+        if (missingVoiceAsset != null) {
+            recordPlaybackEvent("RECORDED TIME/DATE ASSET MISSING path=" + missingVoiceAsset
+                    + " | FALLBACK=PHONE_TTS");
+            String spokenText = buildTtsTimeAndDateText(
+                    resolved, is24Hour, includeIntro, speechStyle, shouldIncludeDate, dateMode);
+            String chimePath = (chimeNum > 0) ? resolveFirstAvailableChimePath(resolved, chimeNum) : null;
+            if (chimePath != null) {
+                List<String> chimeOnly = new ArrayList<>();
+                chimeOnly.add(chimePath);
+                playQueueSeamless(resolved, chimeOnly, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> {
+                    if (token != playbackToken) return;
+                    speakWithPhoneTtsInternal(resolved, spokenText, null, 0L, token,
+                            () -> notifyComplete(listener));
+                });
+            } else {
+                speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS, token,
+                        () -> notifyComplete(listener));
+            }
+            return;
+        }
+
+        int chimeTransitionIndex = -1;
+        if (chimeNum > 0) {
+            String chimePath = resolveFirstAvailableChimePath(resolved, chimeNum);
+            if (chimePath != null) {
+                queue.add(chimePath);
+                chimeTransitionIndex = 0;
+            }
+        }
+        int dateStartIndex = queue.size();
+        queue.addAll(voiceQueue);
 
         // Keep the recorded date month-to-year transition gap at the configured value.
         // The day-to-month transition and the TTS path remain unchanged.
