@@ -56,16 +56,20 @@ final class RecordedVoiceComposer {
         final Context app = context.getApplicationContext();
         Thread warmThread = new Thread(() -> {
             try {
-                String[] assets = app.getAssets().list("audio/voices/rose");
+                String profile = TimeAudioPlayer.normalizeVoiceProfile(app.getSharedPreferences(
+                        TimeAudioPlayer.PREFS_NAME, Context.MODE_PRIVATE)
+                        .getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
+                String folder = "audio/voices/" + profile;
+                String[] assets = app.getAssets().list(folder);
                 if (assets == null) return;
                 for (String name : assets) {
                     if (name != null && name.toLowerCase(java.util.Locale.US).endsWith(".mp3")) {
-                        try { decodeCached(app, "audio/voices/rose/" + name); }
+                        try { decodeCached(app, folder + "/" + name); }
                         catch (Throwable ignored) { }
                     }
                 }
             } catch (Throwable ignored) { }
-        }, "RoseVoicePrewarm");
+        }, "SelectedVoicePrewarm");
         warmThread.setDaemon(true);
         warmThread.start();
     }
@@ -83,7 +87,7 @@ final class RecordedVoiceComposer {
             }
         }
         int[] oldToNew = new int[original.size()];
-        File composedCacheDir = new File(cacheDir, "rose_composed_v1");
+        File composedCacheDir = new File(cacheDir, "recorded_voice_composed_v1");
         if (!composedCacheDir.exists() && !composedCacheDir.mkdirs()) {
             return new Result(new ArrayList<>(original), pauseIndexes, pauseDurations,
                     new ArrayList<File>(), "Unable to create composed voice cache");
@@ -93,7 +97,7 @@ final class RecordedVoiceComposer {
             int i=0;
             while (i<original.size()) {
                 String path=original.get(i);
-                if (!isRoseVoice(path)) {
+                if (!isRecordedVoice(path)) {
                     oldToNew[i]=output.size();
                     output.add(path);
                     i++;
@@ -101,7 +105,7 @@ final class RecordedVoiceComposer {
                 }
                 int start=i;
                 int end=i;
-                while (end+1<original.size() && isRoseVoice(original.get(end+1))
+                while (end+1<original.size() && isRecordedVoice(original.get(end+1))
                         && !splitAfter.contains(end)) end++;
                 for (int j=start;j<=end;j++) oldToNew[j]=output.size();
                 if (end>start) {
@@ -199,8 +203,9 @@ final class RecordedVoiceComposer {
         }
     }
 
-    private static boolean isRoseVoice(String path) {
-        return path != null && path.startsWith("audio/voices/rose/") && path.toLowerCase().endsWith(".mp3");
+    private static boolean isRecordedVoice(String path) {
+        return path != null && path.startsWith("audio/voices/")
+                && path.toLowerCase(java.util.Locale.US).endsWith(".mp3");
     }
 
     private static final class Decoded {
