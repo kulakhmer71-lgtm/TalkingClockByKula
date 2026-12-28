@@ -1,0 +1,7318 @@
+{
+  "status": "PASS",
+  "policy": "Restore original MP3 bitstreams only; no trimming, filters, resampling, loudness normalization, or re-encoding.",
+  "rose_source_commit": "0ded19722d72535ee944c4da335d083bdfb9d543",
+  "rose_files": 122,
+  "nine_voice_source": "untouched original_Speach_Time_backup.zip from workflow run 52348400633",
+  "nine_voice_files": {
+    "alan": 124,
+    "anne": 124,
+    "bernadette": 124,
+    "chris": 124,
+    "kymberli": 124,
+    "paula": 124,
+    "richard": 122,
+    "ryan": 124,
+    "taffy": 124
+  },
+  "nine_voice_total": 1114,
+  "hundred_mp3": "excluded as previously required",
+  "nine_voice_bitstream_checks": [
+    {
+      "voice": "alan",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "alan",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "alan",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "alan",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "alan",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "alan",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "alan",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "alan",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "alan",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "alan",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "alan",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "alan",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "alan",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "alan",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "alan",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "alan",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "alan",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "alan",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "alan",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "alan",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "alan",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "alan",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "alan",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "alan",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "alan",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "alan",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "alan",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "alan",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "alan",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "alan",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "alan",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "alan",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "alan",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "alan",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "alan",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "alan",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "alan",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "alan",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "alan",
+      "source": "itIsNow.mp3",
+      "target": "itIsNow.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "its.mp3",
+      "target": "its.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "alan",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "alan",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "alan",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "alan",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "alan",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "alan",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "alan",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "alan",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "alan",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "alan",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "alan",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "alan",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "alan",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "alan",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "alan",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "alan",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "alan",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 21986
+    },
+    {
+      "voice": "alan",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 24076
+    },
+    {
+      "voice": "alan",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "alan",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "alan",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "alan",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 21464
+    },
+    {
+      "voice": "alan",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "alan",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "alan",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "alan",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "alan",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "alan",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "alan",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "alan",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "alan",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "alan",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "alan",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "alan",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "anne",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "anne",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "anne",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "anne",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "anne",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "anne",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "anne",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "anne",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "anne",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "anne",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "anne",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "anne",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "anne",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "anne",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "anne",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "anne",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "anne",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "anne",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "anne",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "anne",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "anne",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "anne",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "anne",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "anne",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "anne",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "anne",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "anne",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "anne",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "anne",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "anne",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "anne",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "anne",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "anne",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "anne",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "anne",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "anne",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "anne",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "anne",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "anne",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "anne",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "anne",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "anne",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "anne",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "anne",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "anne",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "anne",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "anne",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "anne",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "anne",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "anne",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "anne",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "anne",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "anne",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "anne",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "anne",
+      "source": "it's.mp3",
+      "target": "its.mp3",
+      "bytes": 7880
+    },
+    {
+      "voice": "anne",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "anne",
+      "source": "itIsNow.mp3",
+      "target": "itIsNow.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "anne",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "anne",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "anne",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "anne",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "anne",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "anne",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "anne",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "anne",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "anne",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 7358
+    },
+    {
+      "voice": "anne",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 8925
+    },
+    {
+      "voice": "anne",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "anne",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "anne",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "anne",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "anne",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "anne",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "anne",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "anne",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "anne",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "anne",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "anne",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "anne",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "anne",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "anne",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "anne",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "anne",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 24599
+    },
+    {
+      "voice": "anne",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "anne",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "anne",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "anne",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "anne",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "anne",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "anne",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "anne",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "anne",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "anne",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "anne",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "anne",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "bernadette",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "bernadette",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "bernadette",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "bernadette",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "bernadette",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "bernadette",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "bernadette",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "bernadette",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "bernadette",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "bernadette",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "bernadette",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "bernadette",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "bernadette",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "bernadette",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "bernadette",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "bernadette",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "bernadette",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "bernadette",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "bernadette",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "bernadette",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "bernadette",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "bernadette",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "bernadette",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "bernadette",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "bernadette",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "bernadette",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "bernadette",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "bernadette",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "bernadette",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "bernadette",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "bernadette",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "bernadette",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "bernadette",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "bernadette",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "bernadette",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "bernadette",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "bernadette",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "bernadette",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "bernadette",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "bernadette",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "bernadette",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "bernadette",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "bernadette",
+      "source": "itIsNow.mp3",
+      "target": "itIsNow.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "bernadette",
+      "source": "its.mp3",
+      "target": "its.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "bernadette",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "bernadette",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "bernadette",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "bernadette",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "bernadette",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "bernadette",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "bernadette",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "bernadette",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "bernadette",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "bernadette",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "bernadette",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "bernadette",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "bernadette",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "bernadette",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "bernadette",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "bernadette",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "bernadette",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "bernadette",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "bernadette",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "bernadette",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "bernadette",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 23554
+    },
+    {
+      "voice": "bernadette",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 24599
+    },
+    {
+      "voice": "bernadette",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "bernadette",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "bernadette",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "bernadette",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "bernadette",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "bernadette",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "bernadette",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "bernadette",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "bernadette",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "bernadette",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "chris",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "chris",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "chris",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "chris",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "chris",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "chris",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "chris",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "chris",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "chris",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "chris",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "chris",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "chris",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "chris",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "chris",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "chris",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "chris",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "chris",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "chris",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "chris",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "chris",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "chris",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "chris",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "chris",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "chris",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "chris",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "chris",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "chris",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "chris",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "chris",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 21986
+    },
+    {
+      "voice": "chris",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "chris",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "chris",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "chris",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "chris",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "chris",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "chris",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "chris",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "chris",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "chris",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "chris",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "chris",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "chris",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "chris",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "chris",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "chris",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "chris",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "chris",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "chris",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "chris",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "chris",
+      "source": "itIsNow.mp3",
+      "target": "itIsNow.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "chris",
+      "source": "its.mp3",
+      "target": "its.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "chris",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "chris",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "chris",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "chris",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "chris",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "chris",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "chris",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "chris",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "chris",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "chris",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "chris",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "chris",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "chris",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "chris",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "chris",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "chris",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "chris",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "chris",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "chris",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "chris",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "chris",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "chris",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "chris",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 22509
+    },
+    {
+      "voice": "chris",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 25121
+    },
+    {
+      "voice": "chris",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "chris",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "chris",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "chris",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "chris",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "chris",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 22509
+    },
+    {
+      "voice": "chris",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "chris",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "chris",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "chris",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "chris",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "chris",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "chris",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "chris",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "chris",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 21464
+    },
+    {
+      "voice": "chris",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "chris",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "chris",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "kymberli",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "kymberli",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "kymberli",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "kymberli",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "kymberli",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "kymberli",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "kymberli",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "kymberli",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "kymberli",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "kymberli",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "kymberli",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "kymberli",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "kymberli",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "kymberli",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "kymberli",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "kymberli",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "kymberli",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "kymberli",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "kymberli",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "kymberli",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "kymberli",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "kymberli",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "kymberli",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "kymberli",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "kymberli",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "kymberli",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "kymberli",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "kymberli",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "kymberli",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "kymberli",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "kymberli",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "kymberli",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "kymberli",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "kymberli",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "kymberli",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "kymberli",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "kymberli",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "kymberli",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "kymberli",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "kymberli",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "kymberli",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "kymberli",
+      "source": "itisnow.mp3",
+      "target": "itIsNow.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "its.mp3",
+      "target": "its.mp3",
+      "bytes": 8403
+    },
+    {
+      "voice": "kymberli",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "kymberli",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "kymberli",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "kymberli",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "kymberli",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "kymberli",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "kymberli",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "kymberli",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "kymberli",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "kymberli",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "kymberli",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "kymberli",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "kymberli",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "kymberli",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "kymberli",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "kymberli",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "kymberli",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "kymberli",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "kymberli",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "kymberli",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 23554
+    },
+    {
+      "voice": "kymberli",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 26166
+    },
+    {
+      "voice": "kymberli",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "kymberli",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "kymberli",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "kymberli",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "kymberli",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "kymberli",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "kymberli",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "kymberli",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "kymberli",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "paula",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "paula",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "paula",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "paula",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "paula",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "paula",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "paula",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "paula",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "paula",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "paula",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "paula",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "paula",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "paula",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "paula",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "paula",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "paula",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "paula",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "paula",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "paula",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "paula",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "paula",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "paula",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "paula",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "paula",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "paula",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "paula",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "paula",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "paula",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "paula",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "paula",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "paula",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "paula",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "paula",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "paula",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "paula",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "paula",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "paula",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 7880
+    },
+    {
+      "voice": "paula",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "paula",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "paula",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "paula",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "paula",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "paula",
+      "source": "itIsNow.mp3",
+      "target": "itIsNow.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "paula",
+      "source": "its.mp3",
+      "target": "its.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "paula",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "paula",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "paula",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "paula",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "paula",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "paula",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "paula",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "paula",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 8925
+    },
+    {
+      "voice": "paula",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "paula",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "paula",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "paula",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "paula",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "paula",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "paula",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "paula",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "paula",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "paula",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "paula",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "paula",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "paula",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "paula",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "paula",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "paula",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "paula",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "paula",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "paula",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "paula",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "paula",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "paula",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "paula",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "paula",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "paula",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "richard",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "richard",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "richard",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "richard",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "richard",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "richard",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "richard",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "richard",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "richard",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "richard",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "richard",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "richard",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 21464
+    },
+    {
+      "voice": "richard",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 21464
+    },
+    {
+      "voice": "richard",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 21464
+    },
+    {
+      "voice": "richard",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "richard",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "richard",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "richard",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "richard",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 21464
+    },
+    {
+      "voice": "richard",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "richard",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "richard",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "richard",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "richard",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "richard",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "richard",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "richard",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "richard",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "richard",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "richard",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "richard",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "richard",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "richard",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "richard",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "richard",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 28255
+    },
+    {
+      "voice": "richard",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "richard",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "richard",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "richard",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "richard",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "richard",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "richard",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "richard",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "richard",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "richard",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "richard",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 8403
+    },
+    {
+      "voice": "richard",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "richard",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "richard",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "richard",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "richard",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 21986
+    },
+    {
+      "voice": "richard",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "richard",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "richard",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "richard",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 21464
+    },
+    {
+      "voice": "richard",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "richard",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "richard",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "richard",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "richard",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "richard",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "richard",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "richard",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "richard",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 19897
+    },
+    {
+      "voice": "richard",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "richard",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 20419
+    },
+    {
+      "voice": "richard",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 19374
+    },
+    {
+      "voice": "richard",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 18852
+    },
+    {
+      "voice": "ryan",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "ryan",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "ryan",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "ryan",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "ryan",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "ryan",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "ryan",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "ryan",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "ryan",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "ryan",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "ryan",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "ryan",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "ryan",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "ryan",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "ryan",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "ryan",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "ryan",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "ryan",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "ryan",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "ryan",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 8925
+    },
+    {
+      "voice": "ryan",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "ryan",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "ryan",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "ryan",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "ryan",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "ryan",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "itIsNow.mp3",
+      "target": "itIsNow.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "its.mp3",
+      "target": "its.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "ryan",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "ryan",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "ryan",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "ryan",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "ryan",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "ryan",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "ryan",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "ryan",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "ryan",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "ryan",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "ryan",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "ryan",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "ryan",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "ryan",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "ryan",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "ryan",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "ryan",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "ryan",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "ryan",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "ryan",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 18329
+    },
+    {
+      "voice": "ryan",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "ryan",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "ryan",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "ryan",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "0.mp3",
+      "target": "0.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "taffy",
+      "source": "1.mp3",
+      "target": "1.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "taffy",
+      "source": "10.mp3",
+      "target": "10.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "taffy",
+      "source": "11.mp3",
+      "target": "11.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "taffy",
+      "source": "12.mp3",
+      "target": "12.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "taffy",
+      "source": "13.mp3",
+      "target": "13.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "14.mp3",
+      "target": "14.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "taffy",
+      "source": "15.mp3",
+      "target": "15.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "taffy",
+      "source": "16.mp3",
+      "target": "16.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "17.mp3",
+      "target": "17.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "18.mp3",
+      "target": "18.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "taffy",
+      "source": "19.mp3",
+      "target": "19.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "2.mp3",
+      "target": "2.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "taffy",
+      "source": "20.mp3",
+      "target": "20.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "taffy",
+      "source": "21.mp3",
+      "target": "21.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "22.mp3",
+      "target": "22.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "23.mp3",
+      "target": "23.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "24.mp3",
+      "target": "24.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "25.mp3",
+      "target": "25.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "26.mp3",
+      "target": "26.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "27.mp3",
+      "target": "27.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "28.mp3",
+      "target": "28.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "29.mp3",
+      "target": "29.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "3.mp3",
+      "target": "3.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "taffy",
+      "source": "30.mp3",
+      "target": "30.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "31.mp3",
+      "target": "31.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "32.mp3",
+      "target": "32.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "33.mp3",
+      "target": "33.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "34.mp3",
+      "target": "34.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "taffy",
+      "source": "35.mp3",
+      "target": "35.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "taffy",
+      "source": "36.mp3",
+      "target": "36.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "taffy",
+      "source": "37.mp3",
+      "target": "37.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "taffy",
+      "source": "38.mp3",
+      "target": "38.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "39.mp3",
+      "target": "39.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "4.mp3",
+      "target": "4.mp3",
+      "bytes": 10493
+    },
+    {
+      "voice": "taffy",
+      "source": "40.mp3",
+      "target": "40.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "taffy",
+      "source": "41.mp3",
+      "target": "41.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "42.mp3",
+      "target": "42.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "43.mp3",
+      "target": "43.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "taffy",
+      "source": "44.mp3",
+      "target": "44.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "45.mp3",
+      "target": "45.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "taffy",
+      "source": "46.mp3",
+      "target": "46.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "taffy",
+      "source": "47.mp3",
+      "target": "47.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "48.mp3",
+      "target": "48.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "49.mp3",
+      "target": "49.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "5.mp3",
+      "target": "5.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "taffy",
+      "source": "50.mp3",
+      "target": "50.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "taffy",
+      "source": "51.mp3",
+      "target": "51.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "52.mp3",
+      "target": "52.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "53.mp3",
+      "target": "53.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "54.mp3",
+      "target": "54.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "55.mp3",
+      "target": "55.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "56.mp3",
+      "target": "56.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "57.mp3",
+      "target": "57.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "58.mp3",
+      "target": "58.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "taffy",
+      "source": "59.mp3",
+      "target": "59.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "6.mp3",
+      "target": "6.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "taffy",
+      "source": "7.mp3",
+      "target": "7.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "taffy",
+      "source": "8.mp3",
+      "target": "8.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "taffy",
+      "source": "9.mp3",
+      "target": "9.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "taffy",
+      "source": "am.mp3",
+      "target": "am.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "taffy",
+      "source": "april.mp3",
+      "target": "april.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "taffy",
+      "source": "august.mp3",
+      "target": "august.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "taffy",
+      "source": "december.mp3",
+      "target": "december.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "taffy",
+      "source": "eighteenth.mp3",
+      "target": "eighteenth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "taffy",
+      "source": "eighth.mp3",
+      "target": "eighth.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "taffy",
+      "source": "eleventh.mp3",
+      "target": "eleventh.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "taffy",
+      "source": "february.mp3",
+      "target": "february.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "taffy",
+      "source": "fifteenth.mp3",
+      "target": "fifteenth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "fifth.mp3",
+      "target": "fifth.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "taffy",
+      "source": "first.mp3",
+      "target": "first.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "taffy",
+      "source": "fourteenth.mp3",
+      "target": "fourteenth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "taffy",
+      "source": "fourth.mp3",
+      "target": "fourth.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "taffy",
+      "source": "friday.mp3",
+      "target": "friday.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "taffy",
+      "source": "hours.mp3",
+      "target": "hours.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "taffy",
+      "source": "itIs.mp3",
+      "target": "it is.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "itIsNow.mp3",
+      "target": "itIsNow.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "its.mp3",
+      "target": "its.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "taffy",
+      "source": "january.mp3",
+      "target": "january.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "taffy",
+      "source": "july.mp3",
+      "target": "july.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "taffy",
+      "source": "june.mp3",
+      "target": "june.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "taffy",
+      "source": "march.mp3",
+      "target": "march.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "taffy",
+      "source": "may.mp3",
+      "target": "may.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "taffy",
+      "source": "minutes.mp3",
+      "target": "minutes.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "taffy",
+      "source": "monday.mp3",
+      "target": "monday.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "taffy",
+      "source": "nineteenth.mp3",
+      "target": "nineteenth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "taffy",
+      "source": "ninth.mp3",
+      "target": "ninth.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "taffy",
+      "source": "november.mp3",
+      "target": "november.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "taffy",
+      "source": "oclock.mp3",
+      "target": "o'clock.mp3",
+      "bytes": 13627
+    },
+    {
+      "voice": "taffy",
+      "source": "october.mp3",
+      "target": "october.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "oh.mp3",
+      "target": "oh.mp3",
+      "bytes": 9448
+    },
+    {
+      "voice": "taffy",
+      "source": "on.mp3",
+      "target": "on.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "taffy",
+      "source": "pm.mp3",
+      "target": "pm.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "saturday.mp3",
+      "target": "saturday.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "second.mp3",
+      "target": "second.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "taffy",
+      "source": "september.mp3",
+      "target": "september.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "seventeenth.mp3",
+      "target": "seventeenth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "seventh.mp3",
+      "target": "seventh.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "taffy",
+      "source": "sixteenth.mp3",
+      "target": "sixteenth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "sixth.mp3",
+      "target": "sixth.mp3",
+      "bytes": 12060
+    },
+    {
+      "voice": "taffy",
+      "source": "sunday.mp3",
+      "target": "sunday.mp3",
+      "bytes": 13105
+    },
+    {
+      "voice": "taffy",
+      "source": "tenth.mp3",
+      "target": "tenth.mp3",
+      "bytes": 9970
+    },
+    {
+      "voice": "taffy",
+      "source": "theDateIs.mp3",
+      "target": "the date is.mp3",
+      "bytes": 20942
+    },
+    {
+      "voice": "taffy",
+      "source": "theTimeIs.mp3",
+      "target": "the time is.mp3",
+      "bytes": 21464
+    },
+    {
+      "voice": "taffy",
+      "source": "third.mp3",
+      "target": "third.mp3",
+      "bytes": 11537
+    },
+    {
+      "voice": "taffy",
+      "source": "thirteenth.mp3",
+      "target": "thirteenth.mp3",
+      "bytes": 14672
+    },
+    {
+      "voice": "taffy",
+      "source": "thirtieth.mp3",
+      "target": "thirtieth.mp3",
+      "bytes": 12582
+    },
+    {
+      "voice": "taffy",
+      "source": "thirtyfirst.mp3",
+      "target": "thirtyfirst.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "thousand.mp3",
+      "target": "thousand.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "taffy",
+      "source": "thursday.mp3",
+      "target": "thursday.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "todayIs.mp3",
+      "target": "today is.mp3",
+      "bytes": 21986
+    },
+    {
+      "voice": "taffy",
+      "source": "tuesday.mp3",
+      "target": "tuesday.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "twelfth.mp3",
+      "target": "twelfth.mp3",
+      "bytes": 11015
+    },
+    {
+      "voice": "taffy",
+      "source": "twentieth.mp3",
+      "target": "twentieth.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "taffy",
+      "source": "twentyeighth.mp3",
+      "target": "twentyeighth.mp3",
+      "bytes": 15195
+    },
+    {
+      "voice": "taffy",
+      "source": "twentyfifth.mp3",
+      "target": "twentyfifth.mp3",
+      "bytes": 14150
+    },
+    {
+      "voice": "taffy",
+      "source": "twentyfirst.mp3",
+      "target": "twentyfirst.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "taffy",
+      "source": "twentyfourth.mp3",
+      "target": "twentyfourth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "twentyninth.mp3",
+      "target": "twentyninth.mp3",
+      "bytes": 16240
+    },
+    {
+      "voice": "taffy",
+      "source": "twentysecond.mp3",
+      "target": "twentysecond.mp3",
+      "bytes": 17807
+    },
+    {
+      "voice": "taffy",
+      "source": "twentyseventh.mp3",
+      "target": "twentyseventh.mp3",
+      "bytes": 16762
+    },
+    {
+      "voice": "taffy",
+      "source": "twentysixth.mp3",
+      "target": "twentysixth.mp3",
+      "bytes": 15717
+    },
+    {
+      "voice": "taffy",
+      "source": "twentythird.mp3",
+      "target": "twentythird.mp3",
+      "bytes": 17284
+    },
+    {
+      "voice": "taffy",
+      "source": "wednesday.mp3",
+      "target": "wednesday.mp3",
+      "bytes": 15717
+    }
+  ],
+  "rose_bitstream_checks": [
+    {
+      "file": "0.mp3",
+      "blob": "2933da4b50e17b6a93bdf4743cb986d2ed99bc3a",
+      "bytes": 13627
+    },
+    {
+      "file": "1.mp3",
+      "blob": "f417b32069fa49fc3b050f908a364f695a7089db",
+      "bytes": 3482
+    },
+    {
+      "file": "10.mp3",
+      "blob": "9453ca34c069a34b46d0e4b7e0314119645acab5",
+      "bytes": 3013
+    },
+    {
+      "file": "11.mp3",
+      "blob": "460b8eca472b6d1b18fd45f435b8dd1df8b91810",
+      "bytes": 3953
+    },
+    {
+      "file": "12.mp3",
+      "blob": "346c1b913c7c3c17532404e358fcbcf077be969b",
+      "bytes": 4110
+    },
+    {
+      "file": "13.mp3",
+      "blob": "617d32edad5a3f085257334ef780debbecbdf236",
+      "bytes": 4737
+    },
+    {
+      "file": "14.mp3",
+      "blob": "578457cc2c27b172f8532ff156abce2e6bdbec32",
+      "bytes": 5207
+    },
+    {
+      "file": "15.mp3",
+      "blob": "aaad3de5bf23368bdddb336254484373bc0539d0",
+      "bytes": 5207
+    },
+    {
+      "file": "16.mp3",
+      "blob": "3febee40cce1eacc987a61383ce58e9762454434",
+      "bytes": 5207
+    },
+    {
+      "file": "17.mp3",
+      "blob": "dd5ee84ecd82348680abeb0996cc644355d68382",
+      "bytes": 5365
+    },
+    {
+      "file": "18.mp3",
+      "blob": "b65d9a42048c5bde80d6cecf7bfd4d151f764e0b",
+      "bytes": 3954
+    },
+    {
+      "file": "19.mp3",
+      "blob": "14bce7bf877b805dca5cc5c4745f524cb29f2648",
+      "bytes": 5521
+    },
+    {
+      "file": "2.mp3",
+      "blob": "ca12d8af56f33f26d52c1f66e9f8f3b260614b0a",
+      "bytes": 2699
+    },
+    {
+      "file": "20.mp3",
+      "blob": "5c5a967cabe42065474d2ef7f2dc1f46f7df7e2d",
+      "bytes": 3641
+    },
+    {
+      "file": "21.mp3",
+      "blob": "fea912a559494719f6ff1e70c5b4a08fe20e5b13",
+      "bytes": 5051
+    },
+    {
+      "file": "22.mp3",
+      "blob": "2e56673962f663c9bad60314863fb7c55b350552",
+      "bytes": 5208
+    },
+    {
+      "file": "23.mp3",
+      "blob": "f453195355fd40b3bd6023fc40edda16b0733958",
+      "bytes": 5051
+    },
+    {
+      "file": "24.mp3",
+      "blob": "19cc63241cab9cd8bd6dfd66ba4ee37a57666ab7",
+      "bytes": 5521
+    },
+    {
+      "file": "25.mp3",
+      "blob": "f261f2c84d0e45440b2498519ebe5968218018c8",
+      "bytes": 5521
+    },
+    {
+      "file": "26.mp3",
+      "blob": "91764f5b1b6fcada26787d6bd36ddf2ca360e65c",
+      "bytes": 5365
+    },
+    {
+      "file": "27.mp3",
+      "blob": "b601823a24634bd0f44786b17fa84ccf5babc529",
+      "bytes": 5992
+    },
+    {
+      "file": "28.mp3",
+      "blob": "cc378a9efba8a82c2e0f3ebd343f56f6a5e12e29",
+      "bytes": 5208
+    },
+    {
+      "file": "29.mp3",
+      "blob": "2b2f30b24c7f7f40751ce83facbf55e4a6b68bda",
+      "bytes": 5678
+    },
+    {
+      "file": "3.mp3",
+      "blob": "6f5d380be99284f43bf5bf262cbfaa0643eb2ae4",
+      "bytes": 3483
+    },
+    {
+      "file": "30.mp3",
+      "blob": "36af6609e9194bb21c3a01736cc2356df4e98209",
+      "bytes": 3170
+    },
+    {
+      "file": "31.mp3",
+      "blob": "6115bfb4c8a0d3db91342d455c054e4915c12dbb",
+      "bytes": 4738
+    },
+    {
+      "file": "32.mp3",
+      "blob": "7495e79e94eccdb4e365d811b2fb2e1636cc255f",
+      "bytes": 5365
+    },
+    {
+      "file": "33.mp3",
+      "blob": "c30a6fe98fb080f197bd3b64a140c4563596d530",
+      "bytes": 5051
+    },
+    {
+      "file": "34.mp3",
+      "blob": "48b2166626882de1059621dd0920bdda5ad624a8",
+      "bytes": 5051
+    },
+    {
+      "file": "35.mp3",
+      "blob": "65c41db07ab7e302be814eab53723e59ddd0faa4",
+      "bytes": 5678
+    },
+    {
+      "file": "36.mp3",
+      "blob": "2b362e2bf303a0e89ee43ef264cb0389c21acd97",
+      "bytes": 5678
+    },
+    {
+      "file": "37.mp3",
+      "blob": "403e5d54df5ca99ad08330c32208abcbd0f54eeb",
+      "bytes": 5521
+    },
+    {
+      "file": "38.mp3",
+      "blob": "6e52284c90cb112948bdd1cc7c6376a5b9185c14",
+      "bytes": 4738
+    },
+    {
+      "file": "39.mp3",
+      "blob": "c683e273a7fd33942b48f2368ba92dd84f59d1a2",
+      "bytes": 7089
+    },
+    {
+      "file": "4.mp3",
+      "blob": "90872cafbfd9831357ba00f0784352c99ee6dfec",
+      "bytes": 3953
+    },
+    {
+      "file": "40.mp3",
+      "blob": "995a5139e5c7749d61c88b4f1c1141fac5d01197",
+      "bytes": 4111
+    },
+    {
+      "file": "41.mp3",
+      "blob": "c9be81a5959f55e002bb04b3bda2770d082f514c",
+      "bytes": 5365
+    },
+    {
+      "file": "42.mp3",
+      "blob": "1548d24737da3e3c419b1d9a1e376b2774037976",
+      "bytes": 5365
+    },
+    {
+      "file": "43.mp3",
+      "blob": "ac9bc1c5d62df03a980e11368eab7bf30d595900",
+      "bytes": 5678
+    },
+    {
+      "file": "44.mp3",
+      "blob": "446432aea2a1333de5ed0a857a90cc8d4902b581",
+      "bytes": 5835
+    },
+    {
+      "file": "45.mp3",
+      "blob": "c5f5cbb74610078e9320a46131d401edaaf2a62e",
+      "bytes": 5992
+    },
+    {
+      "file": "46.mp3",
+      "blob": "52ee859ddddd29794ce530e06af5af575e0e2b18",
+      "bytes": 6305
+    },
+    {
+      "file": "47.mp3",
+      "blob": "b992e734b290927340e883b784df325399f3871e",
+      "bytes": 5835
+    },
+    {
+      "file": "48.mp3",
+      "blob": "d85f78d8b10798e6ade8d8f01133cbe36dd9ce08",
+      "bytes": 5365
+    },
+    {
+      "file": "49.mp3",
+      "blob": "31233b7526d87ccd5182db73ba1252ab3cb1ad2c",
+      "bytes": 5678
+    },
+    {
+      "file": "5.mp3",
+      "blob": "b62384334894e37a08c4d20f8b19196e19aa8402",
+      "bytes": 4110
+    },
+    {
+      "file": "50.mp3",
+      "blob": "2d1eccb72aa33adfce0283c2614f9f0ca0e7762b",
+      "bytes": 4111
+    },
+    {
+      "file": "51.mp3",
+      "blob": "0772325d5076408295f49c71f889d7fe2ef96b83",
+      "bytes": 5208
+    },
+    {
+      "file": "52.mp3",
+      "blob": "5b81eb8373831f0fab5c9a4c1be1625716baa6d0",
+      "bytes": 5365
+    },
+    {
+      "file": "53.mp3",
+      "blob": "7d1fbfef6453a462c8197aec6c8401fd1a4db2fd",
+      "bytes": 5051
+    },
+    {
+      "file": "54.mp3",
+      "blob": "aebc7f36bcf3d2ca2ccfa541ee47daaea69bac9a",
+      "bytes": 5835
+    },
+    {
+      "file": "55.mp3",
+      "blob": "34f228ddfb6637ddd96ba906ff39665693520a9f",
+      "bytes": 5678
+    },
+    {
+      "file": "56.mp3",
+      "blob": "b794f9c2cf6a1611d269513855ab5c36bab0c6f9",
+      "bytes": 5992
+    },
+    {
+      "file": "57.mp3",
+      "blob": "c0a0a7de5726e28a6ecb0943b8df046311bf06c9",
+      "bytes": 6148
+    },
+    {
+      "file": "58.mp3",
+      "blob": "2c5ea871cd7b9109bd2d5c8e352bc0c3ac91c361",
+      "bytes": 6148
+    },
+    {
+      "file": "59.mp3",
+      "blob": "b876be3c88069d490e0abcf571a1c6e9f1845bb3",
+      "bytes": 5678
+    },
+    {
+      "file": "6.mp3",
+      "blob": "ddfab00f6fefb0213dbd0131656d3b7d76c3b1c1",
+      "bytes": 4110
+    },
+    {
+      "file": "7.mp3",
+      "blob": "227bee508114dfd232f96097e82b22600b7b5300",
+      "bytes": 3640
+    },
+    {
+      "file": "8.mp3",
+      "blob": "cb10100e7aee86fbb3beb5c5819d4cfe6f5d3176",
+      "bytes": 2543
+    },
+    {
+      "file": "9.mp3",
+      "blob": "9e99945d12ac25350715438b43829f891b031c07",
+      "bytes": 3796
+    },
+    {
+      "file": "am.mp3",
+      "blob": "1b2b6dfc08be5421d0bac1e7301015621c5e63e2",
+      "bytes": 4895
+    },
+    {
+      "file": "april.mp3",
+      "blob": "5e322722202da1a4f72c70f009739b7024dbc632",
+      "bytes": 12582
+    },
+    {
+      "file": "august.mp3",
+      "blob": "94bbba4a9687f53df374648221313faf388eb391",
+      "bytes": 12060
+    },
+    {
+      "file": "december.mp3",
+      "blob": "fc23bdd3ec33df2b2f183ef349e613cce9a29f79",
+      "bytes": 16240
+    },
+    {
+      "file": "eighteenth.mp3",
+      "blob": "a7308654971e554d79c4bd4f26f289aabb58c08d",
+      "bytes": 14672
+    },
+    {
+      "file": "eighth.mp3",
+      "blob": "d963944d81296f3da3f93fb6dc8a4bc3623d3aba",
+      "bytes": 11015
+    },
+    {
+      "file": "eleventh.mp3",
+      "blob": "ffa8e43e65e245143725d66993c60d1f2c97a28c",
+      "bytes": 16240
+    },
+    {
+      "file": "february.mp3",
+      "blob": "8f45419d097fb1857b622140d3538f033fc7861e",
+      "bytes": 18852
+    },
+    {
+      "file": "fifteenth.mp3",
+      "blob": "47de6d25f91a6b3c00576c944a4e9fbc56646624",
+      "bytes": 16240
+    },
+    {
+      "file": "fifth.mp3",
+      "blob": "6f2feb851c73cab432603d1fe2728f4604f37b37",
+      "bytes": 12582
+    },
+    {
+      "file": "first.mp3",
+      "blob": "e2495b38af808b86a0ca024a00aba25387724929",
+      "bytes": 15717
+    },
+    {
+      "file": "fourteenth.mp3",
+      "blob": "a8b47e65bf10795f34085e00fda1737685cfdd70",
+      "bytes": 17807
+    },
+    {
+      "file": "fourth.mp3",
+      "blob": "1920ef3448c96789fb93b4606d1b4ae1b37d2338",
+      "bytes": 14150
+    },
+    {
+      "file": "friday.mp3",
+      "blob": "de4afef83ec604a67daf490244b5eaeae0f75a03",
+      "bytes": 15195
+    },
+    {
+      "file": "hours.mp3",
+      "blob": "65624493ffdd9f32e6973a75f0c7789d98e1ffd5",
+      "bytes": 4427
+    },
+    {
+      "file": "it is.mp3",
+      "blob": "f3ac936716fa9f9ef348d27a917f6257f256b33d",
+      "bytes": 3644
+    },
+    {
+      "file": "january.mp3",
+      "blob": "6f7a673ce03a796fa12c813bdc18e69bd4358f90",
+      "bytes": 17284
+    },
+    {
+      "file": "july.mp3",
+      "blob": "61a758a6e76293453babdfed97af2a7fc219835b",
+      "bytes": 13627
+    },
+    {
+      "file": "june.mp3",
+      "blob": "1a0c50f0442783e15677f6101d48362afa19cbd6",
+      "bytes": 13627
+    },
+    {
+      "file": "march.mp3",
+      "blob": "2c8e8df9047b4942b47bc90c30de41d8dd085bfd",
+      "bytes": 15717
+    },
+    {
+      "file": "may.mp3",
+      "blob": "2141946fbf0910132c54629d0938afa8e0dac27a",
+      "bytes": 10493
+    },
+    {
+      "file": "minutes.mp3",
+      "blob": "11c08d6153afaeac4c1dabcfdb5fc1e17d8d6c4d",
+      "bytes": 3959
+    },
+    {
+      "file": "monday.mp3",
+      "blob": "b0585127b86c902b730cd26748e925b47a411cf8",
+      "bytes": 14150
+    },
+    {
+      "file": "nineteenth.mp3",
+      "blob": "a79eca9e10bae6f20a7e1f4a33cd091b5f149f4a",
+      "bytes": 18329
+    },
+    {
+      "file": "ninth.mp3",
+      "blob": "5b82d876302b853aa6ce96c1d8996f2f5e81b31f",
+      "bytes": 15195
+    },
+    {
+      "file": "november.mp3",
+      "blob": "31776c1a41ae7d1b983e3336f8ccbd913c37e7c3",
+      "bytes": 16240
+    },
+    {
+      "file": "o'clock.mp3",
+      "blob": "3f8a4a893ff00e0613ab5f65f56c1a8bbb629e7e",
+      "bytes": 3802
+    },
+    {
+      "file": "october.mp3",
+      "blob": "3bf1a49670b27db75258b8297674e0287082e068",
+      "bytes": 16240
+    },
+    {
+      "file": "oh.mp3",
+      "blob": "594260e93407020cd977451b33c40df54d70ef8a",
+      "bytes": 1760
+    },
+    {
+      "file": "on.mp3",
+      "blob": "d22a5b11a48b9dfd069d6a68c0e1e638b11ddd5e",
+      "bytes": 3170
+    },
+    {
+      "file": "pm.mp3",
+      "blob": "9fdc38fc5574b3f1e6b1bc18c5e132debd1e22de",
+      "bytes": 4581
+    },
+    {
+      "file": "saturday.mp3",
+      "blob": "0464121b183511507faa49f466bf36299573c53d",
+      "bytes": 16240
+    },
+    {
+      "file": "second.mp3",
+      "blob": "b1685a485742a796631ce72b0ab5a4df48311e3b",
+      "bytes": 15717
+    },
+    {
+      "file": "september.mp3",
+      "blob": "716948ec31b2972df1769cc684aae7d4168af2f6",
+      "bytes": 17284
+    },
+    {
+      "file": "seventeenth.mp3",
+      "blob": "c57b082674411dabbef4c0a520cf56a8a2ed27e9",
+      "bytes": 18852
+    },
+    {
+      "file": "seventh.mp3",
+      "blob": "58fe68f759b3d5fb2dce3c4b0b623d91674970f1",
+      "bytes": 27210
+    },
+    {
+      "file": "sixteenth.mp3",
+      "blob": "e0a3bc672f2f5d77a971dafdecb6b6b5dc0f15ce",
+      "bytes": 17284
+    },
+    {
+      "file": "sixth.mp3",
+      "blob": "54685207860ee77846a7fd0e6e3406f80f113371",
+      "bytes": 24075
+    },
+    {
+      "file": "sunday.mp3",
+      "blob": "8ed7863e7d73e2d59c641d4b4770b540a897d3ec",
+      "bytes": 14672
+    },
+    {
+      "file": "tenth.mp3",
+      "blob": "19f1f7465c76a74a318586179cfed93d0e44168d",
+      "bytes": 9970
+    },
+    {
+      "file": "the date is.mp3",
+      "blob": "cd3ca78f23acbf523ea7408e026944706165fa00",
+      "bytes": 18329
+    },
+    {
+      "file": "the time is.mp3",
+      "blob": "257ebbee8bf9993f1aa5bb697d541c2d7d9dca25",
+      "bytes": 6001
+    },
+    {
+      "file": "third.mp3",
+      "blob": "9a35faddba9fe278de89645d5d705944302b5791",
+      "bytes": 12060
+    },
+    {
+      "file": "thirteenth.mp3",
+      "blob": "2cb8442efc255531776f27eb3c0fbcb930439950",
+      "bytes": 17807
+    },
+    {
+      "file": "thirtieth.mp3",
+      "blob": "e68e2ac48a7aa04938d1b04bf8175c39af9d4ea3",
+      "bytes": 15717
+    },
+    {
+      "file": "thirtyfirst.mp3",
+      "blob": "d6990d892aa530eda32d9462cc5d49f8b448a08a",
+      "bytes": 24599
+    },
+    {
+      "file": "thousand.mp3",
+      "blob": "8b12885ccf0b388b0392998434ea4554a5a1cfca",
+      "bytes": 14150
+    },
+    {
+      "file": "thursday.mp3",
+      "blob": "974e3aab4f7ea7ffbc2e841d368c40a89c897f87",
+      "bytes": 15195
+    },
+    {
+      "file": "today is.mp3",
+      "blob": "3e508daa840e2c0a357a5765aef43788115c22ff",
+      "bytes": 16762
+    },
+    {
+      "file": "tuesday.mp3",
+      "blob": "794478f458333b8a839681d84d7617d21d3d679c",
+      "bytes": 15717
+    },
+    {
+      "file": "twelfth.mp3",
+      "blob": "2082a2d35950cf1c2e102027cde38bf8c5c5d528",
+      "bytes": 12582
+    },
+    {
+      "file": "twentieth.mp3",
+      "blob": "c5b02c7352664f48f7358900969d23f27a766890",
+      "bytes": 16240
+    },
+    {
+      "file": "twentyeighth.mp3",
+      "blob": "1f3c83a4fb9ff783e72327300130bc6e5d3cfb54",
+      "bytes": 20942
+    },
+    {
+      "file": "twentyfifth.mp3",
+      "blob": "d1eaa5cdaee71067be0f968107609ef67829732b",
+      "bytes": 20942
+    },
+    {
+      "file": "twentyfirst.mp3",
+      "blob": "4e92f8f127126fce6ee0179afd8a483b330935f3",
+      "bytes": 19374
+    },
+    {
+      "file": "twentyfourth.mp3",
+      "blob": "4efd9ccabc565e5da36a8299051419bdb8ce2584",
+      "bytes": 19897
+    },
+    {
+      "file": "twentyninth.mp3",
+      "blob": "34d63bdd4c7cf2bec4990000a62f16d1ca67a4d3",
+      "bytes": 21464
+    },
+    {
+      "file": "twentysecond.mp3",
+      "blob": "4ac67c2fb390351dd08576f501acfcefba4cb31e",
+      "bytes": 18329
+    },
+    {
+      "file": "twentyseventh.mp3",
+      "blob": "1d92cc56c3b9e2efc6f37dae311c25f548e05cfa",
+      "bytes": 26166
+    },
+    {
+      "file": "twentysixth.mp3",
+      "blob": "ceeaefdbabbb01d18afe921969ff442e60e85552",
+      "bytes": 21464
+    },
+    {
+      "file": "twentythird.mp3",
+      "blob": "a9c793b71a53687086ee2f3bbfee7b58bed6ce4c",
+      "bytes": 19374
+    },
+    {
+      "file": "wednesday.mp3",
+      "blob": "99e83e1058b45cb44f9070729919f7f9f8d0b10e",
+      "bytes": 15717
+    }
+  ]
+}
