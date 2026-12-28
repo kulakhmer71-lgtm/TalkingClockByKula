@@ -1,0 +1,152 @@
+name: Normalize nine announcement voice sets
+
+on:
+  push:
+    branches:
+      - feature/new-announcement-audio
+    paths:
+      - ".github/audio-normalize-trigger.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  normalize:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout isolated audio branch
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Preserve original archive and normalize all nine voice sets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Speach Time.zip"
+          test -s "$ARCHIVE"
+          mkdir -p /tmp/voice-source /tmp/voice-output reports
+          cp "$ARCHIVE" original_Speach_Time_backup.zip
+          unzip -q "$ARCHIVE" -d /tmp/voice-source
+
+          python3 - <<'PY'
+          import json, subprocess, pathlib, shutil, os
+          src = pathlib.Path("/tmp/voice-source/Speach Time")
+          out = pathlib.Path("android/app/src/main/assets/audio/voices")
+          expected = ["alan","anne","bernadette","chris","kymberli","paula","richard","ryan","taffy"]
+          if not src.is_dir():
+              raise SystemExit("Expected ZIP root 'Speach Time/' was not found")
+          folders = sorted(p.name.lower() for p in src.iterdir() if p.is_dir())
+          if folders != sorted(expected):
+              raise SystemExit(f"Voice folder mismatch. Found={folders}; expected={expected}")
+          report = {
+              "target": {"codec":"mp3","channels":1,"sample_rate_hz":48000,"encoder":"libmp3lame","quality":"-q:a 0"},
+              "silence_policy": {
+                  "scope":"leading and trailing silence only",
+                  "threshold":"-55 dB",
+                  "minimum_silence_duration_seconds":0.12,
+                  "retained_edge_silence_seconds":0.05,
+                  "rule":"trim only confirmed edge silence; preserve 50 ms guard; never remove internal pauses"
+              },
+              "voices": {}, "files": []
+          }
+          def probe(path):
+              raw = subprocess.check_output([
+                  "ffprobe","-v","error","-select_streams","a:0",
+                  "-show_entries","stream=codec_name,sample_rate,channels",
+                  "-show_entries","format=duration","-of","json",str(path)
+              ], text=True)
+              data=json.loads(raw)
+              st=data["streams"][0]
+              return {"codec":st.get("codec_name"),"sample_rate":int(st.get("sample_rate",0)),
+                      "channels":int(st.get("channels",0)),"duration":float(data["format"]["duration"])}
+          total=0
+          for voice in expected:
+              files=sorted((src/voice).glob("*.mp3"), key=lambda p:p.name.lower())
+              if not files:
+                  raise SystemExit(f"No MP3 files in voice folder {voice}")
+              dest=out/voice
+              dest.mkdir(parents=True, exist_ok=True)
+              stats={"count":0,"trimmed":0,"unchanged_edges":0,"input_duration_seconds":0.0,
+                     "output_duration_seconds":0.0}
+              for original in files:
+                  before=probe(original)
+                  target=dest/original.name
+                  temp=target.with_suffix(".normalized.mp3")
+                  subprocess.run([
+                      "ffmpeg","-hide_banner","-loglevel","error","-y","-i",str(original),
+                      "-map_metadata","0","-vn",
+                      "-af","silenceremove=start_periods=1:start_duration=0.12:start_threshold=-55dB:start_silence=0.05:stop_periods=1:stop_duration=0.12:stop_threshold=-55dB:stop_silence=0.05",
+                      "-ac","1","-ar","48000","-c:a","libmp3lame","-q:a","0",str(temp)
+                  ], check=True)
+                  after=probe(temp)
+                  if after["codec"]!="mp3" or after["sample_rate"]!=48000 or after["channels"]!=1:
+                      raise SystemExit(f"Output format validation failed: {voice}/{original.name}: {after}")
+                  if after["duration"] <= 0 or after["duration"] > before["duration"] + 0.15:
+                      raise SystemExit(f"Duration validation failed: {voice}/{original.name}: before={before}, after={after}")
+                  delta=before["duration"]-after["duration"]
+                  # Only replace the target after successful decode and format validation.
+                  subprocess.run(["ffmpeg","-v","error","-i",str(temp),"-f","null","-"],check=True)
+                  temp.replace(target)
+                  trimmed=delta >= 0.08
+                  stats["count"]+=1
+                  stats["trimmed"]+=int(trimmed)
+                  stats["unchanged_edges"]+=int(not trimmed)
+                  stats["input_duration_seconds"]+=before["duration"]
+                  stats["output_duration_seconds"]+=after["duration"]
+                  report["files"].append({
+                      "voice":voice,"file":original.name,
+                      "input":before,"output":after,
+                      "duration_removed_seconds":round(max(0.0,delta),4),
+                      "edge_trimmed":trimmed
+                  })
+                  total+=1
+              report["voices"][voice]=stats
+          report["total_files"]=total
+          report["total_voice_sets"]=len(expected)
+          pathlib.Path("reports/nine_voice_audio_qc.json").write_text(
+              json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps({"total_files":total,"voice_sets":len(expected),
+                            "counts":{k:v["count"] for k,v in report["voices"].items()},
+                            "trimmed":sum(v["trimmed"] for v in report["voices"].values()),
+                            "format":report["target"]},ensure_ascii=False,indent=2))
+          PY
+
+          mkdir -p /tmp/processed_voice_archive
+          cp -R android/app/src/main/assets/audio/voices/{alan,anne,bernadette,chris,kymberli,paula,richard,ryan,taffy} /tmp/processed_voice_archive/
+          (cd /tmp/processed_voice_archive && zip -qr "$GITHUB_WORKSPACE/processed_nine_voice_sets.zip" .)
+          test -s processed_nine_voice_sets.zip
+          test -s original_Speach_Time_backup.zip
+
+      - name: Commit normalized voice assets on this branch only
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/app/src/main/assets/audio/voices/alan \
+                  android/app/src/main/assets/audio/voices/anne \
+                  android/app/src/main/assets/audio/voices/bernadette \
+                  android/app/src/main/assets/audio/voices/chris \
+                  android/app/src/main/assets/audio/voices/kymberli \
+                  android/app/src/main/assets/audio/voices/paula \
+                  android/app/src/main/assets/audio/voices/richard \
+                  android/app/src/main/assets/audio/voices/ryan \
+                  android/app/src/main/assets/audio/voices/taffy \
+                  reports/nine_voice_audio_qc.json
+          git commit -m "Normalize nine recorded announcement voice sets to 48 kHz"
+          git push origin HEAD:feature/new-announcement-audio
+
+      - name: Upload original backup, processed audio, and QC report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nine announcement voices normalized and backup
+          path: |
+            original_Speach_Time_backup.zip
+            processed_nine_voice_sets.zip
+            reports/nine_voice_audio_qc.json
+          if-no-files-found: error
