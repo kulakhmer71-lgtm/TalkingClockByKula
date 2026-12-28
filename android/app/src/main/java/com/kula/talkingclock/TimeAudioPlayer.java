@@ -1004,16 +1004,6 @@ public class TimeAudioPlayer {
         }
 
         List<String> queue = new ArrayList<>();
-        int chimeTransitionIndex = -1;
-
-        if (chimeNum > 0) {
-            String chimePath = resolveFirstAvailableChimePath(resolved, chimeNum);
-            if (chimePath != null) {
-                queue.add(chimePath);
-                chimeTransitionIndex = 0;
-            }
-        }
-
         List<String> voiceQueue = new ArrayList<>(buildTimeQueue(is24Hour, includeIntro, speechStyle));
         if (shouldIncludeDate) {
             voiceQueue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
