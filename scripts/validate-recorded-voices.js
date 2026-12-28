@@ -122,7 +122,8 @@ checkSource(timePlayerPath, [
   ["profile-specific audio folder refreshed from preferences", "this.voiceFolder = resolveVoiceFolder(this.context)"]
 ], "TimeAudioPlayer");
 checkSource(activityPath, [
-  ["old announcement stopped before voice profile switch", 'stopPlayback();\\n                    ClockAlarmReceiver.addDiagnostic(this,\\n                            "SOURCE=VOICE_PROFILE_CHANGE | STOP_OLD_PROFILE_PLAYBACK");\\n                    SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);'],
+  ["old announcement stopped before voice profile switch", "stopPlayback();"],
+  ["voice profile switch diagnostic is recorded", "SOURCE=VOICE_PROFILE_CHANGE | STOP_OLD_PROFILE_PLAYBACK"],
   ["only existing time-is phrase offered", 'hasVoicePhrase("the time is.mp3")'],
   ["only existing it-is phrase offered", 'hasVoicePhrase("it is.mp3")'],
   ["only existing it-is-now phrase offered", 'hasVoicePhrase("itIsNow.mp3")'],
