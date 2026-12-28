@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.FutureTask;
 
-/** Runtime PCM joiner for adjacent Rose voice assets. Chimes and explicit pauses remain separate. */
+/** Runtime PCM joiner shared by all selected recorded voice profiles. Chimes and explicit pauses remain separate. */
 final class RecordedVoiceComposer {
     private static final int OUTPUT_RATE = 44100;
     private static final int SILENCE_THRESHOLD = 220;
