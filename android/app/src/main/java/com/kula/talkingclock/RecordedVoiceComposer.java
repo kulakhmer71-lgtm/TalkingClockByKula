@@ -30,9 +30,13 @@ import java.util.concurrent.FutureTask;
 final class RecordedVoiceComposer {
     private static final int OUTPUT_RATE = 48000;
     private static final long MAX_COMPOSED_CACHE_BYTES = 32L * 1024L * 1024L;
+    // Bound decoded PCM retained in RAM; the selected profile can contain over 120 clips.
+    private static final long MAX_DECODE_CACHE_BYTES = 24L * 1024L * 1024L;
     // Decoded PCM is reused across announcements; decoding MP3 on every button press
     // caused a noticeable 1-2 second start delay.
     private static final Map<String, FutureTask<Decoded>> DECODE_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Long> DECODE_CACHE_LAST_ACCESS = new ConcurrentHashMap<>();
+    private static final Object DECODE_CACHE_LOCK = new Object();
     private static final Set<String> PREWARMED_PROFILES = Collections.synchronizedSet(new HashSet<String>());
 
     static final class Result {
@@ -56,7 +60,10 @@ final class RecordedVoiceComposer {
         // Keep only the selected voice's decoded PCM in memory. Switching among
         // ten voices must not accumulate every profile's full decoded recording set.
         for (String cachedAsset : new ArrayList<>(DECODE_CACHE.keySet())) {
-            if (!cachedAsset.startsWith(selectedFolder)) DECODE_CACHE.remove(cachedAsset);
+            if (!cachedAsset.startsWith(selectedFolder)) {
+                DECODE_CACHE.remove(cachedAsset);
+                DECODE_CACHE_LAST_ACCESS.remove(cachedAsset);
+            }
         }
         for (String cachedProfile : new ArrayList<>(PREWARMED_PROFILES)) {
             if (!profile.equals(cachedProfile)) PREWARMED_PROFILES.remove(cachedProfile);
@@ -228,11 +235,63 @@ final class RecordedVoiceComposer {
             }
         }
         try {
-            return task.get();
+            Decoded decoded = task.get();
+            DECODE_CACHE_LAST_ACCESS.put(assetPath, System.currentTimeMillis());
+            trimDecodedCache(assetPath);
+            return decoded;
         } catch (java.util.concurrent.ExecutionException error) {
+            DECODE_CACHE.remove(assetPath, task);
+            DECODE_CACHE_LAST_ACCESS.remove(assetPath);
             Throwable cause = error.getCause();
             if (cause instanceof Exception) throw (Exception) cause;
             throw new IOException("Unable to decode " + assetPath, cause);
+        }
+    }
+
+    /**
+     * Keep the most recently used decoded clips in memory, evicting older
+     * completed entries when the selected profile's PCM cache exceeds its budget.
+     * In-flight decodes are never evicted, and callers retain their local result.
+     */
+    private static void trimDecodedCache(String protectedAsset) {
+        synchronized (DECODE_CACHE_LOCK) {
+            List<String> completedKeys = new ArrayList<>();
+            long totalBytes = 0L;
+            for (Map.Entry<String, FutureTask<Decoded>> entry : DECODE_CACHE.entrySet()) {
+                FutureTask<Decoded> task = entry.getValue();
+                if (!task.isDone()) continue;
+                try {
+                    Decoded decoded = task.get();
+                    long bytes = decoded == null || decoded.pcm == null ? 0L : decoded.pcm.length;
+                    totalBytes += bytes;
+                    completedKeys.add(entry.getKey());
+                } catch (Throwable failedDecode) {
+                    DECODE_CACHE.remove(entry.getKey(), task);
+                    DECODE_CACHE_LAST_ACCESS.remove(entry.getKey());
+                }
+            }
+            if (totalBytes <= MAX_DECODE_CACHE_BYTES) return;
+            Collections.sort(completedKeys, (left, right) ->
+                    Long.compare(
+                            DECODE_CACHE_LAST_ACCESS.getOrDefault(left, 0L),
+                            DECODE_CACHE_LAST_ACCESS.getOrDefault(right, 0L)));
+            for (String key : completedKeys) {
+                if (totalBytes <= MAX_DECODE_CACHE_BYTES) break;
+                if (protectedAsset.equals(key)) continue;
+                FutureTask<Decoded> task = DECODE_CACHE.get(key);
+                if (task == null || !task.isDone()) continue;
+                try {
+                    Decoded decoded = task.get();
+                    long bytes = decoded == null || decoded.pcm == null ? 0L : decoded.pcm.length;
+                    if (DECODE_CACHE.remove(key, task)) {
+                        DECODE_CACHE_LAST_ACCESS.remove(key);
+                        totalBytes -= bytes;
+                    }
+                } catch (Throwable ignored) {
+                    DECODE_CACHE.remove(key, task);
+                    DECODE_CACHE_LAST_ACCESS.remove(key);
+                }
+            }
         }
     }
 
