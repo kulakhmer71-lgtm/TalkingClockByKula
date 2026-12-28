@@ -206,6 +206,10 @@ jobs:
                   android/app/src/main/assets/audio/voices/taffy \
                   reports/nine_voice_audio_qc.json
           git commit -m "Normalize nine recorded announcement voice sets to 48 kHz"
+          # The branch may advance while audio normalization runs. Rebase this
+          # isolated asset commit onto the latest authorized branch head.
+          git fetch origin feature/new-announcement-audio
+          git rebase origin/feature/new-announcement-audio
           git push origin HEAD:feature/new-announcement-audio
 
       - name: Upload original backup, processed audio, and QC report
