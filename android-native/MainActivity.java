@@ -1121,12 +1121,10 @@ public class MainActivity extends BridgeActivity {
             timeFormat = "12h";
         }
         voiceProfile = TimeAudioPlayer.normalizeVoiceProfile(prefs.getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
-        speechStyle = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
+        speechStyle = prefs.getString("speechStyle_" + voiceProfile,
+                prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS));
         if (!getAvailableSpeechStyleKeys().contains(speechStyle)) {
-            List<String> availableStyles = getAvailableSpeechStyleKeys();
-            speechStyle = availableStyles.contains(TimeAudioPlayer.STYLE_THE_TIME_IS)
-                    ? TimeAudioPlayer.STYLE_THE_TIME_IS
-                    : (availableStyles.isEmpty() ? TimeAudioPlayer.STYLE_THE_TIME_IS : availableStyles.get(0));
+            speechStyle = getDefaultSpeechStyle();
         }
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
@@ -1192,6 +1190,7 @@ public class MainActivity extends BridgeActivity {
         ed.putString("themeMode", themeMode);
         ed.putString("timeFormat", timeFormat);
         ed.putString("speechStyle", speechStyle);
+        ed.putString("speechStyle_" + voiceProfile, speechStyle);
         ed.putInt("intervalMinutes", intervalMinutes);
         ed.putString("voiceProfile", voiceProfile);
         ed.putString(TimeAudioPlayer.KEY_VOICE_ENGINE, voiceEngine);
@@ -2258,6 +2257,12 @@ public class MainActivity extends BridgeActivity {
         return styles;
     }
 
+    private String getDefaultSpeechStyle() {
+        List<String> styles = getAvailableSpeechStyleKeys();
+        if (styles.contains(TimeAudioPlayer.STYLE_THE_TIME_IS)) return TimeAudioPlayer.STYLE_THE_TIME_IS;
+        return styles.isEmpty() ? TimeAudioPlayer.STYLE_THE_TIME_IS : styles.get(0);
+    }
+
     private String formatCurrentDateForScreen(Calendar cal) {
         int dayOfWeek = cal.get(Calendar.DAY_OF_WEEK);
         int dayOfMonth = cal.get(Calendar.DAY_OF_MONTH);
@@ -2994,12 +2999,12 @@ public class MainActivity extends BridgeActivity {
             }
             showDialogList(lblVoice.getText().toString(), labels, current, idx -> {
                 if (idx >= 0 && idx < profiles.size()) {
+                    SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                    prefs.edit().putString("speechStyle_" + voiceProfile, speechStyle).apply();
                     voiceProfile = profiles.get(idx);
-                    List<String> styles = getAvailableSpeechStyleKeys();
-                    if (!styles.contains(speechStyle)) {
-                        speechStyle = styles.contains(TimeAudioPlayer.STYLE_THE_TIME_IS)
-                                ? TimeAudioPlayer.STYLE_THE_TIME_IS
-                                : (styles.isEmpty() ? TimeAudioPlayer.STYLE_THE_TIME_IS : styles.get(0));
+                    speechStyle = prefs.getString("speechStyle_" + voiceProfile, getDefaultSpeechStyle());
+                    if (!getAvailableSpeechStyleKeys().contains(speechStyle)) {
+                        speechStyle = getDefaultSpeechStyle();
                     }
                     autoApplyAndSave();
                 }
