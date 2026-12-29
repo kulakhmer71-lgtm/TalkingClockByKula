@@ -1,6 +1,7 @@
 package com.kula.talkingclock;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -33,6 +34,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static final String KEY_DIAGNOSTIC_LOG = "diagnosticLog";
     private static final String KEY_DIAGNOSTIC_SEQUENCE = "diagnosticSequence";
     private static final String KEY_DIAGNOSTIC_HOUR_START = "diagnosticHourStart";
+    private static final int MAX_DIAGNOSTIC_ROWS = 250;
     private static volatile boolean crashHandlerInstalled = false;
     private static final String EXTRA_SCHEDULED_TRIGGER_AT_EPOCH_MS = "scheduledTriggerAtEpochMs";
     private static long diagnosticSequence = 0L;
@@ -324,6 +326,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         try {
             Context appContext = context.getApplicationContext();
             SharedPreferences p = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            if (message.length() > 1200) message = message.substring(0, 1200) + "...";
             long now = System.currentTimeMillis();
             long hourStart = getDiagnosticHourStart(now);
             boolean newHour = p.getLong(KEY_DIAGNOSTIC_HOUR_START, -1L) != hourStart;
@@ -373,6 +376,14 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 } catch (Exception ignoredRow) {
                     // Discard malformed/undated rows so they cannot bypass the one-hour retention window.
                 }
+            }
+            String[] retainedRows = keep.toString().split("\\n");
+            if (retainedRows.length > MAX_DIAGNOSTIC_ROWS) {
+                StringBuilder limited = new StringBuilder();
+                for (int i = retainedRows.length - MAX_DIAGNOSTIC_ROWS; i < retainedRows.length; i++) {
+                    if (!retainedRows[i].isEmpty()) limited.append(retainedRows[i]).append("\\n");
+                }
+                keep = limited;
             }
             p.edit()
                     .putLong(KEY_DIAGNOSTIC_SEQUENCE, sequence)
