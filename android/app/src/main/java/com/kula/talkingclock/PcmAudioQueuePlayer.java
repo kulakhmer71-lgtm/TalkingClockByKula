@@ -63,7 +63,7 @@ final class PcmAudioQueuePlayer {
             long framesWritten = 0L;
             byte[] bytes = new byte[CHUNK];
             for (int index = 0; index < paths.size() && !cancelled; index++) {
-                String path = toWavPath(paths.get(index));
+                String path = paths.get(index);
                 try (InputStream raw = context.getAssets().open(path);
                      BufferedInputStream in = new BufferedInputStream(raw)) {
                     skipWavHeader(in);
@@ -113,12 +113,6 @@ final class PcmAudioQueuePlayer {
         for (int i = 0; i < indexes.length && i < durations.length; i++)
             if (indexes[i] == index) return Math.max(0, durations[i]);
         return 0;
-    }
-
-    private static String toWavPath(String path) {
-        if (path == null) return null;
-        return path.toLowerCase(java.util.Locale.US).endsWith(".mp3")
-                ? path.substring(0, path.length() - 4) + ".wav" : path;
     }
 
     private static void skipWavHeader(InputStream in) throws IOException {
