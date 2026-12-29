@@ -206,6 +206,21 @@ public class TimeAudioPlayer {
         }
     }
 
+    private String describeAudioQueue(List<String> queue) {
+        if (queue == null || queue.isEmpty()) return "[]";
+        StringBuilder value = new StringBuilder("[");
+        for (int i = 0; i < queue.size(); i++) {
+            if (i > 0) value.append(" -> ");
+            String item = queue.get(i);
+            if (item == null) value.append("<null>");
+            else {
+                int slash = Math.max(item.lastIndexOf('/'), item.lastIndexOf(File.separatorChar));
+                value.append(i).append(':').append(slash >= 0 ? item.substring(slash + 1) : item);
+            }
+        }
+        return value.append(']').toString();
+    }
+
     private void reportDiagnostic(String message, boolean isError) {
         recordPlaybackEvent("ERROR " + message);
         OnDiagnosticListener listener = diagnosticListener;
@@ -940,6 +955,9 @@ public class TimeAudioPlayer {
 
         stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        diagnosticSource = "ANNOUNCE_TIME#" + token;
+        recordPlaybackEvent("ANNOUNCEMENT BEGIN type=TIME token=" + token
+                + " | engine=" + (isUsingPhoneTts(resolved) ? "PHONE_TTS" : "RECORDED_VOICE"));
         recordPlaybackEvent("ANNOUNCEMENT TYPE=TIME"
                 + " | profile=" + normalizeVoiceProfile(resolved.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                         .getString(KEY_VOICE_PROFILE, "rose"))
@@ -951,6 +969,9 @@ public class TimeAudioPlayer {
 
         if (isUsingPhoneTts(resolved)) {
             String spokenText = buildTtsTimeAndDateText(resolved, is24Hour, includeIntro, speechStyle, shouldIncludeDate, dateMode);
+            recordPlaybackEvent("ROUTE type=TIME engine=PHONE_TTS textLength=" + spokenText.length()
+                    + " | configuredEngine=" + getConfiguredTtsEnginePackage(resolved)
+                    + " | language=" + getConfiguredTtsLanguage(resolved, null));
             speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
             return;
         }
@@ -965,10 +986,11 @@ public class TimeAudioPlayer {
             notifyComplete(listener);
             return;
         }
+        recordPlaybackEvent("ROUTE type=TIME engine=RECORDED_VOICE queueCount=" + queue.size()
+                + " | queue=" + describeAudioQueue(queue));
         String missingVoiceAsset = findMissingAsset(resolved, queue);
         if (missingVoiceAsset != null) {
-            recordPlaybackEvent("RECORDED TIME/DATE ASSET MISSING path=" + missingVoiceAsset
-                    + " | FALLBACK=PHONE_TTS");
+            recordPlaybackEvent("ROUTE type=TIME fallback=PHONE_TTS reason=MISSING_ASSET path=" + missingVoiceAsset);
             String spokenText = buildTtsTimeAndDateText(
                     resolved, is24Hour, includeIntro, speechStyle, shouldIncludeDate, dateMode);
             speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS,
@@ -1108,6 +1130,9 @@ public class TimeAudioPlayer {
 
         stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        diagnosticSource = "ANNOUNCE_DATE#" + token;
+        recordPlaybackEvent("ANNOUNCEMENT BEGIN type=DATE token=" + token
+                + " | engine=" + (isUsingPhoneTts(resolved) ? "PHONE_TTS" : "RECORDED_VOICE"));
         recordPlaybackEvent("ANNOUNCEMENT TYPE=DATE"
                 + " | profile=" + normalizeVoiceProfile(resolved.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                         .getString(KEY_VOICE_PROFILE, "rose"))
@@ -1118,6 +1143,10 @@ public class TimeAudioPlayer {
 
         if (isUsingPhoneTts(resolved)) {
             String spokenDate = buildTtsDateText(resolved, Calendar.getInstance(), dateMode);
+            recordPlaybackEvent("ROUTE type=DATE engine=PHONE_TTS textLength=" + spokenDate.length()
+                    + " | configuredEngine=" + getConfiguredTtsEnginePackage(resolved)
+                    + " | language=" + getConfiguredTtsLanguage(resolved, null)
+                    + " | chime=" + (chimePath == null ? "none" : chimePath));
             if (chimePath != null) {
                 List<String> chimeOnly = new ArrayList<>();
                 chimeOnly.add(chimePath);
@@ -1149,14 +1178,17 @@ public class TimeAudioPlayer {
             return;
         }
 
+        recordPlaybackEvent("ROUTE type=DATE engine=RECORDED_VOICE queueCount=" + queue.size()
+                + " | chime=" + (chimePath == null ? "none" : chimePath)
+                + " | queue=" + describeAudioQueue(queue));
+
         // Never play a partial recorded date (for example, "two thousand"
         // when the selected voice has no "sixty.mp3" for a future year).
         // If any required asset is missing, speak the complete date through
         // the configured phone TTS engine instead of silently skipping a word.
         String missingDateAsset = findMissingAsset(resolved, queue);
         if (missingDateAsset != null) {
-            recordPlaybackEvent("RECORDED DATE ASSET MISSING path=" + missingDateAsset
-                    + " | FALLBACK=PHONE_TTS");
+            recordPlaybackEvent("ROUTE type=DATE fallback=PHONE_TTS reason=MISSING_ASSET path=" + missingDateAsset);
             String spokenDate = buildTtsDateText(resolved, Calendar.getInstance(), dateMode);
             if (chimePath != null) {
                 List<String> chimeOnly = new ArrayList<>();
@@ -1397,6 +1429,8 @@ public class TimeAudioPlayer {
             return;
         }
 
+        recordPlaybackEvent("PHONE_TTS_REQUEST token=" + token + " textLength=" + cleanMsg.length()
+                + " | language=" + getConfiguredTtsLanguage(resolved, language));
         mainHandler.post(() -> {
             if (token != playbackToken) {
                 if (onDone != null) onDone.run();
@@ -1404,6 +1438,8 @@ public class TimeAudioPlayer {
             }
             final String selectedEnginePkg = getConfiguredTtsEnginePackage(resolved);
             final float speechRate = getTtsSpeechRate(resolved);
+            recordPlaybackEvent("PHONE_TTS_ENGINE token=" + token + " package=" + selectedEnginePkg
+                    + " | speechRate=" + speechRate + " | language=" + getConfiguredTtsLanguage(resolved, language));
             final boolean[] finishedOnce = {false};
             final Runnable[] initTimeoutHolder = {null};
             final Runnable[] speakTimeoutHolder = {null};
@@ -1856,6 +1892,9 @@ public class TimeAudioPlayer {
 
     private void applyAudioAttributes(Context ctx, MediaPlayer mp) {
         String streamMode = getSelectedVolumeStream(ctx);
+        recordPlaybackEvent("AUDIO_ATTRIBUTES streamMode=" + streamMode
+                + " | usage=" + resolveUsageType(streamMode)
+                + " | contentType=SPEECH | api=" + Build.VERSION.SDK_INT);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(resolveUsageType(streamMode))
@@ -1900,6 +1939,7 @@ public class TimeAudioPlayer {
             }
         }
         mp.setVolume(1.0f, 1.0f);
+        recordPlaybackEvent("MEDIAPLAYER_CONFIG route=ASYNC asset=" + assetPath + " volumeLeft=1.0 volumeRight=1.0");
         final long prepareStartedAt = SystemClock.elapsedRealtime();
         mp.setOnPreparedListener(prepared -> {
             long elapsed = SystemClock.elapsedRealtime() - prepareStartedAt;
@@ -1937,6 +1977,7 @@ public class TimeAudioPlayer {
             }
         }
         mp.setVolume(1.0f, 1.0f);
+        recordPlaybackEvent("MEDIAPLAYER_CONFIG route=SYNC asset=" + assetPath + " volumeLeft=1.0 volumeRight=1.0");
         // Keep the existing synchronous preparation behavior for this safe
         // diagnostic build, but measure it so we can prove whether it is
         // contributing to UI/TalkBack delays before changing playback threading.
@@ -1988,6 +2029,10 @@ public class TimeAudioPlayer {
             Runnable onAllDone
     ) {
         if (token != playbackToken) return;
+        recordPlaybackEvent("QUEUE DISPATCH token=" + token + " count=" + (queue == null ? 0 : queue.size())
+                + " | pauseIndexes=" + java.util.Arrays.toString(pauseAfterIndexes)
+                + " | pauseDurationsMs=" + java.util.Arrays.toString(pauseDurationsMs)
+                + " | assets=" + describeAudioQueue(queue));
         boolean hasRecordedVoice = false;
         for (String asset : queue) {
             if (asset != null && asset.startsWith("audio/voices/")
@@ -1997,11 +2042,13 @@ public class TimeAudioPlayer {
             }
         }
         if (!hasRecordedVoice) {
+            recordPlaybackEvent("QUEUE ROUTE token=" + token + " composer=SKIPPED reason=NO_RECORDED_VOICE");
             playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
                     vibrateDurationMs, token, onAllDone);
             return;
         }
 
+        recordPlaybackEvent("QUEUE ROUTE token=" + token + " composer=RECORDED_VOICE_COMPOSER start=true");
         Thread composerThread = new Thread(() -> {
             RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
                     ctx, queue, pauseAfterIndexes, pauseDurationsMs, ctx.getCacheDir());
@@ -2011,11 +2058,14 @@ public class TimeAudioPlayer {
                     return;
                 }
                 if (result.error != null) {
-                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
+                    recordPlaybackEvent("COMPOSER RESULT token=" + token + " status=FALLBACK error=" + result.error);
                 } else if (!result.files.isEmpty()) {
                     composedVoiceFiles.addAll(result.files);
-                    recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
-                            + " originalSegments=" + queue.size());
+                    recordPlaybackEvent("COMPOSER RESULT token=" + token + " status=COMPOSED files=" + result.files.size()
+                            + " originalSegments=" + queue.size() + " outputQueue=" + describeAudioQueue(result.queue));
+                } else {
+                    recordPlaybackEvent("COMPOSER RESULT token=" + token + " status=PASSTHROUGH outputQueue="
+                            + describeAudioQueue(result.queue));
                 }
                 playQueueSeamlessPrepared(ctx, result.queue, result.pauseIndexes,
                         result.pauseDurations, vibrateDurationMs, token, onAllDone);
@@ -2050,7 +2100,10 @@ public class TimeAudioPlayer {
             return;
         }
 
-        requestFocusForContext(ctx);
+        recordPlaybackEvent("PLAYER ROUTE token=" + token + " preparedQueueCount=" + queue.size()
+                + " | queue=" + describeAudioQueue(queue));
+        boolean focusGranted = requestFocusForContext(ctx);
+        recordPlaybackEvent("AUDIO_FOCUS token=" + token + " granted=" + focusGranted);
         if (playerA == null) playerA = createConfiguredPlayer(ctx);
         if (playerB == null) playerB = createConfiguredPlayer(ctx);
 
@@ -2115,7 +2168,7 @@ public class TimeAudioPlayer {
                 };
 
                 active.setOnCompletionListener(player -> {
-                    recordPlaybackEvent("TIME VOICE ASSET COMPLETED " + currentPath);
+                    recordPlaybackEvent("VOICE ASSET COMPLETED token=" + token + " index=" + idx + " path=" + currentPath);
                     advanceNext.run();
                 });
                 active.setOnErrorListener((player, what, extra) -> {
