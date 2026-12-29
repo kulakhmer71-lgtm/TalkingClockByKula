@@ -11,7 +11,7 @@ const months = ["january.wav", "february.wav", "march.wav", "april.wav", "may.wa
 const ordinals = ["first.wav", "second.wav", "third.wav", "fourth.wav", "fifth.wav", "sixth.wav", "seventh.wav", "eighth.wav", "ninth.wav", "tenth.wav", "eleventh.wav", "twelfth.wav", "thirteenth.wav", "fourteenth.wav", "fifteenth.wav", "sixteenth.wav", "seventeenth.wav", "eighteenth.wav", "nineteenth.wav", "twentieth.wav", "twentyfirst.wav", "twentysecond.wav", "twentythird.wav", "twentyfourth.wav", "twentyfifth.wav", "twentysixth.wav", "twentyseventh.wav", "twentyeighth.wav", "twentyninth.wav", "thirtieth.wav", "thirtyfirst.wav"];
 const required = [
   ...Array.from({ length: 60 }, (_, n) => n + ".wav"),
-  "thousand.wav", "today is.wav", "the date is.wav", "the time is.wav",
+  "thousand.wav", "today is.wav", "the date is.wav", "the time is.wav", "it is.wav",
   "hours.wav", "minutes.wav", "on.wav", "o'clock.wav", "oh.wav", "am.wav", "pm.wav",
   ...weekdays, ...months, ...ordinals
 ];
@@ -149,6 +149,8 @@ checkSource(activityPath, [
   ["only existing it-is phrase offered", 'hasVoicePhrase("it is.wav")'],
   ["only existing it-is-now phrase offered", 'hasVoicePhrase("itIsNow.wav")'],
   ["only existing its phrase offered", 'hasVoicePhrase("its.wav")'],
+  ["profile catalogue verifies real core assets directly", 'if (hasVoiceAsset(name, "0.wav")'],
+  ["profile phrase availability opens the exact asset", "return hasVoiceAsset(voiceProfile, filename);"],
   ["voice-specific speech style preference", '"speechStyle_" + voiceProfile'],
   ["selected voice profile saved to preferences", 'ed.putString("voiceProfile", voiceProfile)'],
   ["selected voice profile restored from preferences", 'prefs.getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose")'],
