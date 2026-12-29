@@ -381,7 +381,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             if (retainedRows.length > MAX_DIAGNOSTIC_ROWS) {
                 StringBuilder limited = new StringBuilder();
                 for (int i = retainedRows.length - MAX_DIAGNOSTIC_ROWS; i < retainedRows.length; i++) {
-                    if (!retainedRows[i].isEmpty()) limited.append(retainedRows[i]).append("\\n");
+                    if (!retainedRows[i].isEmpty()) limited.append(retainedRows[i]).append("\n");
                 }
                 keep = limited;
             }
