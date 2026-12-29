@@ -50,7 +50,7 @@ jobs:
       - name: Generate Android project and restore native source
         run: |
           mkdir -p /tmp/talkingclock_keep/java/com/kula/talkingclock
-          for f in TimeAudioPlayer.java RecordedVoiceComposer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
+          for f in TimeAudioPlayer.java PcmAudioQueuePlayer.java RecordedVoiceComposer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
             if [ -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               cp "android/app/src/main/java/com/kula/talkingclock/$f" /tmp/talkingclock_keep/java/com/kula/talkingclock/
             fi
@@ -60,7 +60,7 @@ jobs:
           npx cap sync android
           mkdir -p "android/app/src/main/java/com/kula/talkingclock"
           cp -f /tmp/talkingclock_keep/java/com/kula/talkingclock/*.java "android/app/src/main/java/com/kula/talkingclock/" 2>/dev/null || true
-          for f in TimeAudioPlayer.java RecordedVoiceComposer.java TalkingClockForegroundService.java; do
+          for f in TimeAudioPlayer.java PcmAudioQueuePlayer.java TalkingClockForegroundService.java; do
             test -s "android/app/src/main/java/com/kula/talkingclock/$f"
           done
 
