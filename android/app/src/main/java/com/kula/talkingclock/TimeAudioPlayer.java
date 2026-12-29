@@ -771,7 +771,7 @@ public class TimeAudioPlayer {
         }
         List<String> candidates = buildChimeCandidates(chimeNum);
         for (String path : candidates) {
-            try (AssetFileDescriptor afd = ctx.getAssets().openFd(path)) {
+            try (AssetFileDescriptor afd = ctx.getAssets().openFd(pcmWavPath(path))) {
                 if (afd != null && afd.getLength() > 0) {
                     return path;
                 }
@@ -1780,11 +1780,17 @@ public class TimeAudioPlayer {
         return items;
     }
 
+    private static String pcmWavPath(String path) {
+        if (path == null || path.startsWith("file:")) return path;
+        return path.toLowerCase(Locale.US).endsWith(".mp3")
+                ? path.substring(0, path.length() - 4) + ".wav" : path;
+    }
+
     private String findMissingAsset(Context ctx, List<String> assetPaths) {
         if (ctx == null || assetPaths == null) return null;
         for (String assetPath : assetPaths) {
             if (assetPath == null || assetPath.trim().isEmpty()) return String.valueOf(assetPath);
-            try (java.io.InputStream ignored = ctx.getAssets().open(assetPath)) {
+            try (java.io.InputStream ignored = ctx.getAssets().open(pcmWavPath(assetPath))) {
                 // Opening the asset verifies it is packaged and readable.
             } catch (Throwable error) {
                 return assetPath;
@@ -1924,7 +1930,7 @@ public class TimeAudioPlayer {
         if (assetPath != null && assetPath.startsWith("file:")) {
             mp.setDataSource(assetPath.substring("file:".length()));
         } else {
-            AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+            AssetFileDescriptor afd = ctx.getAssets().openFd(pcmWavPath(assetPath));
             try {
                 mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
             } finally {
