@@ -6,6 +6,7 @@ import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.os.Build;
+import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -363,6 +364,9 @@ final class RecordedVoiceComposer {
             }
             if(!outputDone) throw new IOException("Decoder timeout: "+assetPath);
             if(output.size()==0) throw new IOException("Empty decoded audio: "+assetPath);
+            Log.i("RecordedVoiceComposer", "DECODE_FORMAT asset=" + assetPath
+                    + " sampleRate=" + sampleRate + " channels=" + channels
+                    + " pcmEncoding=" + encoding + " decodedBytes=" + output.size());
             return new Decoded(output.toByteArray(),sampleRate,channels,encoding);
         } finally {
             if(codec!=null){try{codec.stop();}catch(Throwable ignored){}try{codec.release();}catch(Throwable ignored){}}
@@ -372,18 +376,52 @@ final class RecordedVoiceComposer {
 
     private static byte[] toMono48000(byte[] input,int rate,int channels,int encoding) throws IOException {
         if(channels<1) channels=1;
-        boolean isFloat=encoding==4;
-        int bytesPerSample=isFloat?4:2;
+        final int bytesPerSample;
+        switch (encoding) {
+            case 2: bytesPerSample=2; break;       // PCM_16BIT
+            case 3: bytesPerSample=1; break;       // PCM_8BIT (unsigned)
+            case 4: bytesPerSample=4; break;       // PCM_FLOAT
+            case 21: bytesPerSample=3; break;      // PCM_24BIT_PACKED
+            case 22: bytesPerSample=4; break;      // PCM_32BIT
+            default:
+                throw new IOException("Unsupported decoder PCM encoding=" + encoding);
+        }
         int frameBytes=bytesPerSample*channels;
+        if(input.length%frameBytes!=0) {
+            throw new IOException("PCM byte count is not frame-aligned: bytes=" + input.length
+                    + " frameBytes=" + frameBytes + " encoding=" + encoding);
+        }
         int frames=input.length/frameBytes;
         if(frames==0) throw new IOException("Decoded PCM has no complete frames");
         float[] mono=new float[frames];
         ByteBuffer b=ByteBuffer.wrap(input).order(ByteOrder.LITTLE_ENDIAN);
         for(int i=0;i<frames;i++){
             float sum=0;
-            for(int c=0;c<channels;c++){
-                float v=isFloat?b.getFloat():b.getShort()/32768.0f;
-                sum+=v;
+            for(int channel=0;channel<channels;channel++){
+                float value;
+                switch (encoding) {
+                    case 2:
+                        value=b.getShort()/32768.0f;
+                        break;
+                    case 3:
+                        value=((b.get() & 0xff)-128)/128.0f;
+                        break;
+                    case 4:
+                        value=b.getFloat();
+                        break;
+                    case 21: {
+                        int raw=(b.get() & 0xff) | ((b.get() & 0xff)<<8) | ((b.get() & 0xff)<<16);
+                        if((raw & 0x800000)!=0) raw|=0xff000000;
+                        value=raw/8388608.0f;
+                        break;
+                    }
+                    case 22:
+                        value=b.getInt()/2147483648.0f;
+                        break;
+                    default:
+                        throw new IOException("Unsupported decoder PCM encoding=" + encoding);
+                }
+                sum+=value;
             }
             mono[i]=sum/channels;
         }
@@ -394,8 +432,8 @@ final class RecordedVoiceComposer {
             double pos=i*(double)rate/OUTPUT_RATE;
             int left=Math.min(frames-1,(int)pos), right=Math.min(frames-1,left+1);
             float frac=(float)(pos-left);
-            float v=mono[left]+(mono[right]-mono[left])*frac;
-            int sample=Math.max(-32768,Math.min(32767,Math.round(v*32767f)));
+            float value=mono[left]+(mono[right]-mono[left])*frac;
+            int sample=Math.max(-32768,Math.min(32767,Math.round(value*32767f)));
             out.putShort((short)sample);
         }
         return out.array();
