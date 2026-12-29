@@ -18,9 +18,8 @@ permissions:
 
 jobs:
   build-apk:
-    # Build manually, or on an explicitly marked [build-apk] commit on the approved branch.
-    # Release build requested after restoring the original MP3 queue handoff.
-    if: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message || '', '[build-apk]'))) && !contains(github.event.head_commit.message || '', 'voice restoration') && !contains(github.event.head_commit.message || '', 'Restore original MP3 bitstreams') }}
+    # Audio restoration commits must not create an APK unless explicitly dispatched.
+    if: ${{ !contains(github.event.head_commit.message || '', 'voice restoration') && !contains(github.event.head_commit.message || '', 'Restore original MP3 bitstreams') }}
     runs-on: ubuntu-24.04
 
     steps:
@@ -92,16 +91,22 @@ jobs:
             cp -r "/tmp/talkingclock_keep/assets/audio" "android/app/src/main/assets/"
           fi
 
-      - name: Verify original year voice components without modification
+      - name: Build one continuous 2026 recorded voice clip
         run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           voice_dir="android/app/src/main/assets/audio/voices/rose"
-          for asset in 2.mp3 thousand.mp3 26.mp3; do
-            test -s "$voice_dir/$asset" || {
-              echo "::error::Required original year voice component is missing: $asset"
-              exit 1
-            }
-          done
-          echo "Verified original year components 2.mp3, thousand.mp3, and 26.mp3; no generated or re-encoded 2026.mp3 is required."
+          test -s "$voice_dir/2.mp3"
+          test -s "$voice_dir/thousand.mp3"
+          test -s "$voice_dir/26.mp3"
+          ffmpeg -hide_banner -loglevel error -y \
+            -i "$voice_dir/2.mp3" \
+            -i "$voice_dir/thousand.mp3" \
+            -i "$voice_dir/26.mp3" \
+            -filter_complex "[0:a]aresample=48000,aformat=channel_layouts=mono[a0];[1:a]aresample=48000,aformat=channel_layouts=mono[a1];[2:a]aresample=48000,aformat=channel_layouts=mono[a2];[a0][a1][a2]concat=n=3:v=0:a=1[out]" \
+            -map "[out]" -c:a libmp3lame -q:a 0 -ar 48000 -ac 1 "$voice_dir/2026.mp3"
+          test -s "$voice_dir/2026.mp3"
+          echo "Created continuous 2026 voice clip from the three original recordings."
 
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
