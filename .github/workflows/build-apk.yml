@@ -91,6 +91,26 @@ jobs:
             cp -r "/tmp/talkingclock_keep/assets/audio" "android/app/src/main/assets/"
           fi
 
+      - name: Verify original MP3 playback and untouched voice assets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          composer = Path("android/app/src/main/java/com/kula/talkingclock/RecordedVoiceComposer.java").read_text()
+          player = Path("android/app/src/main/java/com/kula/talkingclock/TimeAudioPlayer.java").read_text()
+          forbidden = ("MediaCodec", "MediaExtractor", "writeWav", "decodeUncached", "trimSilence", "silenceremove", "atrim", ".wav")
+          for token in forbidden:
+              assert token not in composer, f"RecordedVoiceComposer contains forbidden audio transformation: {token}"
+          assert "return new Result(" in composer and "unchangedQueue" in composer
+          assert "MediaPlayer" in player and "setDataSource" in player
+          voices = Path("android/app/src/main/assets/audio/voices")
+          profiles = sorted(p for p in voices.iterdir() if p.is_dir())
+          assert len(profiles) == 10, f"Expected 10 original voice profiles, found {len(profiles)}"
+          mp3s = [p for profile in profiles for p in profile.rglob("*.mp3")]
+          assert len(mp3s) == 1236, f"Expected 1,236 original voice MP3 files, found {len(mp3s)}"
+          assert not list(voices.rglob("*.wav")), "Unexpected WAV voice assets found"
+          print(f"Verified direct MediaPlayer MP3 playback; {len(profiles)} profiles; {len(mp3s)} original MP3 files; no WAV conversion or silence trimming in composer.")
+          PY
+
       - name: Build one continuous 2026 recorded voice clip
         run: |
           sudo apt-get update
