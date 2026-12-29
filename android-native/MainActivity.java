@@ -3492,24 +3492,6 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    // Start the haptic pulse immediately when an announcement is requested,
-    // before the chime/audio pipeline begins scheduling playback.
-    private void vibrateForTimeAnnouncement() {
-        if (!vibrateEnabled) return;
-        try {
-            Vibrator vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (vibrator == null || !vibrator.hasVibrator()) return;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createOneShot(90, VibrationEffect.DEFAULT_AMPLITUDE));
-            } else {
-                vibrator.vibrate(90);
-            }
-            ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_TIME | VIBRATION=STARTED");
-        } catch (RuntimeException e) {
-            ClockAlarmReceiver.addDiagnostic(this, "WARN SOURCE=ANNOUNCE_TIME | VIBRATION_FAILED=" + e.getClass().getSimpleName());
-        }
-    }
-
     private void announceCurrentTime(boolean withChime) {
         stopPlayback();
         if (timeAudioPlayer == null) {
@@ -3518,7 +3500,6 @@ public class MainActivity extends BridgeActivity {
         }
         timeAudioPlayer.setDiagnosticContext("ANNOUNCE_TIME");
         ClockAlarmReceiver.addDiagnostic(this, "SOURCE=ANNOUNCE_TIME | START");
-        vibrateForTimeAnnouncement();
         chimeSound = normalizeChimeSoundFile(chimeSound);
 
         boolean is24Hour = "24h".equals(timeFormat);
