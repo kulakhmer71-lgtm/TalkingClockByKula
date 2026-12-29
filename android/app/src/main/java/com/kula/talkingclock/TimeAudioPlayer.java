@@ -1940,18 +1940,16 @@ public class TimeAudioPlayer {
     }
 
     private boolean linkNextMediaPlayerSafely(MediaPlayer current, MediaPlayer next) {
-        /*
-         * Do not use MediaPlayer.setNextMediaPlayer() for recorded voice queues.
-         * The original voice assets intentionally retain their source formats,
-         * including mixed MP3 sample rates/bitrates. Android's native chained
-         * player handoff is not reliable across those format changes, and it
-         * also starts the next cue immediately even when a pause is scheduled.
-         *
-         * The next player is still prepared in advance and started by the
-         * completion callback, which preserves queue order and explicit pauses
-         * without modifying or re-encoding any source MP3.
-         */
-        return false;
+        if (current == null || next == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN) {
+            return false;
+        }
+        try {
+            current.setNextMediaPlayer(next);
+            return true;
+        } catch (Throwable error) {
+            Log.w(TAG, "Unable to link next original MP3 cue; using prepared sequential playback", error);
+            return false;
+        }
     }
 
     private void playQueueSeamless(
@@ -2144,7 +2142,11 @@ public class TimeAudioPlayer {
                                         try {
                                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                                             standbyReady[0] = true;
-                                            nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
+                                            // Native chaining is used only when no explicit pause
+                                            // follows this clip. Pause boundaries always advance
+                                            // through the completion callback.
+                                            nextWillAutoStart[0] = !shouldPauseAfterThis
+                                                    && linkNextMediaPlayerSafely(active, standby);
                                         } catch (IOException | RuntimeException error) {
                                             standbyReady[0] = false;
                                             nextWillAutoStart[0] = false;
@@ -2201,7 +2203,9 @@ public class TimeAudioPlayer {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
-                            nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
+                            // Never let native chaining skip a configured pause.
+                            nextWillAutoStart[0] = !shouldPauseAfterThis
+                                    && linkNextMediaPlayerSafely(active, standby);
                         } catch (IOException | RuntimeException error) {
                             standbyReady[0] = false;
                             nextWillAutoStart[0] = false;
