@@ -26,52 +26,52 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          report="$RUNNER_TEMP/audio-audit.txt"
-          : > "$report"
-          printf 'path\tcodec\tsample_rate\tchannels\tduration_seconds\tpcm44100_same_channels_bytes\tpcm44100_mono_bytes\n' >> "$report"
-          total=0
-          total_duration=0
-          total_same=0
-          total_mono=0
-          declare -A rates=()
-          declare -A channel_counts=()
-          while IFS= read -r -d '' f; do
-            meta=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,duration -of csv=p=0 "$f")
-            IFS=',' read -r codec rate channels duration <<< "$meta"
-            test "$codec" = "mp3"
-            ffmpeg -v error -i "$f" -f null -
-            samples=$(python3 - "$duration" <<'PY'
-          import sys
-          d=float(sys.argv[1])
-          print(max(0, round(d*44100)))
+          python3 - <<'PY'
+          import json, pathlib, subprocess, sys
+          root = pathlib.Path("android/app/src/main/assets/audio")
+          files = sorted(root.rglob("*.mp3"))
+          report = pathlib.Path("audio-pcm-audit.txt")
+          rows = ["path\tcodec\tsample_rate\tchannels\tduration_seconds\tpcm44100_same_channels_bytes\tpcm44100_mono_bytes"]
+          rates, channel_counts = {}, {}
+          total_duration = total_same = total_mono = 0.0
+          for f in files:
+              p = subprocess.run(
+                  ["ffprobe", "-v", "error", "-select_streams", "a:0",
+                   "-show_entries", "stream=codec_name,sample_rate,channels:format=duration",
+                   "-of", "json", str(f)],
+                  check=True, capture_output=True, text=True)
+              data = json.loads(p.stdout)
+              streams = data.get("streams", [])
+              if not streams:
+                  raise RuntimeError(f"No audio stream: {f}")
+              stream = streams[0]
+              codec = stream.get("codec_name")
+              rate = int(stream.get("sample_rate", 0))
+              channels = int(stream.get("channels", 0))
+              duration = float(data.get("format", {}).get("duration", 0))
+              if codec != "mp3" or not rate or channels not in (1, 2) or duration <= 0:
+                  raise RuntimeError(f"Invalid audio metadata: {f} -> {stream}")
+              subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-f", "null", "-"],
+                             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+              frames = round(duration * 44100)
+              same_bytes = frames * channels * 2
+              mono_bytes = frames * 2
+              rows.append(f"{f}\t{codec}\t{rate}\t{channels}\t{duration:.6f}\t{same_bytes}\t{mono_bytes}")
+              rates[rate] = rates.get(rate, 0) + 1
+              channel_counts[channels] = channel_counts.get(channels, 0) + 1
+              total_duration += duration
+              total_same += same_bytes
+              total_mono += mono_bytes
+          if len(files) != 1241:
+              raise RuntimeError(f"Expected 1241 MP3 files, found {len(files)}")
+          rows += ["", f"FILES={len(files)}", f"TOTAL_DURATION_SECONDS={total_duration:.3f}",
+                   f"PCM_44100_S16LE_PRESERVE_CHANNELS_BYTES={total_same}",
+                   f"PCM_44100_S16LE_MONO_BYTES={total_mono}", "SAMPLE_RATE_COUNTS:"]
+          rows += [f"  {k} Hz: {v}" for k, v in sorted(rates.items())]
+          rows += ["CHANNEL_COUNTS:"] + [f"  {k} channels: {v}" for k, v in sorted(channel_counts.items())]
+          report.write_text("\n".join(rows) + "\n", encoding="utf-8")
+          print("\n".join(rows[-(len(rates)+len(channel_counts)+7):]))
           PY
-          )
-            same_bytes=$((samples * channels * 2))
-            mono_bytes=$((samples * 2))
-            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$f" "$codec" "$rate" "$channels" "$duration" "$same_bytes" "$mono_bytes" >> "$report"
-            total=$((total+1))
-            total_duration=$(python3 - "$total_duration" "$duration" <<'PY'
-          import sys
-          print(float(sys.argv[1])+float(sys.argv[2]))
-          PY
-          )
-            total_same=$((total_same+same_bytes))
-            total_mono=$((total_mono+mono_bytes))
-            rates["$rate"]=$((${rates["$rate"]:-0}+1))
-            channel_counts["$channels"]=$((${channel_counts["$channels"]:-0}+1))
-          done < <(find android/app/src/main/assets/audio -type f -name '*.mp3' -print0 | sort -z)
-          {
-            echo "FILES=$total"
-            echo "TOTAL_DURATION_SECONDS=$total_duration"
-            echo "PCM_44100_S16LE_PRESERVE_CHANNELS_BYTES=$total_same"
-            echo "PCM_44100_S16LE_MONO_BYTES=$total_mono"
-            echo "SAMPLE_RATE_COUNTS:"
-            for k in "${!rates[@]}"; do echo "  $k Hz: ${rates[$k]}"; done | sort -V
-            echo "CHANNEL_COUNTS:"
-            for k in "${!channel_counts[@]}"; do echo "  $k channels: ${channel_counts[$k]}"; done | sort -V
-          } | tee -a "$report"
-          test "$total" -eq 1241
-          cp "$report" audio-pcm-audit.txt
       - name: Upload complete audio audit report
         uses: actions/upload-artifact@v4
         with:
