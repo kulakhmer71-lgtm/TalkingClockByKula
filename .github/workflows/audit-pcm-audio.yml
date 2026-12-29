@@ -1,81 +1,16 @@
-name: Audit all voice audio before PCM conversion
+name: DISABLED - legacy MP3 audio audit
 
 on:
-  push:
-    branches:
-      - feature/new-announcement-audio
-    paths:
-      - ".github/workflows/audit-pcm-audio.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  audit:
-    runs-on: ubuntu-24.04
+  disabled:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout approved feature branch
-        uses: actions/checkout@v4
-        with:
-          ref: feature/new-announcement-audio
-      - name: Install FFmpeg tools
+      - name: Explain WAV-only asset policy
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-      - name: Inspect every MP3 without modifying it
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json, pathlib, subprocess, sys
-          root = pathlib.Path("android/app/src/main/assets/audio")
-          files = sorted(root.rglob("*.mp3"))
-          report = pathlib.Path("audio-pcm-audit.txt")
-          rows = ["path\tcodec\tsample_rate\tchannels\tduration_seconds\tpcm44100_same_channels_bytes\tpcm44100_mono_bytes"]
-          rates, channel_counts = {}, {}
-          total_duration = total_same = total_mono = 0.0
-          for f in files:
-              p = subprocess.run(
-                  ["ffprobe", "-v", "error", "-select_streams", "a:0",
-                   "-show_entries", "stream=codec_name,sample_rate,channels:format=duration",
-                   "-of", "json", str(f)],
-                  check=True, capture_output=True, text=True)
-              data = json.loads(p.stdout)
-              streams = data.get("streams", [])
-              if not streams:
-                  raise RuntimeError(f"No audio stream: {f}")
-              stream = streams[0]
-              codec = stream.get("codec_name")
-              rate = int(stream.get("sample_rate", 0))
-              channels = int(stream.get("channels", 0))
-              duration = float(data.get("format", {}).get("duration", 0))
-              if codec != "mp3" or not rate or channels not in (1, 2) or duration <= 0:
-                  raise RuntimeError(f"Invalid audio metadata: {f} -> {stream}")
-              subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-f", "null", "-"],
-                             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-              frames = round(duration * 44100)
-              same_bytes = frames * channels * 2
-              mono_bytes = frames * 2
-              rows.append(f"{f}\t{codec}\t{rate}\t{channels}\t{duration:.6f}\t{same_bytes}\t{mono_bytes}")
-              rates[rate] = rates.get(rate, 0) + 1
-              channel_counts[channels] = channel_counts.get(channels, 0) + 1
-              total_duration += duration
-              total_same += same_bytes
-              total_mono += mono_bytes
-          if len(files) != 1241:
-              raise RuntimeError(f"Expected 1241 MP3 files, found {len(files)}")
-          rows += ["", f"FILES={len(files)}", f"TOTAL_DURATION_SECONDS={total_duration:.3f}",
-                   f"PCM_44100_S16LE_PRESERVE_CHANNELS_BYTES={total_same}",
-                   f"PCM_44100_S16LE_MONO_BYTES={total_mono}", "SAMPLE_RATE_COUNTS:"]
-          rows += [f"  {k} Hz: {v}" for k, v in sorted(rates.items())]
-          rows += ["CHANNEL_COUNTS:"] + [f"  {k} channels: {v}" for k, v in sorted(channel_counts.items())]
-          report.write_text("\n".join(rows) + "\n", encoding="utf-8")
-          print("\n".join(rows[-(len(rates)+len(channel_counts)+7):]))
-          PY
-      - name: Upload complete audio audit report
-        uses: actions/upload-artifact@v4
-        with:
-          name: Talking-Clock-Audio-PCM-Audit
-          path: audio-pcm-audit.txt
-          if-no-files-found: error
-          retention-days: 30
+          echo "This MP3 audit workflow is obsolete because no MP3 source assets remain."
+          echo "Use scripts/convert_audio_to_pcm.py to validate all existing PCM WAV files."
