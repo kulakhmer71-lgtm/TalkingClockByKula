@@ -83,15 +83,15 @@ public class TimeAudioPlayer {
     private static final String ALARM_FOLDER = "audio/alarm";
     private String voiceFolder = "audio/voices/rose";
 
-    private static final String FILE_HOURS = "hours.mp3";
-    private static final String FILE_ON = "on.mp3";
-    private static final String FILE_MINUTES = "minutes.mp3";
-    private static final String FILE_OCLOCK = "o'clock.mp3";
-    private static final String FILE_OH = "oh.mp3";
-    private static final String FILE_ZERO = "0.mp3";
-    private static final String FILE_THOUSAND = "thousand.mp3";
-    private static final String FILE_TODAY_IS = "today is.mp3";
-    private static final String FILE_THE_DATE_IS = "the date is.mp3";
+    private static final String FILE_HOURS = "hours.wav";
+    private static final String FILE_ON = "on.wav";
+    private static final String FILE_MINUTES = "minutes.wav";
+    private static final String FILE_OCLOCK = "o'clock.wav";
+    private static final String FILE_OH = "oh.wav";
+    private static final String FILE_ZERO = "0.wav";
+    private static final String FILE_THOUSAND = "thousand.wav";
+    private static final String FILE_TODAY_IS = "today is.wav";
+    private static final String FILE_THE_DATE_IS = "the date is.wav";
 
     private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
     private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
@@ -738,22 +738,22 @@ public class TimeAudioPlayer {
 
     private String resolveChimeFileName(int chimeNum) {
         if (chimeNum == 2) {
-            return "chime2.mp3";
+            return "chime2.wav";
         }
         if (chimeNum == 3) {
-            return "chime3.mp3";
+            return "chime3.wav";
         }
-        return "chime1.mp3";
+        return "chime1.wav";
     }
 
     private List<String> buildChimeCandidates(int chimeNum) {
         String fileName = resolveChimeFileName(chimeNum);
         List<String> candidates = new ArrayList<>();
         candidates.add(CHIME_FOLDER + "/" + fileName);
-        if (!"chime1.mp3".equals(fileName)) {
-            candidates.add(CHIME_FOLDER + "/chime1.mp3");
+        if (!"chime1.wav".equals(fileName)) {
+            candidates.add(CHIME_FOLDER + "/chime1.wav");
         }
-        candidates.add(CHIME_FOLDER + "/chime.mp3");
+        candidates.add(CHIME_FOLDER + "/chime.wav");
         return candidates;
     }
 
@@ -762,7 +762,7 @@ public class TimeAudioPlayer {
             return null;
         }
         String fileName = alarmName.trim().toLowerCase(Locale.US);
-        return ALARM_FOLDER + "/" + fileName + ".mp3";
+        return ALARM_FOLDER + "/" + fileName + ".wav";
     }
 
     private String resolveFirstAvailableChimePath(Context ctx, int chimeNum) {
@@ -771,7 +771,7 @@ public class TimeAudioPlayer {
         }
         List<String> candidates = buildChimeCandidates(chimeNum);
         for (String path : candidates) {
-            try (AssetFileDescriptor afd = ctx.getAssets().openFd(pcmWavPath(path))) {
+            try (AssetFileDescriptor afd = ctx.getAssets().openFd(path)) {
                 if (afd != null && afd.getLength() > 0) {
                     return path;
                 }
@@ -1178,7 +1178,7 @@ public class TimeAudioPlayer {
                 + " | queue=" + describeAudioQueue(queue));
 
         // Never play a partial recorded date (for example, "two thousand"
-        // when the selected voice has no "sixty.mp3" for a future year).
+        // when the selected voice has no "sixty.wav" for a future year).
         // If any required asset is missing, speak the complete date through
         // the configured phone TTS engine instead of silently skipping a word.
         String missingDateAsset = findMissingAsset(resolved, queue);
@@ -1682,13 +1682,13 @@ public class TimeAudioPlayer {
 
         if (includeIntro) {
             if (STYLE_IT_IS_NOW.equals(speechStyle)) {
-                items.add(voiceFolder + "/itIsNow.mp3");
+                items.add(voiceFolder + "/itIsNow.wav");
             } else if (STYLE_ITS.equals(speechStyle)) {
-                items.add(voiceFolder + "/its.mp3");
+                items.add(voiceFolder + "/its.wav");
             } else if (STYLE_IT_IS.equals(speechStyle)) {
-                items.add(voiceFolder + "/it is.mp3");
+                items.add(voiceFolder + "/it is.wav");
             } else {
-                items.add(voiceFolder + "/the time is.mp3");
+                items.add(voiceFolder + "/the time is.wav");
             }
         }
 
@@ -1697,7 +1697,7 @@ public class TimeAudioPlayer {
                 items.add(voiceFolder + "/" + FILE_ZERO);
                 items.add(voiceFolder + "/" + FILE_HOURS);
             } else {
-                items.add(voiceFolder + "/" + rawHour + ".mp3");
+                items.add(voiceFolder + "/" + rawHour + ".wav");
                 items.add(voiceFolder + "/" + FILE_HOURS);
             }
 
@@ -1706,7 +1706,7 @@ public class TimeAudioPlayer {
                 if (minute >= 1 && minute <= 9) {
                     items.add(voiceFolder + "/" + FILE_ZERO);
                 }
-                items.add(voiceFolder + "/" + minute + ".mp3");
+                items.add(voiceFolder + "/" + minute + ".wav");
                 items.add(voiceFolder + "/" + FILE_MINUTES);
             }
         } else {
@@ -1714,17 +1714,17 @@ public class TimeAudioPlayer {
             if (hour12 == 0) {
                 hour12 = 12;
             }
-            String amPm = (rawHour >= 12) ? "pm.mp3" : "am.mp3";
+            String amPm = (rawHour >= 12) ? "pm.wav" : "am.wav";
 
-            items.add(voiceFolder + "/" + hour12 + ".mp3");
+            items.add(voiceFolder + "/" + hour12 + ".wav");
 
             if (minute == 0) {
                 items.add(voiceFolder + "/" + FILE_OCLOCK);
             } else if (minute < 10) {
                 items.add(voiceFolder + "/" + FILE_OH);
-                items.add(voiceFolder + "/" + minute + ".mp3");
+                items.add(voiceFolder + "/" + minute + ".wav");
             } else {
-                items.add(voiceFolder + "/" + minute + ".mp3");
+                items.add(voiceFolder + "/" + minute + ".wav");
             }
 
             items.add(voiceFolder + "/" + amPm);
@@ -1780,17 +1780,11 @@ public class TimeAudioPlayer {
         return items;
     }
 
-    private static String pcmWavPath(String path) {
-        if (path == null || path.startsWith("file:")) return path;
-        return path.toLowerCase(Locale.US).endsWith(".mp3")
-                ? path.substring(0, path.length() - 4) + ".wav" : path;
-    }
-
     private String findMissingAsset(Context ctx, List<String> assetPaths) {
         if (ctx == null || assetPaths == null) return null;
         for (String assetPath : assetPaths) {
             if (assetPath == null || assetPath.trim().isEmpty()) return String.valueOf(assetPath);
-            try (java.io.InputStream ignored = ctx.getAssets().open(pcmWavPath(assetPath))) {
+            try (java.io.InputStream ignored = ctx.getAssets().open(assetPath)) {
                 // Opening the asset verifies it is packaged and readable.
             } catch (Throwable error) {
                 return assetPath;
@@ -1805,87 +1799,87 @@ public class TimeAudioPlayer {
         int thousands = year / 1000;
         int remainder = year % 1000;
         if (thousands > 0) {
-            items.add(voiceFolder + "/" + thousands + ".mp3");
+            items.add(voiceFolder + "/" + thousands + ".wav");
             items.add(voiceFolder + "/" + FILE_THOUSAND);
         }
         if (remainder > 0) {
-            items.add(voiceFolder + "/" + remainder + ".mp3");
+            items.add(voiceFolder + "/" + remainder + ".wav");
         }
     }
 
     private String getDayOfWeekFile(int dayOfWeek) {
         switch (dayOfWeek) {
             case Calendar.MONDAY:
-                return "monday.mp3";
+                return "monday.wav";
             case Calendar.TUESDAY:
-                return "tuesday.mp3";
+                return "tuesday.wav";
             case Calendar.WEDNESDAY:
-                return "wednesday.mp3";
+                return "wednesday.wav";
             case Calendar.THURSDAY:
-                return "thursday.mp3";
+                return "thursday.wav";
             case Calendar.FRIDAY:
-                return "friday.mp3";
+                return "friday.wav";
             case Calendar.SATURDAY:
-                return "saturday.mp3";
+                return "saturday.wav";
             case Calendar.SUNDAY:
             default:
-                return "sunday.mp3";
+                return "sunday.wav";
         }
     }
 
     private String getOrdinalDayFile(int dayOfMonth) {
         switch (dayOfMonth) {
-            case 1: return "first.mp3";
-            case 2: return "second.mp3";
-            case 3: return "third.mp3";
-            case 4: return "fourth.mp3";
-            case 5: return "fifth.mp3";
-            case 6: return "sixth.mp3";
-            case 7: return "seventh.mp3";
-            case 8: return "eighth.mp3";
-            case 9: return "ninth.mp3";
-            case 10: return "tenth.mp3";
-            case 11: return "eleventh.mp3";
-            case 12: return "twelfth.mp3";
-            case 13: return "thirteenth.mp3";
-            case 14: return "fourteenth.mp3";
-            case 15: return "fifteenth.mp3";
-            case 16: return "sixteenth.mp3";
-            case 17: return "seventeenth.mp3";
-            case 18: return "eighteenth.mp3";
-            case 19: return "nineteenth.mp3";
-            case 20: return "twentieth.mp3";
-            case 21: return "twentyfirst.mp3";
-            case 22: return "twentysecond.mp3";
-            case 23: return "twentythird.mp3";
-            case 24: return "twentyfourth.mp3";
-            case 25: return "twentyfifth.mp3";
-            case 26: return "twentysixth.mp3";
-            case 27: return "twentyseventh.mp3";
-            case 28: return "twentyeighth.mp3";
-            case 29: return "twentyninth.mp3";
-            case 30: return "thirtieth.mp3";
-            case 31: return "thirtyfirst.mp3";
+            case 1: return "first.wav";
+            case 2: return "second.wav";
+            case 3: return "third.wav";
+            case 4: return "fourth.wav";
+            case 5: return "fifth.wav";
+            case 6: return "sixth.wav";
+            case 7: return "seventh.wav";
+            case 8: return "eighth.wav";
+            case 9: return "ninth.wav";
+            case 10: return "tenth.wav";
+            case 11: return "eleventh.wav";
+            case 12: return "twelfth.wav";
+            case 13: return "thirteenth.wav";
+            case 14: return "fourteenth.wav";
+            case 15: return "fifteenth.wav";
+            case 16: return "sixteenth.wav";
+            case 17: return "seventeenth.wav";
+            case 18: return "eighteenth.wav";
+            case 19: return "nineteenth.wav";
+            case 20: return "twentieth.wav";
+            case 21: return "twentyfirst.wav";
+            case 22: return "twentysecond.wav";
+            case 23: return "twentythird.wav";
+            case 24: return "twentyfourth.wav";
+            case 25: return "twentyfifth.wav";
+            case 26: return "twentysixth.wav";
+            case 27: return "twentyseventh.wav";
+            case 28: return "twentyeighth.wav";
+            case 29: return "twentyninth.wav";
+            case 30: return "thirtieth.wav";
+            case 31: return "thirtyfirst.wav";
             default: return null;
         }
     }
 
     private String getMonthFile(int calendarMonth) {
         switch (calendarMonth) {
-            case Calendar.JANUARY: return "january.mp3";
-            case Calendar.FEBRUARY: return "february.mp3";
-            case Calendar.MARCH: return "march.mp3";
-            case Calendar.APRIL: return "april.mp3";
-            case Calendar.MAY: return "may.mp3";
-            case Calendar.JUNE: return "june.mp3";
-            case Calendar.JULY: return "july.mp3";
-            case Calendar.AUGUST: return "august.mp3";
-            case Calendar.SEPTEMBER: return "september.mp3";
-            case Calendar.OCTOBER: return "october.mp3";
-            case Calendar.NOVEMBER: return "november.mp3";
+            case Calendar.JANUARY: return "january.wav";
+            case Calendar.FEBRUARY: return "february.wav";
+            case Calendar.MARCH: return "march.wav";
+            case Calendar.APRIL: return "april.wav";
+            case Calendar.MAY: return "may.wav";
+            case Calendar.JUNE: return "june.wav";
+            case Calendar.JULY: return "july.wav";
+            case Calendar.AUGUST: return "august.wav";
+            case Calendar.SEPTEMBER: return "september.wav";
+            case Calendar.OCTOBER: return "october.wav";
+            case Calendar.NOVEMBER: return "november.wav";
             case Calendar.DECEMBER:
             default:
-                return "december.mp3";
+                return "december.wav";
         }
     }
 
@@ -1930,7 +1924,7 @@ public class TimeAudioPlayer {
         if (assetPath != null && assetPath.startsWith("file:")) {
             mp.setDataSource(assetPath.substring("file:".length()));
         } else {
-            AssetFileDescriptor afd = ctx.getAssets().openFd(pcmWavPath(assetPath));
+            AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
             try {
                 mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
             } finally {
