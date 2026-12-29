@@ -136,6 +136,7 @@ public class TimeAudioPlayer {
     private volatile OnDiagnosticListener diagnosticListener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
+    private int hapticStartedToken = Integer.MIN_VALUE;
     private volatile String diagnosticSource = "UNSPECIFIED";
     private final String diagnosticSessionId = UUID.randomUUID().toString();
 
@@ -608,6 +609,17 @@ public class TimeAudioPlayer {
         }
     }
 
+    /** Starts one immediate haptic pulse for the active announcement token. */
+    private void startHapticsOnce(Context ctx, long durationMs, int token) {
+        synchronized (this) {
+            if (token != playbackToken || hapticStartedToken == token) return;
+            hapticStartedToken = token;
+        }
+        long safeDuration = Math.max(50L, durationMs);
+        triggerStrongOneShotVibrateIfEnabled(ctx, safeDuration);
+        recordPlaybackEvent("HAPTIC STARTED once token=" + token + " durationMs=" + safeDuration);
+    }
+
     private long resolveVibrationDuration(MediaPlayer player, String assetPath, long fallbackMs) {
         // Match the complete chime/alarm cue. Speech-only notifications use
         // the same standard duration so every announcement has consistent haptics.
@@ -632,8 +644,7 @@ public class TimeAudioPlayer {
         // to compensate for slow audio preparation; the audio path must be optimized.
         long safeDurationMs = Math.max(50L, durationMs);
         if (token == playbackToken) {
-            triggerStrongOneShotVibrateIfEnabled(ctx, safeDurationMs);
-            recordPlaybackEvent("HAPTIC STARTED immediately durationMs=" + safeDurationMs);
+            startHapticsOnce(ctx, safeDurationMs, token);
         }
     }
 
@@ -862,6 +873,7 @@ public class TimeAudioPlayer {
         }
         stopOtherPlayers(this);
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_ALARM_MS, token);
         boolean shouldIncludeDate = includeDate || isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
 
@@ -916,6 +928,7 @@ public class TimeAudioPlayer {
             return;
         }
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_ALARM_MS, token);
         List<String> queue = new ArrayList<>();
         queue.add(alarmPath);
         queue.add(alarmPath);
@@ -935,6 +948,7 @@ public class TimeAudioPlayer {
             return;
         }
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_ALARM_MS, token);
         List<String> queue = new ArrayList<>();
         queue.add(alarmPath);
         playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_ALARM_MS,
@@ -954,6 +968,7 @@ public class TimeAudioPlayer {
 
         stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_DEFAULT_MS, token);
         diagnosticSource = "ANNOUNCE_TIME#" + token;
         recordPlaybackEvent("ANNOUNCEMENT BEGIN type=TIME token=" + token
                 + " | engine=" + (isUsingPhoneTts(resolved) ? "PHONE_TTS" : "RECORDED_VOICE"));
@@ -1026,6 +1041,7 @@ public class TimeAudioPlayer {
         // share one exclusive playback session across TimeAudioPlayer instances.
         stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_DEFAULT_MS, token);
         boolean shouldIncludeDate = includeDate || isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
 
@@ -1129,6 +1145,7 @@ public class TimeAudioPlayer {
 
         stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_DEFAULT_MS, token);
         diagnosticSource = "ANNOUNCE_DATE#" + token;
         recordPlaybackEvent("ANNOUNCEMENT BEGIN type=DATE token=" + token
                 + " | engine=" + (isUsingPhoneTts(resolved) ? "PHONE_TTS" : "RECORDED_VOICE"));
@@ -1231,6 +1248,7 @@ public class TimeAudioPlayer {
             return;
         }
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_DEFAULT_MS, token);
         speakWithPhoneTtsInternal(resolved, cleanMsg, language, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
@@ -1576,8 +1594,7 @@ public class TimeAudioPlayer {
                 // not when the request is merely accepted into its queue.
                 if (!hapticsStarted[0] && vibrateMs > 0L && token == playbackToken) {
                     hapticsStarted[0] = true;
-                    triggerStrongOneShotVibrateIfEnabled(resolved, vibrateMs);
-                    recordPlaybackEvent("HAPTIC STARTED fromTtsOnStart durationMs=" + vibrateMs);
+                    startHapticsOnce(resolved, vibrateMs, token);
                 }
             }
 
@@ -2040,7 +2057,7 @@ public class TimeAudioPlayer {
         pcmAudioQueuePlayer.play(new ArrayList<>(queue), pauseAfterIndexes, pauseDurationsMs,
                 () -> {
                     if (token == playbackToken)
-                        triggerStrongOneShotVibrateIfEnabled(ctx, vibrateDurationMs);
+                        startHapticsOnce(ctx, vibrateDurationMs, token);
                 },
                 new PcmAudioQueuePlayer.Callback() {
                     @Override public void onComplete() {
