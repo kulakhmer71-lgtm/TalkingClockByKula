@@ -102,7 +102,17 @@ jobs:
           COUNT="$(find "$PCM_DIR" -type f -name '*.wav' | wc -l)"
           test "$COUNT" -eq 1241
           cp -R "$PCM_DIR" "android/app/src/main/assets/"
-          echo "Packaged $COUNT generated PCM WAV assets; original MP3 source files remain unchanged in the repository."
+          find android/app/src/main/assets/audio -type f -name '*.mp3' -delete
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle")
+          g = p.read_text()
+          if "noCompress 'wav'" not in g:
+              g = re.sub(r"(android\s*\{)", r"\1\n    aaptOptions { noCompress 'wav' }", g, count=1)
+          p.write_text(g)
+          PY
+          echo "Packaged $COUNT PCM WAV assets only; original MP3 source files remain unchanged in the repository."
           cat pcm-conversion-report.txt | tail -n 7
 
       - name: Run Android alarm setup script
