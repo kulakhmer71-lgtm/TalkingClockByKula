@@ -317,7 +317,9 @@ jobs:
           grep -q "KEY_CUSTOM_ALARMS_JSON" android-native/ClockAlarmReceiver.java
           grep -q "scheduleAllCustomAlarms" android-native/ClockAlarmReceiver.java
           grep -q "parseChimeNumber" android-native/ClockAlarmReceiver.java
-          grep -q "chime2.wav" android-native/ClockAlarmReceiver.java
+          grep -q \"chime1.wav\" android-native/ClockAlarmReceiver.java
+          grep -q \"\\\"chime2\\\".equals(normalized)\" android-native/ClockAlarmReceiver.java
+          grep -q \"\\\"chime3\\\".equals(normalized)\" android-native/ClockAlarmReceiver.java
           grep -q "showCustomAlarmDialog" android-native/MainActivity.java
           grep -q "dayBits" android-native/MainActivity.java
           test -s android/app/src/main/assets/audio/chimes/chime1.wav
