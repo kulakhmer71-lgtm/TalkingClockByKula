@@ -93,7 +93,7 @@ public class TimeAudioPlayer {
     private static final String FILE_TODAY_IS = "today is.mp3";
     private static final String FILE_THE_DATE_IS = "the date is.mp3";
 
-    private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
+    private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
     private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = VIBRATE_DURATION_ALARM_MS;
@@ -1148,10 +1148,8 @@ public class TimeAudioPlayer {
                 chimeOnly.add(chimePath);
                 playQueueSeamless(resolved, chimeOnly, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> {
                     if (token != playbackToken) return;
-                    mainHandler.postDelayed(() -> {
-                        if (token != playbackToken) return;
-                        speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L, token, () -> notifyComplete(listener));
-                    }, CHIME_TO_SPEECH_GAP_MS);
+                    if (token != playbackToken) return;
+                    speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L, token, () -> notifyComplete(listener));
                 });
             } else {
                 speakWithPhoneTtsInternal(resolved, spokenDate, null, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
@@ -1192,11 +1190,9 @@ public class TimeAudioPlayer {
                 playQueueSeamless(resolved, chimeOnly, -1, 0L,
                         VIBRATE_DURATION_DEFAULT_MS, token, () -> {
                             if (token != playbackToken) return;
-                            mainHandler.postDelayed(() -> {
-                                if (token != playbackToken) return;
-                                speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L,
-                                        token, () -> notifyComplete(listener));
-                            }, CHIME_TO_SPEECH_GAP_MS);
+                            if (token != playbackToken) return;
+                            speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L,
+                                    token, () -> notifyComplete(listener));
                         });
             } else {
                 speakWithPhoneTtsInternal(resolved, spokenDate, null,
