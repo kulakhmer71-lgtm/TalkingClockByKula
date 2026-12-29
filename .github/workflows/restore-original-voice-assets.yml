@@ -1,161 +1,17 @@
-name: Restore original audio for all ten voice sets
+name: DISABLED - legacy MP3 voice restoration
 
 on:
-  push:
-    branches:
-      - feature/new-announcement-audio
-    paths:
-      - .github/workflows/restore-original-voice-assets.yml
   workflow_dispatch:
 
 permissions:
-  contents: write
-  actions: read
-
-concurrency:
-  group: restore-original-voice-assets
-  cancel-in-progress: false
+  contents: read
 
 jobs:
-  restore-and-verify:
+  disabled:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout the existing project branch and full history
-        uses: actions/checkout@v4
-        with:
-          ref: feature/new-announcement-audio
-          fetch-depth: 0
-
-      - name: Download the untouched nine-voice source backup
-        uses: actions/download-artifact@v4
-        with:
-          name: Nine announcement voices normalized and backup
-          repository: ${{ github.repository }}
-          run-id: 52348400633
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: /tmp/voice-backup-artifact
-
-      - name: Restore all original MP3 bitstreams and verify all ten sets
-        shell: bash
+      - name: Explain WAV-only asset policy
         run: |
-          set -euo pipefail
-          trap 'rc=$?; echo "::error::Voice restoration failed at line $LINENO (exit $rc)"; exit $rc' ERR
-          ROSE_SOURCE_COMMIT="0ded19722d72535ee944c4da335d083bdfb9d543"
-          VOICE_ROOT="android/app/src/main/assets/audio/voices"
-
-          SOURCE_ZIP="$(find /tmp/voice-backup-artifact -type f -name 'original_Speach_Time_backup.zip' -print -quit)"
-          test -n "$SOURCE_ZIP"
-          mkdir -p /tmp/original-nine-voices
-          unzip -q "$SOURCE_ZIP" -d /tmp/original-nine-voices
-
-          # Rose: restore all original repository MP3 blobs from before the 48 kHz conversion.
-          git cat-file -e "${ROSE_SOURCE_COMMIT}^{commit}"
-          git restore --source="$ROSE_SOURCE_COMMIT" --worktree -- "$VOICE_ROOT/rose"
-
-          # The other nine profiles: copy the untouched source MP3 bytes to the app's
-          # established canonical filenames. No filtering, trimming, resampling or re-encoding.
-          python3 - <<'PY'
-          import json, pathlib, shutil, subprocess
-          root = pathlib.Path("android/app/src/main/assets/audio/voices")
-          voices = ["alan","anne","bernadette","chris","kymberli","paula","richard","ryan","taffy"]
-          backup_root = pathlib.Path("/tmp/original-nine-voices")
-          candidates = [p.parent for p in backup_root.rglob("alan") if p.is_dir() and all((p.parent / v).is_dir() for v in voices)]
-          if not candidates:
-              print("Extracted backup tree:", [str(p) for p in backup_root.rglob("*") if p.is_dir()][:40])
-              raise SystemExit("Could not locate the nine original voice folders in the downloaded backup.")
-          source_root = candidates[0]
-          print("Located original voice source root:", source_root)
-          canonical = {
-              "itIs.mp3": "it is.mp3",
-              "oclock.mp3": "o'clock.mp3",
-              "theDateIs.mp3": "the date is.mp3",
-              "theTimeIs.mp3": "the time is.mp3",
-              "todayIs.mp3": "today is.mp3",
-          }
-          variants = {
-              "anne": {"it's.mp3": "its.mp3"},
-              "kymberli": {"itisnow.mp3": "itIsNow.mp3"},
-          }
-          restored = {}
-          source_checks = []
-          for voice in voices:
-              src_dir = source_root / voice
-              dst_dir = root / voice
-              if not src_dir.is_dir():
-                  raise SystemExit(f"Missing original source profile: {voice}")
-              count = 0
-              seen = set()
-              for src in sorted(src_dir.glob("*.mp3")):
-                  if src.name.lower() == "hundred.mp3":
-                      continue
-                  target_name = canonical.get(src.name, variants.get(voice, {}).get(src.name, src.name))
-                  dst = dst_dir / target_name
-                  if target_name in seen:
-                      raise SystemExit(f"Canonical filename collision: {voice}/{target_name}")
-                  seen.add(target_name)
-                  dst.parent.mkdir(parents=True, exist_ok=True)
-                  shutil.copyfile(src, dst)
-                  if src.read_bytes() != dst.read_bytes():
-                      raise SystemExit(f"Bitstream mismatch after restore: {voice}/{src.name}")
-                  source_checks.append({"voice": voice, "source": src.name, "target": target_name, "bytes": dst.stat().st_size})
-                  count += 1
-              restored[voice] = count
-          expected = {"alan":124,"anne":124,"bernadette":124,"chris":124,"kymberli":124,"paula":124,"richard":122,"ryan":124,"taffy":124}
-          if restored != expected:
-              raise SystemExit(f"Unexpected restored file counts: {restored}")
-          if any((root / v / "hundred.mp3").exists() for v in ["rose"] + voices):
-              raise SystemExit("hundred.mp3 must remain excluded from the app assets")
-
-          # Verify Rose files are exactly the original Git blobs from the pre-conversion commit.
-          rose_dir = root / "rose"
-          rose_files = sorted(rose_dir.glob("*.mp3"))
-          rose_checks = []
-          for p in rose_files:
-              rel = p.as_posix()
-              original_blob = subprocess.check_output(["git","rev-parse",f"0ded19722d72535ee944c4da335d083bdfb9d543:{rel}"], text=True).strip()
-              current_blob = subprocess.check_output(["git","hash-object",str(p)], text=True).strip()
-              if original_blob != current_blob:
-                  raise SystemExit(f"Rose original bitstream mismatch: {rel}")
-              rose_checks.append({"file":p.name,"blob":current_blob,"bytes":p.stat().st_size})
-          if len(rose_files) != 122:
-              raise SystemExit(f"Expected 122 Rose originals, found {len(rose_files)}")
-
-          report = {
-              "status":"PASS",
-              "policy":"Restore original MP3 bitstreams only; no trimming, filters, resampling, loudness normalization, or re-encoding.",
-              "rose_source_commit":"0ded19722d72535ee944c4da335d083bdfb9d543",
-              "rose_files":len(rose_checks),
-              "nine_voice_source":"untouched original_Speach_Time_backup.zip from workflow run 52348400633",
-              "nine_voice_files":restored,
-              "nine_voice_total":sum(restored.values()),
-              "hundred_mp3":"excluded as previously required",
-              "nine_voice_bitstream_checks":source_checks,
-              "rose_bitstream_checks":rose_checks
-          }
-          pathlib.Path("reports").mkdir(exist_ok=True)
-          pathlib.Path("reports/original_voice_restore_qc.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
-          print(json.dumps({k:v for k,v in report.items() if "checks" not in k},indent=2))
-          PY
-
-          # Decode-test every restored MP3 without modifying it.
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          python3 - <<'PY'
-          import pathlib, subprocess
-          files = sorted(pathlib.Path("android/app/src/main/assets/audio/voices").glob("*/*.mp3"))
-          if len(files) != 1236:
-              raise SystemExit(f"Expected 1236 voice MP3s, found {len(files)}")
-          for p in files:
-              subprocess.run(["ffmpeg","-v","error","-i",str(p),"-f","null","-"],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-          print(f"Decode validation passed for {len(files)} MP3 files across ten voice sets.")
-          PY
-
-          git add "$VOICE_ROOT" reports/original_voice_restore_qc.json
-          if git diff --cached --quiet; then
-            echo "All original audio assets already match; no commit needed."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Restore original MP3 bitstreams for all ten voice sets"
-            git push origin HEAD:feature/new-announcement-audio
-          fi
+          echo "This legacy MP3 restoration workflow is permanently disabled."
+          echo "The project now stores and reads PCM WAV assets directly."
+          echo "Do not restore MP3 files or re-encode the source audio."
