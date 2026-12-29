@@ -124,7 +124,6 @@ public class TimeAudioPlayer {
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private boolean hasAudioFocus = false;
-    private final List<File> composedVoiceFiles = Collections.synchronizedList(new ArrayList<>());
     private MediaPlayer playerA;
     private MediaPlayer playerB;
     private TextToSpeech ttsEngine;
@@ -2016,6 +2015,12 @@ public class TimeAudioPlayer {
         playQueueSeamless(ctx, queue, indexes, durations, vibrateDurationMs, token, onAllDone);
     }
 
+    /**
+     * Recorded announcements always play the original MP3 assets directly.
+     * Do not decode, resample, join, normalize, or rewrite voice recordings.
+     * The same prepared two-player queue is used for Time, Date, and combined
+     * announcements so every selected voice profile follows one playback path.
+     */
     private void playQueueSeamless(
             Context ctx,
             List<String> queue,
@@ -2026,157 +2031,12 @@ public class TimeAudioPlayer {
             Runnable onAllDone
     ) {
         if (token != playbackToken) return;
-        boolean hasRecordedVoice = false;
-        for (String asset : queue) {
-            if (asset != null && asset.startsWith("audio/voices/")
-                    && asset.toLowerCase(Locale.US).endsWith(".mp3")) {
-                hasRecordedVoice = true;
-                break;
-            }
-        }
-        if (!hasRecordedVoice) {
-            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
-                    vibrateDurationMs, token, onAllDone);
-            return;
-        }
-
-        // Date phrases must use the complete original MP3 assets. PCM decoding,
-        // channel conversion, and resampling in RecordedVoiceComposer can alter
-        // the perceived tone of the date recordings. Keeping the chime and date
-        // clips in one prepared queue also lets the first speech clip preload
-        // during the chime, avoiding a second prepareAsync delay after the chime.
-        boolean containsDatePhrase = false;
-        for (String asset : queue) {
-            if (asset == null) continue;
-            String normalizedAsset = asset.toLowerCase(Locale.US);
-            if (normalizedAsset.endsWith("/the date is.mp3")
-                    || normalizedAsset.endsWith("/today is.mp3")) {
-                containsDatePhrase = true;
-                break;
-            }
-        }
-        if (containsDatePhrase) {
-            recordPlaybackEvent("DATE VOICE ROUTE composer=SKIPPED"
-                    + " | source=ORIGINAL_MP3_ASSETS"
-                    + " | preload=IN_SAME_CHIME_QUEUE"
-                    + " | queue=" + describeAudioQueue(queue));
-            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
-                    vibrateDurationMs, token, onAllDone);
-            return;
-        }
-
-        // If a chime is first, do not make it wait for recorded-voice composition.
-        // Start the chime immediately while the remaining voice clips compose in parallel.
-        String first = queue.isEmpty() ? null : queue.get(0);
-        boolean chimeFirst = first != null && first.startsWith("audio/chimes/");
-        if (chimeFirst && queue.size() > 1) {
-            List<String> voiceQueue = new ArrayList<>(queue.subList(1, queue.size()));
-            int[] shiftedIndexes;
-            long[] shiftedDurations;
-            ArrayList<Integer> shiftedI = new ArrayList<>();
-            ArrayList<Long> shiftedD = new ArrayList<>();
-            long chimeSpeechGap = 0L;
-            for (int p = 0; pauseAfterIndexes != null && pauseDurationsMs != null
-                    && p < pauseAfterIndexes.length && p < pauseDurationsMs.length; p++) {
-                if (pauseAfterIndexes[p] == 0) {
-                    chimeSpeechGap = Math.max(chimeSpeechGap, pauseDurationsMs[p]);
-                } else if (pauseAfterIndexes[p] > 0) {
-                    shiftedI.add(pauseAfterIndexes[p] - 1);
-                    shiftedD.add(pauseDurationsMs[p]);
-                }
-            }
-            shiftedIndexes = new int[shiftedI.size()];
-            shiftedDurations = new long[shiftedD.size()];
-            for (int i = 0; i < shiftedI.size(); i++) {
-                shiftedIndexes[i] = shiftedI.get(i);
-                shiftedDurations[i] = shiftedD.get(i);
-            }
-
-            final long speechGapMs = chimeSpeechGap;
-            final RecordedVoiceComposer.Result[] composed = {null};
-            final boolean[] chimeDone = {false};
-            final boolean[] compositionDone = {false};
-            final boolean[] dispatched = {false};
-            final Runnable[] dispatch = new Runnable[1];
-            dispatch[0] = () -> {
-                // The chime is the timing boundary: never wait for PCM composition
-                // before starting speech. Use the composed queue only if it is ready;
-                // otherwise play the original original voice clips immediately with async cue
-                // preparation. Composition may finish in the background for the next
-                // announcement, but it must not delay this one.
-                if (dispatched[0] || !chimeDone[0] || token != playbackToken) return;
-                dispatched[0] = true;
-                RecordedVoiceComposer.Result result = compositionDone[0] ? composed[0] : null;
-                List<String> speechQueue = voiceQueue;
-                int[] speechPauseIndexes = shiftedIndexes;
-                long[] speechPauseDurations = shiftedDurations;
-                if (result != null && result.error == null && !result.queue.isEmpty()) {
-                    speechQueue = result.queue;
-                    speechPauseIndexes = result.pauseIndexes;
-                    speechPauseDurations = result.pauseDurations;
-                    if (!result.files.isEmpty()) composedVoiceFiles.addAll(result.files);
-                    recordPlaybackEvent("RECORDED VOICE COMPOSED profile=" + resolveVoiceFolder(ctx) + " groups=" + result.files.size()
-                            + " originalSegments=" + voiceQueue.size());
-                } else if (result != null && result.error != null) {
-                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
-                } else {
-                    recordPlaybackEvent("RECORDED VOICE IMMEDIATE FALLBACK: composition not ready at chime end");
-                }
-                final List<String> readyQueue = speechQueue;
-                final int[] readyPauseIndexes = speechPauseIndexes;
-                final long[] readyPauseDurations = speechPauseDurations;
-                Runnable playSpeech = () -> playQueueSeamlessPrepared(ctx, readyQueue,
-                        readyPauseIndexes, readyPauseDurations, 0L, token, onAllDone, false);
-                if (speechGapMs > 0L) mainHandler.postDelayed(playSpeech, speechGapMs);
-                else playSpeech.run();
-            };
-
-            // Start first audible cue before the background voice composition.
-            playQueueSeamlessPrepared(ctx, Collections.singletonList(first),
-                    new int[0], new long[0], vibrateDurationMs, token, () -> {
-                        chimeDone[0] = true;
-                        dispatch[0].run();
-                    });
-
-            Thread composerThread = new Thread(() -> {
-                RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
-                        ctx, voiceQueue, shiftedIndexes, shiftedDurations, ctx.getCacheDir());
-                mainHandler.post(() -> {
-                    if (token != playbackToken) {
-                        for (File file : result.files) try { file.delete(); } catch (Throwable ignored) {}
-                        return;
-                    }
-                    composed[0] = result;
-                    compositionDone[0] = true;
-                    // If speech already started from the original clips, this late
-                    // composition is intentionally not allowed to interrupt playback.
-                    if (!dispatched[0]) dispatch[0].run();
-                });
-            }, "SelectedVoiceComposer");
-            composerThread.start();
-            return;
-        }
-
-        Thread composerThread = new Thread(() -> {
-            RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
-                    ctx, queue, pauseAfterIndexes, pauseDurationsMs, ctx.getCacheDir());
-            mainHandler.post(() -> {
-                if (token != playbackToken) {
-                    for (File file : result.files) try { file.delete(); } catch (Throwable ignored) {}
-                    return;
-                }
-                if (result.error != null) {
-                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
-                } else if (!result.files.isEmpty()) {
-                    composedVoiceFiles.addAll(result.files);
-                    recordPlaybackEvent("RECORDED VOICE COMPOSED profile=" + resolveVoiceFolder(ctx) + " groups=" + result.files.size()
-                            + " originalSegments=" + queue.size());
-                }
-                playQueueSeamlessPrepared(ctx, result.queue, result.pauseIndexes,
-                        result.pauseDurations, vibrateDurationMs, token, onAllDone);
-            });
-        }, "SelectedVoiceComposer");
-        composerThread.start();
+        recordPlaybackEvent("PLAYER ROUTE originalMp3Queue=true"
+                + " | composer=DISABLED"
+                + " | profile=" + resolveVoiceFolder(ctx)
+                + " | queue=" + describeAudioQueue(queue));
+        playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                vibrateDurationMs, token, onAllDone);
     }
 
     private void playQueueSeamlessPrepared(
@@ -2553,12 +2413,6 @@ public class TimeAudioPlayer {
         playerA = null;
         releaseSingle(playerB);
         playerB = null;
-        synchronized (composedVoiceFiles) {
-            for (File file : composedVoiceFiles) {
-                try { file.delete(); } catch (Throwable ignored) {}
-            }
-            composedVoiceFiles.clear();
-        }
     }
 
     private void releaseTtsOnly() {
