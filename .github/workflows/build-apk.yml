@@ -1,4 +1,5 @@
 name: Build Android APK
+# Approved rebuild: date announcements now use original MP3 playback.
 
 on:
   workflow_dispatch:
