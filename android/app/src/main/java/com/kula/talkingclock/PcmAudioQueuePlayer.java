@@ -9,8 +9,10 @@ import android.os.Looper;
 import android.util.Log;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.List;
 
 /** Streams 44.1 kHz, signed 16-bit WAV source assets through one AudioTrack. */
@@ -20,6 +22,10 @@ final class PcmAudioQueuePlayer {
     private static final String TAG = "PcmAudioQueue";
     private static final int RATE = 44100;
     private static final int CHUNK = 8192;
+    // Remove only near-digital-silence at recorded-word boundaries; keep 8 ms
+    // of natural room tone on both sides so soft consonants are not clipped.
+    private static final int VOICE_SILENCE_THRESHOLD = 64;
+    private static final int VOICE_EDGE_PADDING_FRAMES = 352; // 8 ms at 44.1 kHz
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean cancelled;
@@ -67,17 +73,20 @@ final class PcmAudioQueuePlayer {
                 try (InputStream raw = context.getAssets().open(path);
                      BufferedInputStream in = new BufferedInputStream(raw)) {
                     skipWavHeader(in);
-                    int count;
-                    while (!cancelled && (count = in.read(bytes)) != -1) {
-                        if (count == 0) continue;
-                        int offset = 0;
-                        while (!cancelled && offset < count) {
-                            int written = audio.write(bytes, offset, count - offset);
+                    byte[] segment = readPcmSegment(in, path);
+                    int offset = 0;
+                    while (!cancelled && offset < segment.length) {
+                        int count = Math.min(bytes.length, segment.length - offset);
+                        System.arraycopy(segment, offset, bytes, 0, count);
+                        int writtenOffset = 0;
+                        while (!cancelled && writtenOffset < count) {
+                            int written = audio.write(bytes, writtenOffset, count - writtenOffset);
                             if (written < 0) throw new IOException("AudioTrack write error: " + written);
                             if (written == 0) continue;
-                            offset += written;
+                            writtenOffset += written;
                             framesWritten += written / 2;
                         }
+                        offset += count;
                     }
                 }
                 if (!started && !cancelled) {
@@ -106,6 +115,48 @@ final class PcmAudioQueuePlayer {
                 try { audio.release(); } catch (Throwable ignored) {}
             }
         }
+    }
+
+    /**
+     * Stream speech clips without the dead-air padding between recorded words.
+     * Source WAV files are never modified; trimming happens only in playback memory.
+     * Non-voice assets (chimes and alarms) are passed through byte-for-byte.
+     */
+    private static byte[] readPcmSegment(InputStream in, String path) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[CHUNK];
+        int count;
+        while ((count = in.read(buffer)) != -1) {
+            if (count > 0) output.write(buffer, 0, count);
+        }
+        byte[] pcm = output.toByteArray();
+        if (path == null || !path.startsWith("audio/voices/") || pcm.length < 4) {
+            return pcm;
+        }
+
+        // The validated voice assets are mono, signed 16-bit PCM.
+        int sampleCount = pcm.length / 2;
+        int firstAudible = -1;
+        int lastAudible = -1;
+        for (int i = 0; i < sampleCount; i++) {
+            int sample = (short) ((pcm[i * 2] & 0xff) | (pcm[i * 2 + 1] << 8));
+            if (Math.abs(sample) >= VOICE_SILENCE_THRESHOLD) {
+                if (firstAudible < 0) firstAudible = i;
+                lastAudible = i;
+            }
+        }
+        // Keep unusually quiet recordings intact rather than risk cutting speech.
+        if (firstAudible < 0) return pcm;
+
+        int startFrame = Math.max(0, firstAudible - VOICE_EDGE_PADDING_FRAMES);
+        int endFrame = Math.min(sampleCount, lastAudible + 1 + VOICE_EDGE_PADDING_FRAMES);
+        if (startFrame == 0 && endFrame == sampleCount) return pcm;
+
+        int startByte = startFrame * 2;
+        int endByte = endFrame * 2;
+        Log.d(TAG, "Trimmed voice edge silence in playback only: " + path
+                + " removedMs=" + ((pcm.length - (endByte - startByte)) / 2 * 1000L / RATE));
+        return Arrays.copyOfRange(pcm, startByte, endByte);
     }
 
     private static long pauseAfter(int index, int[] indexes, long[] durations) {
