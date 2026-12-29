@@ -943,7 +943,9 @@ public class TimeAudioPlayer {
         recordPlaybackEvent("ANNOUNCEMENT TYPE=TIME"
                 + " | profile=" + normalizeVoiceProfile(resolved.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                         .getString(KEY_VOICE_PROFILE, "rose"))
-                + " | is24Hour=" + is24Hour + " | includeIntro=" + includeIntro);
+                + " | is24Hour=" + is24Hour + " | includeIntro=" + includeIntro
+                + " | localDateTime=" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                        .format(Calendar.getInstance().getTime()));
         boolean shouldIncludeDate = isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
 
