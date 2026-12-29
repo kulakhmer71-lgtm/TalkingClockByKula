@@ -126,6 +126,7 @@ public class TimeAudioPlayer {
     private boolean hasAudioFocus = false;
     private MediaPlayer playerA;
     private MediaPlayer playerB;
+    private PcmAudioQueuePlayer pcmAudioQueuePlayer;
     private TextToSpeech ttsEngine;
     private String activeTtsEnginePackage;
     private boolean ttsEngineReady = false;
@@ -2018,154 +2019,44 @@ public class TimeAudioPlayer {
      * selected voice-profile asset paths.
      */
     private void playQueueSeamless(
-            Context ctx,
-            List<String> queue,
-            int[] pauseAfterIndexes,
-            long[] pauseDurationsMs,
-            long vibrateDurationMs,
-            int token,
-            Runnable onAllDone
+            Context ctx, List<String> queue, int[] pauseAfterIndexes, long[] pauseDurationsMs,
+            long vibrateDurationMs, int token, Runnable onAllDone
     ) {
         if (token != playbackToken) return;
-        recordPlaybackEvent("PLAYER ROUTE originalMp3Queue=true"
-                + " | composer=DISABLED"
-                + " | handoff=BUILD_710_PREPARE_STANDBY_BEFORE_START"
-                + " | profile=" + resolveVoiceFolder(ctx)
-                + " | queue=" + describeAudioQueue(queue));
-
         if (queue == null || queue.isEmpty()) {
             releasePlayersOnly();
             abandonFocusSafely();
             if (onAllDone != null) onAllDone.run();
             return;
         }
-
         requestFocusForContext(ctx);
-        if (playerA == null) playerA = createConfiguredPlayer(ctx);
-        if (playerB == null) playerB = createConfiguredPlayer(ctx);
-
-        final int[] indexHolder = {0};
-        final boolean[] slotA = {true};
-        final boolean[] standbyReady = {false};
-
-        final Runnable stepRunner = new Runnable() {
-            @Override
-            public void run() {
-                if (token != playbackToken) return;
-
-                int idx = indexHolder[0];
-                if (idx >= queue.size()) {
-                    releasePlayersOnly();
-                    abandonFocusSafely();
-                    if (onAllDone != null) onAllDone.run();
-                    return;
-                }
-
-                MediaPlayer active = slotA[0] ? playerA : playerB;
-                MediaPlayer standby = slotA[0] ? playerB : playerA;
-                slotA[0] = !slotA[0];
-                indexHolder[0] = idx + 1;
-
-                String currentPath = queue.get(idx);
-                long selectedPauseDurationMs = 0L;
-                if (pauseAfterIndexes != null && pauseDurationsMs != null) {
-                    for (int p = 0; p < pauseAfterIndexes.length && p < pauseDurationsMs.length; p++) {
-                        if (idx == pauseAfterIndexes[p]) {
-                            selectedPauseDurationMs = Math.max(0L, pauseDurationsMs[p]);
-                            break;
-                        }
-                    }
-                }
-                final boolean shouldPauseAfterThis =
-                        selectedPauseDurationMs > 0L && indexHolder[0] < queue.size();
-                final long pauseAfterThisMs = selectedPauseDurationMs;
-                final boolean[] completedOnce = {false};
-
-                final Runnable advanceNext = () -> {
-                    if (completedOnce[0]) return;
-                    completedOnce[0] = true;
-                    if (token != playbackToken) {
-                        releasePlayersOnly();
-                        abandonFocusSafely();
-                        return;
-                    }
-                    if (shouldPauseAfterThis) {
-                        mainHandler.postDelayed(() -> {
-                            if (token != playbackToken) {
-                                releasePlayersOnly();
-                                abandonFocusSafely();
-                                return;
-                            }
-                            run();
-                        }, pauseAfterThisMs);
-                    } else {
-                        run();
-                    }
-                };
-
-                active.setOnCompletionListener(player -> {
-                    recordPlaybackEvent("VOICE ASSET COMPLETED token=" + token
-                            + " index=" + idx + " path=" + currentPath);
-                    advanceNext.run();
-                });
-                active.setOnErrorListener((player, what, extra) -> {
-                    String error = "MP error (" + what + "/" + extra + ") on " + currentPath;
-                    Log.e(TAG, error);
-                    reportDiagnostic(error, true);
-                    advanceNext.run();
-                    return true;
-                });
-
-                try {
-                    // Match Build #710: load the current segment if it was not
-                    // already prepared as the previous segment's standby player.
-                    if (!standbyReady[0]) {
-                        configureAndLoadPlayer(ctx, active, currentPath);
-                    }
-                    standbyReady[0] = false;
-
-                    // Match Build #710: prepare and link the next MP3 BEFORE
-                    // starting the current one, so the handoff is already ready.
-                    int nextIdx = indexHolder[0];
-                    if (nextIdx < queue.size() && token == playbackToken) {
-                        try {
-                            configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
-                            standbyReady[0] = true;
-                            boolean linked = !shouldPauseAfterThis
-                                    && linkNextMediaPlayerSafely(active, standby);
-                            recordPlaybackEvent("QUEUE HANDOFF mode="
-                                    + (linked ? "MEDIA_PLAYER_AUTO_LINK" : "BUILD_710_MANUAL_OR_PAUSED")
-                                    + " index=" + idx + " nextIndex=" + nextIdx
-                                    + " nextAsset=" + queue.get(nextIdx));
-                        } catch (IOException | RuntimeException prepareError) {
-                            standbyReady[0] = false;
-                            recordPlaybackEvent("STANDBY PREPARE FAILED index=" + nextIdx
-                                    + " nextAsset=" + queue.get(nextIdx)
-                                    + " error=" + prepareError.getClass().getSimpleName());
-                        }
-                    }
-
-                    if (idx == 0) {
+        releasePlayersOnly();
+        pcmAudioQueuePlayer = new PcmAudioQueuePlayer(ctx);
+        recordPlaybackEvent("PLAYER ROUTE directPcmAudioTrack=true sampleRate=44100 encoding=PCM_16BIT"
+                + " | composer=DISABLED | profile=" + resolveVoiceFolder(ctx)
+                + " | queue=" + describeAudioQueue(queue));
+        pcmAudioQueuePlayer.play(new ArrayList<>(queue), pauseAfterIndexes, pauseDurationsMs,
+                () -> {
+                    if (token == playbackToken)
                         triggerStrongOneShotVibrateIfEnabled(ctx, vibrateDurationMs);
+                },
+                new PcmAudioQueuePlayer.Callback() {
+                    @Override public void onComplete() {
+                        if (token != playbackToken) return;
+                        pcmAudioQueuePlayer = null;
+                        abandonFocusSafely();
+                        recordPlaybackEvent("PCM QUEUE COMPLETED token=" + token);
+                        if (onAllDone != null) onAllDone.run();
                     }
-                    active.start();
-                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED token=" + token
-                            + " index=" + idx + " path=" + currentPath);
-                } catch (IOException | RuntimeException e) {
-                    standbyReady[0] = false;
-                    Log.e(TAG, "Failed to play asset: " + currentPath, e);
-                    reportDiagnostic("Failed to play audio asset " + currentPath
-                            + ": " + e.getClass().getSimpleName(), true);
-                    advanceNext.run();
-                }
-            }
-        };
-
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            stepRunner.run();
-        } else {
-            mainHandler.post(stepRunner);
-        }
+                    @Override public void onError(String message) {
+                        if (token != playbackToken) return;
+                        pcmAudioQueuePlayer = null;
+                        abandonFocusSafely();
+                        String error = "PCM AudioTrack playback failed: " + message;
+                        reportDiagnostic(error, true);
+                        if (onAllDone != null) onAllDone.run();
+                    }
+                });
     }
 
     private void playSingleAsset(Context ctx, String assetPath, Integer token, Runnable onDone) {
@@ -2315,6 +2206,7 @@ public class TimeAudioPlayer {
     }
 
     private void releasePlayersOnly() {
+        if (pcmAudioQueuePlayer != null) { pcmAudioQueuePlayer.cancel(); pcmAudioQueuePlayer = null; }
         releaseSingle(playerA);
         playerA = null;
         releaseSingle(playerB);
