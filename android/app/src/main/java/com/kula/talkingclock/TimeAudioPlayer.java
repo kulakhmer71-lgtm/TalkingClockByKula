@@ -93,6 +93,8 @@ public class TimeAudioPlayer {
     private static final String FILE_TODAY_IS = "today is.wav";
     private static final String FILE_THE_DATE_IS = "the date is.wav";
 
+    // Keep word-to-word transitions continuous. Speech WAV edge silence is
+    // trimmed in playback memory by PcmAudioQueuePlayer; source assets stay intact.
     private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
     private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
@@ -1088,8 +1090,8 @@ public class TimeAudioPlayer {
         int dateStartIndex = queue.size();
         queue.addAll(voiceQueue);
 
-        // Keep the recorded date month-to-year transition gap at the configured value.
-        // The day-to-month transition and the TTS path remain unchanged.
+        // Month -> year is intentionally gapless; the WAV queue trims only
+        // near-silent clip edges while preserving a short natural speech buffer.
         int monthIndex = dateStartIndex + 3;
         int[] pauseIndexes;
         long[] pauseDurations;
