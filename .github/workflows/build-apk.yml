@@ -5,23 +5,15 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - main
-      - fix/temporary-audio-service-phone-tts # isolated verification build
-      - migration/kula-package-name # package migration verification build
-      - feature/volume-key-shortcuts-test # isolated volume shortcut verification build
-      - chore/kula-time-assistant-rebrand # app-wide branding verification build
-      - test/audio-performance-safety # isolated audio performance safety build
-      - feature/khmer-calendar-test # isolated Khmer calendar verification build
-      - feature/new-announcement-audio # approved recorded voice profile release build
+      - feature/new-announcement-audio
 
 permissions:
   contents: write
 
 jobs:
   build-apk:
-    # Audio restoration commits must not create an APK unless explicitly dispatched.
-    # APK builds are manual only; source-code pushes must not create an APK without approval.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    # Automatically build the approved feature branch after each push; manual dispatch remains available.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feature/new-announcement-audio') }}
     runs-on: ubuntu-24.04
 
     steps:
@@ -102,7 +94,11 @@ jobs:
           p = Path("android/app/build.gradle")
           g = p.read_text()
           if "noCompress 'wav'" not in g:
-              g = re.sub(r"(android\\s*\\{)", r"\\1\\n    aaptOptions { noCompress 'wav' }", g, count=1)
+              match = re.search(r"android\\s*\\{", g)
+              if not match:
+                  raise SystemExit("Could not find android { block to configure WAV packaging")
+              insert_at = match.end()
+              g = g[:insert_at] + "\\n    aaptOptions { noCompress 'wav' }" + g[insert_at:]
           p.write_text(g)
           PY
           echo "Validated and packaged the existing WAV source assets directly; no audio conversion is performed."
