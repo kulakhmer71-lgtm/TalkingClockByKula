@@ -20,7 +20,7 @@ permissions:
 jobs:
   build-apk:
     # Audio restoration commits must not create an APK unless explicitly dispatched.
-    if: ${{ !contains(github.event.head_commit.message || '', 'voice restoration') && !contains(github.event.head_commit.message || '', 'Restore original MP3 bitstreams') }}
+    if: ${{ !contains(github.event.head_commit.message || '', 'voice restoration') && !contains(github.event.head_commit.message || '', 'Restore original MP3 bitstreams') && !contains(github.event.head_commit.message || '', 'MP3 to WAV asset migration') }}
     runs-on: ubuntu-24.04
 
     steps:
