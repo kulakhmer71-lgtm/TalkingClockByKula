@@ -1,4 +1,4 @@
-name: Convert all announcement audio to PCM 44.1 kHz
+name: Validate existing PCM WAV source assets
 
 on:
   push:
@@ -14,26 +14,12 @@ permissions:
   contents: read
 
 jobs:
-  convert:
+  validate:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout approved feature branch
         uses: actions/checkout@v4
         with:
           ref: feature/new-announcement-audio
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-      - name: Convert original MP3 files to PCM WAV
+      - name: Validate WAV-only source assets
         run: python3 scripts/convert_audio_to_pcm.py
-      - name: Upload generated PCM assets and conversion report
-        uses: actions/upload-artifact@v4
-        with:
-          name: Talking-Clock-PCM-44100-Assets
-          path: |
-            android/app/build/generated/pcmAssets/audio/
-            pcm-conversion-report.txt
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
