@@ -168,6 +168,7 @@ public class TalkingClockForegroundService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        ClockAlarmReceiver.installCrashHandler(this);
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         createNotificationChannel();
         // A service launched with startForegroundService() must enter foreground
