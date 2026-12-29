@@ -1,7 +1,6 @@
 package com.kula.talkingclock;
 
 import android.Manifest;
-import android.app.ActivityManager;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -210,13 +209,30 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         boolean batteryUnrestricted = true;
         boolean powerSave = false;
+        boolean screenInteractive = true;
         try {
             PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
             if (power != null) {
                 batteryUnrestricted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
                         || power.isIgnoringBatteryOptimizations(context.getPackageName());
                 powerSave = power.isPowerSaveMode();
+                screenInteractive = power.isInteractive();
             }
+        } catch (Exception ignored) { }
+
+        String memory = "?";
+        try {
+            ActivityManager activityManager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            if (activityManager != null) {
+                ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+                activityManager.getMemoryInfo(memoryInfo);
+                long availableMb = memoryInfo.availMem / (1024L * 1024L);
+                memory = "ramAvailMB=" + availableMb + "/low=" + (memoryInfo.lowMemory ? "yes" : "no");
+            }
+            Runtime runtime = Runtime.getRuntime();
+            long heapUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L);
+            long heapMaxMb = runtime.maxMemory() / (1024L * 1024L);
+            memory += "/heap=" + heapUsedMb + "/" + heapMaxMb + "MB";
         } catch (Exception ignored) { }
 
         String battery = "?";
@@ -253,7 +269,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 + " | ACCESS exactAlarm=" + (exactAlarm ? "OK" : "NO")
                 + " notifications=" + (notifications ? "OK" : "NO")
                 + " batteryUnrestricted=" + (batteryUnrestricted ? "YES" : "NO")
-                + " powerSave=" + (powerSave ? "ON" : "OFF") + " battery=" + battery;
+                + " powerSave=" + (powerSave ? "ON" : "OFF")
+                + " screen=" + (screenInteractive ? "ON" : "OFF")
+                + " battery=" + battery + " " + memory;
     }
 
     private static String buildDiagnosticRow(long now, long elapsedMs, long sequence, String message) {
@@ -304,7 +322,6 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static synchronized void addDiagnostic(Context context, String message) {
         if (context == null || message == null) return;
         try {
-            message = classifyDiagnostic(message);
             Context appContext = context.getApplicationContext();
             SharedPreferences p = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             long now = System.currentTimeMillis();
