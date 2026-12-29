@@ -95,7 +95,7 @@ jobs:
 
       - name: Validate existing WAV source assets
         run: |
-          python3 scripts/convert_audio_to_pcm.py
+          python3 scripts/validate_pcm_wav_assets.py
           python3 - <<'PY'
           from pathlib import Path
           import re
