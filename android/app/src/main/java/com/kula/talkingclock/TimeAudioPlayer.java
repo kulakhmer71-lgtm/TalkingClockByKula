@@ -2040,6 +2040,31 @@ public class TimeAudioPlayer {
             return;
         }
 
+        // Date phrases must use the complete original MP3 assets. PCM decoding,
+        // channel conversion, and resampling in RecordedVoiceComposer can alter
+        // the perceived tone of the date recordings. Keeping the chime and date
+        // clips in one prepared queue also lets the first speech clip preload
+        // during the chime, avoiding a second prepareAsync delay after the chime.
+        boolean containsDatePhrase = false;
+        for (String asset : queue) {
+            if (asset == null) continue;
+            String normalizedAsset = asset.toLowerCase(Locale.US);
+            if (normalizedAsset.endsWith("/the date is.mp3")
+                    || normalizedAsset.endsWith("/today is.mp3")) {
+                containsDatePhrase = true;
+                break;
+            }
+        }
+        if (containsDatePhrase) {
+            recordPlaybackEvent("DATE VOICE ROUTE composer=SKIPPED"
+                    + " | source=ORIGINAL_MP3_ASSETS"
+                    + " | preload=IN_SAME_CHIME_QUEUE"
+                    + " | queue=" + describeAudioQueue(queue));
+            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                    vibrateDurationMs, token, onAllDone);
+            return;
+        }
+
         // If a chime is first, do not make it wait for recorded-voice composition.
         // Start the chime immediately while the remaining voice clips compose in parallel.
         String first = queue.isEmpty() ? null : queue.get(0);
