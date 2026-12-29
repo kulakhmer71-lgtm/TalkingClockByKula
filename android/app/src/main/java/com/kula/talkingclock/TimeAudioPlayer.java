@@ -940,6 +940,10 @@ public class TimeAudioPlayer {
 
         stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        recordPlaybackEvent("ANNOUNCEMENT TYPE=TIME"
+                + " | profile=" + normalizeVoiceProfile(resolved.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .getString(KEY_VOICE_PROFILE, "rose"))
+                + " | is24Hour=" + is24Hour + " | includeIntro=" + includeIntro);
         boolean shouldIncludeDate = isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
 
@@ -1102,6 +1106,12 @@ public class TimeAudioPlayer {
 
         stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        recordPlaybackEvent("ANNOUNCEMENT TYPE=DATE"
+                + " | profile=" + normalizeVoiceProfile(resolved.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .getString(KEY_VOICE_PROFILE, "rose"))
+                + " | dateMode=" + dateMode
+                + " | calendar=" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                        .format(Calendar.getInstance().getTime()));
         String chimePath = (chimeNum > 0) ? resolveFirstAvailableChimePath(resolved, chimeNum) : null;
 
         if (isUsingPhoneTts(resolved)) {
