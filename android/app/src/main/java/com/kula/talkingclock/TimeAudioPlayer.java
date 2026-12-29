@@ -2102,8 +2102,8 @@ public class TimeAudioPlayer {
 
         recordPlaybackEvent("PLAYER ROUTE token=" + token + " preparedQueueCount=" + queue.size()
                 + " | queue=" + describeAudioQueue(queue));
-        boolean focusGranted = requestFocusForContext(ctx);
-        recordPlaybackEvent("AUDIO_FOCUS token=" + token + " granted=" + focusGranted);
+        requestFocusForContext(ctx);
+        recordPlaybackEvent("AUDIO_FOCUS token=" + token + " hasAudioFocus=" + hasAudioFocus);
         if (playerA == null) playerA = createConfiguredPlayer(ctx);
         if (playerB == null) playerB = createConfiguredPlayer(ctx);
 
