@@ -16,6 +16,7 @@ import java.util.List;
  * plays each MP3 directly through MediaPlayer.
  *
  * Chimes and explicit pause positions remain handled by TimeAudioPlayer.
+ * Original MP3 assets are never converted to WAV or otherwise re-encoded.
  */
 final class RecordedVoiceComposer {
     static final class Result {
