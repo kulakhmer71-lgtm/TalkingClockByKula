@@ -262,7 +262,7 @@ jobs:
           for required in ("VOLUME_SHORTCUT_MEDIA_TRIGGER", "VOLUME_SHORTCUT_TIME", "VOLUME_SHORTCUT_DATE"):
               assert required in service, f"Volume shortcut diagnostics missing {required}"
           for required in ("TTS INIT FAILED", "TTS PLAYBACK FAILED",
-                           "TIME VOICE ASSET PLAYBACK STARTED", "Failed to play audio asset"):
+                           "TIME VOICE ASSET PLAYBACK STARTED", "Failed to prepare audio asset", "Failed to start audio asset"):
               assert required in audio, f"Audio/TTS diagnostics missing {required}"
           print("Verified: diagnostic entries classify type, feature, origin, source and stage; manual, automatic, lifecycle, audio and reminder events are covered; retention is one hour.")
           PY
