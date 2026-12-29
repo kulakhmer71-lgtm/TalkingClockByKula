@@ -11,6 +11,7 @@ SOURCE = Path("android/app/src/main/assets/audio")
 EXPECTED_FILES = 1241
 TARGET_RATE = 44100
 EXPECTED_SAMPLE_WIDTH = 2
+EXPECTED_CHANNELS = 1
 
 def main():
     if not SOURCE.is_dir():
@@ -29,8 +30,8 @@ def main():
                     raise SystemExit(f"Wrong sample rate {audio.getframerate()} Hz: {path}")
                 if audio.getsampwidth() != EXPECTED_SAMPLE_WIDTH:
                     raise SystemExit(f"Expected signed 16-bit PCM WAV: {path}")
-                if audio.getnchannels() not in (1, 2):
-                    raise SystemExit(f"Unsupported channel count {audio.getnchannels()}: {path}")
+                if audio.getnchannels() != EXPECTED_CHANNELS:
+                    raise SystemExit(f"Expected mono PCM WAV for seamless AudioTrack playback; found {audio.getnchannels()} channels: {path}")
                 if audio.getnframes() <= 0:
                     raise SystemExit(f"Empty WAV asset: {path}")
         except (wave.Error, EOFError) as error:
@@ -42,6 +43,7 @@ def main():
     print(f"MP3_FILES={len(mp3_files)}")
     print(f"OUTPUT_SAMPLE_RATE={TARGET_RATE}")
     print("OUTPUT_CODEC=pcm_s16le")
+    print(f"OUTPUT_CHANNELS={EXPECTED_CHANNELS}")
     print(f"TOTAL_PCM_WAV_BYTES={total_bytes}")
     print(f"TOTAL_PCM_WAV_MIB={total_bytes / (1024 * 1024):.2f}")
 
