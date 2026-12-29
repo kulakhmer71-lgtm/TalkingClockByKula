@@ -141,7 +141,6 @@ final class RecordedVoiceComposer {
                             Decoded decoded=decodeCached(context, original.get(j));
                             byte[] normalized=toMono48000(decoded.pcm, decoded.sampleRate,
                                     decoded.channels, decoded.encoding);
-                            recordPcmDiagnostic(context, original.get(j), decoded, normalized);
                             pcm.write(normalized);
                         }
                         File pendingWav = File.createTempFile("rose_join_", ".part", composedCacheDir);
@@ -400,35 +399,6 @@ final class RecordedVoiceComposer {
             out.putShort((short)sample);
         }
         return out.array();
-    }
-
-    private static void recordPcmDiagnostic(Context context, String assetPath,
-                                            Decoded decoded, byte[] outputPcm) {
-        if (context == null || outputPcm == null || outputPcm.length < 2) return;
-        try {
-            ByteBuffer samples = ByteBuffer.wrap(outputPcm).order(ByteOrder.LITTLE_ENDIAN);
-            long sumSquares = 0L;
-            int peak = 0;
-            int count = outputPcm.length / 2;
-            for (int i = 0; i < count; i++) {
-                int sample = samples.getShort();
-                int absolute = Math.abs(sample == Short.MIN_VALUE ? 32768 : sample);
-                if (absolute > peak) peak = absolute;
-                sumSquares += (long) sample * sample;
-            }
-            double rms = count == 0 ? 0.0 : Math.sqrt(sumSquares / (double) count);
-            long durationMs = Math.round(count * 1000.0 / OUTPUT_RATE);
-            ClockAlarmReceiver.addDiagnostic(context,
-                    "AUDIO_PCM | asset=" + assetPath
-                    + " | inputRateHz=" + decoded.sampleRate
-                    + " | inputChannels=" + decoded.channels
-                    + " | inputEncoding=" + decoded.encoding
-                    + " | outputRateHz=" + OUTPUT_RATE
-                    + " | outputChannels=1 | outputBits=16"
-                    + " | durationMs=" + durationMs
-                    + " | peak=" + peak + " | rms=" + String.format(java.util.Locale.US, "%.1f", rms));
-        } catch (Throwable ignored) {
-        }
     }
 
     private static void writeWav(File file,byte[] pcm,int rate) throws IOException {
