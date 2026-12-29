@@ -28,7 +28,7 @@ import java.util.concurrent.FutureTask;
 
 /** Runtime PCM joiner shared by all selected recorded voice profiles. Chimes and explicit pauses remain separate. */
 final class RecordedVoiceComposer {
-    private static final int OUTPUT_RATE = 48000;
+    private static final int OUTPUT_RATE = 44100;
     private static final long MAX_COMPOSED_CACHE_BYTES = 32L * 1024L * 1024L;
     // Bound decoded PCM retained in RAM; the selected profile can contain over 120 clips.
     private static final long MAX_DECODE_CACHE_BYTES = 24L * 1024L * 1024L;
@@ -106,7 +106,7 @@ final class RecordedVoiceComposer {
             }
         }
         int[] oldToNew = new int[original.size()];
-        File composedCacheDir = new File(cacheDir, "recorded_voice_composed_v2_48k");
+        File composedCacheDir = new File(cacheDir, "recorded_voice_composed_v3_44100");
         if (!composedCacheDir.exists() && !composedCacheDir.mkdirs()) {
             return new Result(new ArrayList<>(original), pauseIndexes, pauseDurations,
                     new ArrayList<File>(), "Unable to create composed voice cache");
@@ -139,7 +139,7 @@ final class RecordedVoiceComposer {
                         ByteArrayOutputStream pcm = new ByteArrayOutputStream();
                         for (int j=start;j<=end;j++) {
                             Decoded decoded=decodeCached(context, original.get(j));
-                            byte[] normalized=toMono48000(decoded.pcm, decoded.sampleRate,
+                            byte[] normalized=toMono44100(decoded.pcm, decoded.sampleRate,
                                     decoded.channels, decoded.encoding);
                             pcm.write(normalized);
                         }
@@ -370,7 +370,7 @@ final class RecordedVoiceComposer {
         }
     }
 
-    private static byte[] toMono48000(byte[] input,int rate,int channels,int encoding) throws IOException {
+    private static byte[] toMono44100(byte[] input,int rate,int channels,int encoding) throws IOException {
         if(channels<1) channels=1;
         boolean isFloat=encoding==4;
         int bytesPerSample=isFloat?4:2;
