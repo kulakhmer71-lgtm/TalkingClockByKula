@@ -5,7 +5,7 @@ on:
     branches:
       - feature/new-announcement-audio
     paths:
-      - "scripts/convert_audio_to_pcm.py"
+      - "scripts/validate_pcm_wav_assets.py"
       - ".github/workflows/convert-audio-to-pcm.yml"
       - "android/app/src/main/assets/audio/**"
   workflow_dispatch:
@@ -22,4 +22,4 @@ jobs:
         with:
           ref: feature/new-announcement-audio
       - name: Validate WAV-only source assets
-        run: python3 scripts/convert_audio_to_pcm.py
+        run: python3 scripts/validate_pcm_wav_assets.py
