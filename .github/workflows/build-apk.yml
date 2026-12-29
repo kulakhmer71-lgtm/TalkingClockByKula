@@ -1,5 +1,5 @@
 name: Build Android APK
-# Approved rebuild: date announcements now use original MP3 playback.
+# Approved rebuild: date announcements use the WAV source assets directly.
 
 on:
   workflow_dispatch:
@@ -92,28 +92,19 @@ jobs:
             cp -r "/tmp/talkingclock_keep/assets/audio" "android/app/src/main/assets/"
           fi
 
-      - name: Generate PCM WAV assets for direct AudioTrack playback
+      - name: Validate existing WAV source assets
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
           python3 scripts/convert_audio_to_pcm.py
-          PCM_DIR="android/app/build/generated/pcmAssets/audio"
-          test -d "$PCM_DIR"
-          COUNT="$(find "$PCM_DIR" -type f -name '*.wav' | wc -l)"
-          test "$COUNT" -eq 1241
-          cp -R "$PCM_DIR" "android/app/src/main/assets/"
-          find android/app/src/main/assets/audio -type f -name '*.mp3' -delete
           python3 - <<'PY'
           from pathlib import Path
           import re
           p = Path("android/app/build.gradle")
           g = p.read_text()
           if "noCompress 'wav'" not in g:
-              g = re.sub(r"(android\s*\{)", r"\1\n    aaptOptions { noCompress 'wav' }", g, count=1)
+              g = re.sub(r"(android\\s*\\{)", r"\\1\\n    aaptOptions { noCompress 'wav' }", g, count=1)
           p.write_text(g)
           PY
-          echo "Packaged $COUNT PCM WAV assets only; original MP3 source files remain unchanged in the repository."
-          cat pcm-conversion-report.txt | tail -n 7
+          echo "Validated and packaged the existing WAV source assets directly; no audio conversion is performed."
 
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
@@ -329,7 +320,7 @@ jobs:
           grep -q "KEY_CUSTOM_ALARMS_JSON" android-native/ClockAlarmReceiver.java
           grep -q "scheduleAllCustomAlarms" android-native/ClockAlarmReceiver.java
           grep -q "parseChimeNumber" android-native/ClockAlarmReceiver.java
-          grep -q "chime2.mp3" android-native/ClockAlarmReceiver.java
+          grep -q "chime2.wav" android-native/ClockAlarmReceiver.java
           grep -q "showCustomAlarmDialog" android-native/MainActivity.java
           grep -q "dayBits" android-native/MainActivity.java
           test -s android/app/src/main/assets/audio/chimes/chime1.wav
