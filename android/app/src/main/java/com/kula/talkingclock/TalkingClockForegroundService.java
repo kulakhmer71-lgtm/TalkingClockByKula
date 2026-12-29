@@ -389,8 +389,13 @@ public class TalkingClockForegroundService extends Service {
 
     private int getConfiguredChimeNumber(SharedPreferences prefs) {
         if (!prefs.getBoolean("chimeEnabled", true)) return 0;
-        String chime = prefs.getString("chimeSound", "chime1.mp3");
-        return "chime2.mp3".equals(chime) ? 2 : ("chime3.mp3".equals(chime) ? 3 : 1);
+        String chime = prefs.getString("chimeSound", "chime1.wav");
+        if (chime == null) return 1;
+        String base = chime.trim().toLowerCase(java.util.Locale.US);
+        int dot = base.lastIndexOf('.');
+        if (dot > 0) base = base.substring(0, dot);
+        return "chime2".equals(base) || "2".equals(base) ? 2
+                : ("chime3".equals(base) || "3".equals(base) ? 3 : 1);
     }
 
     private void finishShortcutPlayback(int generation) {
