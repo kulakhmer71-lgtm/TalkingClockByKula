@@ -1,0 +1,63 @@
+name: Replace source MP3 assets with PCM WAV
+
+on:
+  push:
+    branches:
+      - feature/new-announcement-audio
+    paths:
+      - ".github/workflows/replace-audio-mp3-with-wav.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert-and-commit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout approved project branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Convert all source audio to PCM WAV
+        run: |
+          set -euo pipefail
+          python3 scripts/convert_audio_to_pcm.py
+          AUDIO_DIR="android/app/src/main/assets/audio"
+          PCM_DIR="android/app/build/generated/pcmAssets/audio"
+          test -d "$PCM_DIR"
+          WAV_COUNT="$(find "$PCM_DIR" -type f -name '*.wav' | wc -l)"
+          test "$WAV_COUNT" -eq 1241
+          cp -R "$PCM_DIR/." "$AUDIO_DIR/"
+          find "$AUDIO_DIR" -type f -name '*.mp3' -delete
+          SOURCE_WAV_COUNT="$(find "$AUDIO_DIR" -type f -name '*.wav' | wc -l)"
+          SOURCE_MP3_COUNT="$(find "$AUDIO_DIR" -type f -name '*.mp3' | wc -l)"
+          test "$SOURCE_WAV_COUNT" -eq 1241
+          test "$SOURCE_MP3_COUNT" -eq 0
+          if find "$AUDIO_DIR" -type f -name '*.wav' -size +90M | grep -q .; then
+            echo "::error::A WAV file exceeds the safe GitHub repository file-size limit."
+            exit 1
+          fi
+          echo "SOURCE_WAV_COUNT=$SOURCE_WAV_COUNT"
+          echo "SOURCE_MP3_COUNT=$SOURCE_MP3_COUNT"
+          cat pcm-conversion-report.txt | tail -n 7
+
+      - name: Commit WAV-only source assets
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A android/app/src/main/assets/audio
+          if git diff --cached --quiet; then
+            echo "No source audio changes to commit."
+            exit 0
+          fi
+          git commit -m "MP3 to WAV asset migration: replace all source audio"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
