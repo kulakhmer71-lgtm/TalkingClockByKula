@@ -60,6 +60,7 @@ final class PcmAudioQueuePlayer {
             }
             audio.play();
             boolean started = false;
+            long framesWritten = 0L;
             byte[] bytes = new byte[CHUNK];
             for (int index = 0; index < paths.size() && !cancelled; index++) {
                 String path = toWavPath(paths.get(index));
@@ -75,6 +76,7 @@ final class PcmAudioQueuePlayer {
                             if (written < 0) throw new IOException("AudioTrack write error: " + written);
                             if (written == 0) continue;
                             offset += written;
+                            framesWritten += written / 2;
                         }
                     }
                 }
@@ -86,18 +88,12 @@ final class PcmAudioQueuePlayer {
                 if (pause > 0 && index + 1 < paths.size()) Thread.sleep(pause);
             }
             if (!cancelled) {
-                while (audio.getPlaybackHeadPosition() < audio.getBufferSizeInFrames()
-                        && audio.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
-                    // Playback head wraps only after several hours; queues are short.
-                    if (audio.getPlaybackHeadPosition() == 0) break;
+                while (!cancelled) {
+                    long playedFrames = audio.getPlaybackHeadPosition() & 0xffffffffL;
+                    if (playedFrames >= framesWritten) break;
                     Thread.sleep(10);
-                    if (audio.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) break;
-                    // Queue drain is finalized by pause/flush below after all PCM writes.
-                    break;
                 }
-                if (audio.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
-                    audio.stop();
-                }
+                if (!cancelled && audio.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) audio.stop();
                 main.post(callback::onComplete);
             }
         } catch (Throwable error) {
