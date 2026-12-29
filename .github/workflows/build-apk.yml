@@ -94,7 +94,7 @@ jobs:
           p = Path("android/app/build.gradle")
           g = p.read_text()
           if "noCompress 'wav'" not in g:
-              match = re.search(r"android\s*\{, g)
+              match = re.search(r"android\s*\{", g)
               if not match:
                   raise SystemExit("Could not find android { block to configure WAV packaging")
               insert_at = match.end()
