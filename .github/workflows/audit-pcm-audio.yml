@@ -1,0 +1,81 @@
+name: Audit all voice audio before PCM conversion
+
+on:
+  push:
+    branches:
+      - feature/new-announcement-audio
+    paths:
+      - ".github/workflows/audit-pcm-audio.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout approved feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/new-announcement-audio
+      - name: Install FFmpeg tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Inspect every MP3 without modifying it
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/audio-audit.txt"
+          : > "$report"
+          printf 'path\tcodec\tsample_rate\tchannels\tduration_seconds\tpcm44100_same_channels_bytes\tpcm44100_mono_bytes\n' >> "$report"
+          total=0
+          total_duration=0
+          total_same=0
+          total_mono=0
+          declare -A rates=()
+          declare -A channel_counts=()
+          while IFS= read -r -d '' f; do
+            meta=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,duration -of csv=p=0 "$f")
+            IFS=',' read -r codec rate channels duration <<< "$meta"
+            test "$codec" = "mp3"
+            ffmpeg -v error -i "$f" -f null -
+            samples=$(python3 - "$duration" <<'PY'
+          import sys
+          d=float(sys.argv[1])
+          print(max(0, round(d*44100)))
+          PY
+          )
+            same_bytes=$((samples * channels * 2))
+            mono_bytes=$((samples * 2))
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$f" "$codec" "$rate" "$channels" "$duration" "$same_bytes" "$mono_bytes" >> "$report"
+            total=$((total+1))
+            total_duration=$(python3 - "$total_duration" "$duration" <<'PY'
+          import sys
+          print(float(sys.argv[1])+float(sys.argv[2]))
+          PY
+          )
+            total_same=$((total_same+same_bytes))
+            total_mono=$((total_mono+mono_bytes))
+            rates["$rate"]=$((${rates["$rate"]:-0}+1))
+            channel_counts["$channels"]=$((${channel_counts["$channels"]:-0}+1))
+          done < <(find android/app/src/main/assets/audio -type f -name '*.mp3' -print0 | sort -z)
+          {
+            echo "FILES=$total"
+            echo "TOTAL_DURATION_SECONDS=$total_duration"
+            echo "PCM_44100_S16LE_PRESERVE_CHANNELS_BYTES=$total_same"
+            echo "PCM_44100_S16LE_MONO_BYTES=$total_mono"
+            echo "SAMPLE_RATE_COUNTS:"
+            for k in "${!rates[@]}"; do echo "  $k Hz: ${rates[$k]}"; done | sort -V
+            echo "CHANNEL_COUNTS:"
+            for k in "${!channel_counts[@]}"; do echo "  $k channels: ${channel_counts[$k]}"; done | sort -V
+          } | tee -a "$report"
+          test "$total" -eq 1241
+          cp "$report" audio-pcm-audit.txt
+      - name: Upload complete audio audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Talking-Clock-Audio-PCM-Audit
+          path: audio-pcm-audit.txt
+          if-no-files-found: error
+          retention-days: 30
