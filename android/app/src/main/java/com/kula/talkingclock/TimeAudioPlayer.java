@@ -2013,7 +2013,7 @@ public class TimeAudioPlayer {
     }
 
     /**
-     * Recorded announcements use the original MP3 assets directly.
+     * Recorded announcements open the PCM WAV source assets directly.
      * This restores the proven Build #710 two-player preparation and handoff
      * order while retaining the current app's multiple pause points and
      * selected voice-profile asset paths.
