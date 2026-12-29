@@ -40,6 +40,11 @@ public class TimeAudioPlayer {
     private static final String TAG = "TimeAudioPlayer";
     private static final Map<TimeAudioPlayer, Boolean> PLAYER_INSTANCES =
             Collections.synchronizedMap(new WeakHashMap<>());
+    // Diagnostic-only A/B sequence: each date announcement alternates between
+    // original MP3 segments and the composed WAV path. No UI or user preference
+    // is changed; the log records which route was used for each announcement.
+    private static final java.util.concurrent.atomic.AtomicInteger DATE_AB_COUNTER =
+            new java.util.concurrent.atomic.AtomicInteger(0);
 
     public static final String PREFS_NAME = "TalkingClockPrefs";
     public static final String KEY_VOLUME_STREAM = "volumeStream";
@@ -2048,6 +2053,25 @@ public class TimeAudioPlayer {
             return;
         }
 
+        // Controlled A/B test for the reported date-voice tone change. Keep the
+        // exact same ordered source queue, pause points, MediaPlayer, focus and
+        // AudioAttributes; only bypass composition on alternating date presses.
+        if (diagnosticSource != null && diagnosticSource.startsWith("ANNOUNCE_DATE#")) {
+            boolean useOriginalMp3 = (DATE_AB_COUNTER.getAndIncrement() % 2) == 0;
+            if (useOriginalMp3) {
+                recordPlaybackEvent("DATE_AB_TEST token=" + token
+                        + " | route=A_ORIGINAL_MP3_SEGMENTS"
+                        + " | composer=BYPASSED"
+                        + " | sourceQueue=" + describeAudioQueue(queue));
+                playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                        vibrateDurationMs, token, onAllDone);
+                return;
+            }
+            recordPlaybackEvent("DATE_AB_TEST token=" + token
+                    + " | route=B_COMPOSED_WAV"
+                    + " | composer=ENABLED"
+                    + " | sourceQueue=" + describeAudioQueue(queue));
+        }
         recordPlaybackEvent("QUEUE ROUTE token=" + token + " composer=RECORDED_VOICE_COMPOSER start=true");
         Thread composerThread = new Thread(() -> {
             RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
@@ -2064,7 +2088,7 @@ public class TimeAudioPlayer {
                     recordPlaybackEvent("COMPOSER RESULT token=" + token + " status=COMPOSED files=" + result.files.size()
                             + " originalSegments=" + queue.size() + " outputQueue=" + describeAudioQueue(result.queue));
                 } else {
-                    recordPlaybackEvent("COMPOSER RESULT token=" + token + " status=PASSTHROUGH outputQueue="
+                    recordPlaybackEvent("COMPOSER RESULT token=" + token + " status=ORIGINAL_SEGMENTS outputQueue="
                             + describeAudioQueue(result.queue));
                 }
                 playQueueSeamlessPrepared(ctx, result.queue, result.pauseIndexes,
