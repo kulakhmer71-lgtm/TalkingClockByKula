@@ -335,7 +335,7 @@ public class MainActivity extends BridgeActivity {
     private int startHour = 5;
     private int endHour = 23;
     private boolean chimeEnabled = true;
-    private String chimeSound = "chime1.mp3";
+    private String chimeSound = "chime1.wav";
     private String alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
     private String alarmTime = "07:00";
     private boolean alarmEnabled = false;
@@ -1094,13 +1094,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String normalizeChimeSoundFile(String raw) {
-        if ("chime2.mp3".equals(raw) || "2".equals(raw)) {
-            return "chime2.mp3";
-        }
-        if ("chime3.mp3".equals(raw) || "3".equals(raw)) {
-            return "chime3.mp3";
-        }
-        return "chime1.mp3";
+        String value = raw == null ? "" : raw.trim().toLowerCase(Locale.US);
+        int dot = value.lastIndexOf('.');
+        if (dot > 0) value = value.substring(0, dot);
+        if ("chime2".equals(value) || "2".equals(value)) return "chime2.wav";
+        if ("chime3".equals(value) || "3".equals(value)) return "chime3.wav";
+        return "chime1.wav";
     }
 
     private void loadPreferences() {
@@ -1161,7 +1160,7 @@ public class MainActivity extends BridgeActivity {
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
         chimeEnabled = prefs.getBoolean("chimeEnabled", true);
-        chimeSound = normalizeChimeSoundFile(prefs.getString("chimeSound", "chime1.mp3"));
+        chimeSound = normalizeChimeSoundFile(prefs.getString("chimeSound", "chime1.wav"));
         alarmSound = prefs.getString("alarmSound", TimeAudioPlayer.ALARM_ROOSTER);
         if (!TimeAudioPlayer.ALARM_ROOSTER.equals(alarmSound) && !TimeAudioPlayer.ALARM_BEEP.equals(alarmSound)) {
             alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
@@ -2191,8 +2190,8 @@ public class MainActivity extends BridgeActivity {
 
     private String getChimeLabel(String file) {
         String norm = normalizeChimeSoundFile(file);
-        if ("chime2.mp3".equals(norm)) return s("Chime 2", "ជួង ២");
-        if ("chime3.mp3".equals(norm)) return s("Chime 3", "ជួង ៣");
+        if ("chime2.wav".equals(norm)) return s("Chime 2", "ជួង ២");
+        if ("chime3.wav".equals(norm)) return s("Chime 3", "ជួង ៣");
         return s("Chime 1", "ជួង ១");
     }
 
@@ -2228,7 +2227,7 @@ public class MainActivity extends BridgeActivity {
                         String[] files = getAssets().list("audio/voices/" + name);
                         if (files != null) {
                             for (String file : files) {
-                                if (file != null && file.toLowerCase(Locale.US).endsWith(".mp3")) {
+                                if (file != null && file.toLowerCase(Locale.US).endsWith(".wav")) {
                                     available.add(name);
                                     break;
                                 }
@@ -2253,10 +2252,10 @@ public class MainActivity extends BridgeActivity {
 
     private List<String> getAvailableSpeechStyleKeys() {
         List<String> styles = new ArrayList<>();
-        if (hasVoicePhrase("the time is.mp3")) styles.add(TimeAudioPlayer.STYLE_THE_TIME_IS);
-        if (hasVoicePhrase("it is.mp3")) styles.add(TimeAudioPlayer.STYLE_IT_IS);
-        if (hasVoicePhrase("itIsNow.mp3")) styles.add(TimeAudioPlayer.STYLE_IT_IS_NOW);
-        if (hasVoicePhrase("its.mp3")) styles.add(TimeAudioPlayer.STYLE_ITS);
+        if (hasVoicePhrase("the time is.wav")) styles.add(TimeAudioPlayer.STYLE_THE_TIME_IS);
+        if (hasVoicePhrase("it is.wav")) styles.add(TimeAudioPlayer.STYLE_IT_IS);
+        if (hasVoicePhrase("itIsNow.wav")) styles.add(TimeAudioPlayer.STYLE_IT_IS_NOW);
+        if (hasVoicePhrase("its.wav")) styles.add(TimeAudioPlayer.STYLE_ITS);
         return styles;
     }
 
@@ -3247,11 +3246,11 @@ public class MainActivity extends BridgeActivity {
             };
             String norm = normalizeChimeSoundFile(chimeSound);
             int cur = 0;
-            if ("chime2.mp3".equals(norm)) cur = 1;
-            else if ("chime3.mp3".equals(norm)) cur = 2;
+            if ("chime2.wav".equals(norm)) cur = 1;
+            else if ("chime3.wav".equals(norm)) cur = 2;
 
             showDialogList(lblChimeSound.getText().toString(), opts, cur, idx -> {
-                chimeSound = (idx == 1) ? "chime2.mp3" : (idx == 2 ? "chime3.mp3" : "chime1.mp3");
+                chimeSound = (idx == 1) ? "chime2.wav" : (idx == 2 ? "chime3.wav" : "chime1.wav");
                 autoApplyAndSave();
             });
         });
@@ -3309,8 +3308,8 @@ public class MainActivity extends BridgeActivity {
 
     private int extractChimeNumber(String soundFile) {
         String norm = normalizeChimeSoundFile(soundFile);
-        if ("chime2.mp3".equals(norm)) return 2;
-        if ("chime3.mp3".equals(norm)) return 3;
+        if ("chime2.wav".equals(norm)) return 2;
+        if ("chime3.wav".equals(norm)) return 3;
         return 1;
     }
 
