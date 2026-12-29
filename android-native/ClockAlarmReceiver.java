@@ -885,6 +885,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
 
         Context appCtx = context.getApplicationContext();
+        installCrashHandler(appCtx);
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String action = (intent != null) ? intent.getAction() : null;
         boolean backgroundEnabled = prefs.getBoolean(KEY_BACKGROUND_ENABLED, true);
