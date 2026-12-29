@@ -13,7 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 
-/** Streams generated 44.1 kHz, signed 16-bit WAV assets through one AudioTrack. */
+/** Streams 44.1 kHz, signed 16-bit WAV source assets through one AudioTrack. */
 final class PcmAudioQueuePlayer {
     interface Callback { void onComplete(); void onError(String message); }
 
