@@ -874,7 +874,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     boolean chimeEnabled = prefs.getBoolean(KEY_CHIME, true);
                     boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
                     String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
-                    String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
+                    String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.wav");
                     int chimeNum = chimeEnabled ? parseChimeNumber(chimeSound) : 0;
 
                     startPlaybackService(appCtx);
@@ -953,7 +953,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     addDiagnostic(appCtx, "PERIODIC PLAYBACK START requested; screenInteractive="
                             + screenInteractive + ", deviceIdle=" + deviceIdle);
                     startPlaybackService(appCtx);
-                    String selectedChimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
+                    String selectedChimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.wav");
                     playTimeSequence(appCtx, chimeEnabled, selectedChimeSound, () -> {
                         stopPlaybackService(appCtx);
                         releaseWakeLock(finalWakeLock);
@@ -1619,10 +1619,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static int parseChimeNumber(String chimeSound) {
         if (chimeSound == null) return 1;
         String normalized = chimeSound.trim().toLowerCase(java.util.Locale.US);
-        // Do not parse every digit in the filename: the ".mp3" extension
-        // contains another digit and previously turned chime2.mp3 into 23.
-        if ("chime2.mp3".equals(normalized) || "2".equals(normalized)) return 2;
-        if ("chime3.mp3".equals(normalized) || "3".equals(normalized)) return 3;
+        // Compare the base name only; extension digits must never affect the chime number.
+        int dot = normalized.lastIndexOf('.');
+        if (dot > 0) normalized = normalized.substring(0, dot);
+        if ("chime2".equals(normalized) || "2".equals(normalized)) return 2;
+        if ("chime3".equals(normalized) || "3".equals(normalized)) return 3;
         return 1;
     }
 
@@ -1759,7 +1760,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
         SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        playTimeSequence(context, withChime, prefs.getString(KEY_CHIME_SOUND, "chime1.mp3"), listener);
+        playTimeSequence(context, withChime, prefs.getString(KEY_CHIME_SOUND, "chime1.wav"), listener);
     }
 
     public static void playTimeSequence(Context context, boolean withChime, String selectedChimeSound, TimeAudioPlayer.OnCompleteListener listener) {
