@@ -58,8 +58,11 @@ def main():
             raise SystemExit(f"Channel count changed: {dst}")
         if after.get("codec_name") != "pcm_s16le":
             raise SystemExit(f"Output is not signed 16-bit PCM: {dst}")
-        if abs(duration_after - duration_before) > 0.025:
-            raise SystemExit(f"Duration changed unexpectedly: {src} ({duration_before} -> {duration_after})")
+        # MP3 container duration may include encoder delay/padding removed by FFmpeg.
+        # Allow up to 75 ms for that metadata difference; reject larger changes.
+        duration_delta = abs(duration_after - duration_before)
+        if duration_delta > 0.075:
+            raise SystemExit(f"Duration changed unexpectedly: {src} ({duration_before} -> {duration_after}; delta={duration_delta})")
         # Decode the result fully to catch truncated or malformed WAV output.
         run(["ffmpeg", "-v", "error", "-i", str(dst), "-f", "null", "-"])
         size = dst.stat().st_size
