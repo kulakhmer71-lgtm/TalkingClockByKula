@@ -2214,40 +2214,39 @@ public class MainActivity extends BridgeActivity {
         return Character.toUpperCase(profile.charAt(0)) + profile.substring(1);
     }
 
+    private boolean hasVoiceAsset(String profile, String filename) {
+        if (profile == null || profile.trim().isEmpty()
+                || filename == null || filename.trim().isEmpty()) return false;
+        try (java.io.InputStream input = getAssets().open(
+                "audio/voices/" + TimeAudioPlayer.normalizeVoiceProfile(profile) + "/" + filename)) {
+            return input != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private List<String> getAvailableVoiceProfiles() {
         List<String> available = new ArrayList<>();
-        try {
-            String[] folders = getAssets().list("audio/voices");
-            if (folders == null) return available;
-            String[] preferred = {"rose", "alan", "anne", "bernadette", "chris",
-                    "kymberli", "paula", "richard", "ryan", "taffy"};
-            for (String name : preferred) {
-                for (String folder : folders) {
-                    if (name.equals(folder)) {
-                        String[] files = getAssets().list("audio/voices/" + name);
-                        if (files != null) {
-                            for (String file : files) {
-                                if (file != null && file.toLowerCase(Locale.US).endsWith(".wav")) {
-                                    available.add(name);
-                                    break;
-                                }
-                            }
-                        }
-                        break;
-                    }
-                }
+        // Use the known profile catalogue and open real files directly. AssetManager.list()
+        // can return an incomplete directory listing on some packaged Android asset layouts.
+        // A profile is selectable only when its core number and both main intro recordings open.
+        String[] preferred = {"rose", "alan", "anne", "bernadette", "chris",
+                "kymberli", "paula", "richard", "ryan", "taffy"};
+        for (String name : preferred) {
+            if (hasVoiceAsset(name, "0.wav")
+                    && hasVoiceAsset(name, "the time is.wav")
+                    && hasVoiceAsset(name, "it is.wav")) {
+                available.add(name);
             }
-        } catch (Throwable ignored) { }
+        }
+        ClockAlarmReceiver.addDiagnostic(this,
+                "SOURCE=VOICE_PROFILE_SCAN | available=" + available.size()
+                        + " | profiles=" + available.toString());
         return available;
     }
 
     private boolean hasVoicePhrase(String filename) {
-        try {
-            String[] files = getAssets().list("audio/voices/" + voiceProfile);
-            if (files == null) return false;
-            for (String file : files) if (filename.equals(file)) return true;
-        } catch (Throwable ignored) { }
-        return false;
+        return hasVoiceAsset(voiceProfile, filename);
     }
 
     private List<String> getAvailableSpeechStyleKeys() {
