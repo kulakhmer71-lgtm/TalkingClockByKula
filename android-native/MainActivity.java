@@ -518,6 +518,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ClockAlarmReceiver.installCrashHandler(this);
         ClockAlarmReceiver.addDiagnostic(this, "APP LIFECYCLE STARTED version=" + APP_VERSION_NAME);
         overridePendingTransition(0, 0);
 
