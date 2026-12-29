@@ -1976,40 +1976,10 @@ public class TimeAudioPlayer {
             Runnable onAllDone
     ) {
         if (token != playbackToken) return;
-        boolean hasRecordedVoice = false;
-        for (String asset : queue) {
-            if (asset != null && asset.startsWith("audio/voices/")
-                    && asset.toLowerCase(Locale.US).endsWith(".mp3")) {
-                hasRecordedVoice = true;
-                break;
-            }
-        }
-        if (!hasRecordedVoice) {
-            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
-                    vibrateDurationMs, token, onAllDone);
-            return;
-        }
-
-        Thread composerThread = new Thread(() -> {
-            RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
-                    ctx, queue, pauseAfterIndexes, pauseDurationsMs, ctx.getCacheDir());
-            mainHandler.post(() -> {
-                if (token != playbackToken) {
-                    for (File file : result.files) try { file.delete(); } catch (Throwable ignored) {}
-                    return;
-                }
-                if (result.error != null) {
-                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
-                } else if (!result.files.isEmpty()) {
-                    composedVoiceFiles.addAll(result.files);
-                    recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
-                            + " originalSegments=" + queue.size());
-                }
-                playQueueSeamlessPrepared(ctx, result.queue, result.pauseIndexes,
-                        result.pauseDurations, vibrateDurationMs, token, onAllDone);
-            });
-        }, "RecordedVoiceComposer");
-        composerThread.start();
+        // Restore the original Build #710 MP3 playback route: queue the original
+        // MP3 assets directly, without decoding, joining, resampling, or WAV output.
+        playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
+                vibrateDurationMs, token, onAllDone);
     }
 
     private void playQueueSeamlessPrepared(
@@ -2115,104 +2085,39 @@ public class TimeAudioPlayer {
                 });
 
                 try {
-                    // Prepare the first audible cue asynchronously. Synchronous
-                    // MediaPlayer.prepare() can block the UI thread and leave haptics
-                    // noticeably ahead of the chime. Keep vibration immediate once
-                    // the decoder reports ready; do not change speech rate or cue gaps.
-                    if (idx == 0 && !standbyReady[0]) {
-                        configureAndPreparePlayerAsync(ctx, active, currentPath, new MediaPrepareCallback() {
-                            @Override
-                            public void onPrepared() {
-                                if (token != playbackToken) return;
-                                try {
-                                    active.start();
-                                    recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
-                                            + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
-                                    if (vibrateOnFirstCue) {
-                                        long hapticDuration = resolveVibrationDuration(
-                                                active, currentPath, vibrateDurationMs);
-                                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
-                                        recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
-                                                + " durationMs=" + active.getDuration()
-                                                + " hapticDurationMs=" + hapticDuration);
-                                    }
-                                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
-                                    int nextIdx = indexHolder[0];
-                                    if (nextIdx < queue.size() && token == playbackToken) {
-                                        try {
-                                            configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
-                                            standbyReady[0] = true;
-                                            // Native chaining is used only when no explicit pause
-                                            // follows this clip. Pause boundaries always advance
-                                            // through the completion callback.
-                                            nextWillAutoStart[0] = !shouldPauseAfterThis
-                                                    && linkNextMediaPlayerSafely(active, standby);
-                                        } catch (IOException | RuntimeException error) {
-                                            standbyReady[0] = false;
-                                            nextWillAutoStart[0] = false;
-                                            recordPlaybackEvent("STANDBY PREPARE FAILED nextAsset="
-                                                    + queue.get(nextIdx) + " error="
-                                                    + error.getClass().getSimpleName());
-                                        }
-                                    }
-                                } catch (RuntimeException startError) {
-                                    Log.e(TAG, "Failed to start first cue: " + currentPath, startError);
-                                    reportDiagnostic("Failed to start audio asset " + currentPath
-                                            + ": " + startError.getClass().getSimpleName(), true);
-                                    advanceNext.run();
-                                }
-                            }
-
-                            @Override
-                            public void onError(String detail) {
-                                if (token != playbackToken) return;
-                                Log.e(TAG, detail);
-                                reportDiagnostic(detail, true);
-                                advanceNext.run();
-                            }
-                        });
-                        return;
-                    }
+                    // Match Build #710: prepare the active MP3 and the next MP3
+                    // before starting the active clip, then link the two MediaPlayers.
+                    // This keeps the original segment-by-segment MP3 playback path.
                     if (!standbyReady[0]) {
                         configureAndLoadPlayer(ctx, active, currentPath);
                     }
                     standbyReady[0] = false;
 
-                    // Start the first cue immediately after its own preparation.
-                    // Preparing the second player BEFORE active.start() delayed both
-                    // audible output and haptics, especially for short chimes.
-                    if (!activeAlreadyStarted) {
-                        active.start();
-                        recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
-                                + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
-                    }
-                    if (idx == 0 && vibrateOnFirstCue) {
-                        long hapticDuration = resolveVibrationDuration(active, currentPath, vibrateDurationMs);
-                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
-                        recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
-                                + " durationMs=" + active.getDuration()
-                                + " hapticDurationMs=" + hapticDuration);
-                    }
-                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
-
-                    // Prepare and link the following cue only AFTER current audio has
-                    // started. This preserves gapless handoff where preparation finishes
-                    // in time, without making the first sound wait for standby.prepare().
                     int nextIdx = indexHolder[0];
                     if (nextIdx < queue.size() && token == playbackToken) {
                         try {
                             configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
                             standbyReady[0] = true;
-                            // Never let native chaining skip a configured pause.
+                            // Do not allow native chaining to bypass an intentional pause.
                             nextWillAutoStart[0] = !shouldPauseAfterThis
                                     && linkNextMediaPlayerSafely(active, standby);
                         } catch (IOException | RuntimeException error) {
                             standbyReady[0] = false;
                             nextWillAutoStart[0] = false;
                             recordPlaybackEvent("STANDBY PREPARE FAILED nextAsset="
-                                    + queue.get(nextIdx) + " error=" + error.getClass().getSimpleName());
+                                    + queue.get(nextIdx) + " error="
+                                    + error.getClass().getSimpleName());
                         }
                     }
+
+                    if (idx == 0 && vibrateOnFirstCue) {
+                        long hapticDuration = resolveVibrationDuration(active, currentPath, vibrateDurationMs);
+                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
+                    }
+                    if (!activeAlreadyStarted) {
+                        active.start();
+                    }
+                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
                 } catch (IOException | RuntimeException e) {
                     standbyReady[0] = false;
                     nextWillAutoStart[0] = false;
