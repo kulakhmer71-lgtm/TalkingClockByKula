@@ -11,7 +11,7 @@ import java.util.List;
  *
  * Keep every original MP3 asset intact and let the playback layer play each
  * MP3 directly. Do not decode to PCM, join clips, resample, trim silence,
- * encode, or create WAV files.
+ * encode, or create WAV files. Leading and trailing silence are preserved.
  */
 final class RecordedVoiceComposer {
     static final class Result {
