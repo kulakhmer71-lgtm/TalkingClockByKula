@@ -309,9 +309,9 @@ public class TalkingClockForegroundService extends Service {
         SharedPreferences prefs = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE);
         String selectedStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA));
-        int streamType = TimeAudioPlayer.VOLUME_ALARM.equals(selectedStream)
-                ? AudioManager.STREAM_ALARM
-                : AudioManager.STREAM_MUSIC;
+        // Test routing: app playback is always on Alarm, so volume-key
+        // replay must adjust the same Alarm stream even when Media is selected.
+        int streamType = AudioManager.STREAM_ALARM;
         for (int i = 0; i < count; i++) {
             // Adjust the same Android stream selected for app playback. This
             // avoids changing Media volume while the app is routed to Alarm.
