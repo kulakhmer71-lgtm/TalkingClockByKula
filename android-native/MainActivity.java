@@ -1123,16 +1123,21 @@ public class MainActivity extends BridgeActivity {
             timeFormat = "12h";
         }
         voiceProfile = TimeAudioPlayer.normalizeVoiceProfile(prefs.getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
-        speechStyle = prefs.getString("speechStyle_" + voiceProfile,
-                prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS));
+        voiceEngine = TimeAudioPlayer.normalizeVoiceEngine(
+                prefs.getString(TimeAudioPlayer.KEY_VOICE_ENGINE, TimeAudioPlayer.ENGINE_TIME_VOICE)
+        );
+        if (TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine)) {
+            speechStyle = prefs.getString("speechStyle_phone_tts",
+                    prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS));
+        } else {
+            speechStyle = prefs.getString("speechStyle_" + voiceProfile,
+                    prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS));
+        }
         if (!getAvailableSpeechStyleKeys().contains(speechStyle)) {
             speechStyle = getDefaultSpeechStyle();
         }
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
-        voiceEngine = TimeAudioPlayer.normalizeVoiceEngine(
-                prefs.getString(TimeAudioPlayer.KEY_VOICE_ENGINE, TimeAudioPlayer.ENGINE_TIME_VOICE)
-        );
         ttsEnginePackage = prefs.getString(TimeAudioPlayer.KEY_TTS_ENGINE, "");
         ttsLanguage = TimeAudioPlayer.normalizeTtsLanguage(
                 prefs.getString(TimeAudioPlayer.KEY_TTS_LANGUAGE, TimeAudioPlayer.TTS_LANG_AUTO)
@@ -1192,7 +1197,11 @@ public class MainActivity extends BridgeActivity {
         ed.putString("themeMode", themeMode);
         ed.putString("timeFormat", timeFormat);
         ed.putString("speechStyle", speechStyle);
-        ed.putString("speechStyle_" + voiceProfile, speechStyle);
+        if (TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine)) {
+            ed.putString("speechStyle_phone_tts", speechStyle);
+        } else {
+            ed.putString("speechStyle_" + voiceProfile, speechStyle);
+        }
         ed.putInt("intervalMinutes", intervalMinutes);
         ed.putString("voiceProfile", voiceProfile);
         ed.putString(TimeAudioPlayer.KEY_VOICE_ENGINE, voiceEngine);
@@ -2254,10 +2263,15 @@ public class MainActivity extends BridgeActivity {
 
     private List<String> getAvailableSpeechStyleKeys() {
         List<String> styles = new ArrayList<>();
+        if (TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine)) {
+            styles.add(TimeAudioPlayer.STYLE_THE_TIME_IS);
+            styles.add(TimeAudioPlayer.STYLE_IT_IS);
+            styles.add(TimeAudioPlayer.STYLE_IT_IS_NOW);
+            styles.add(TimeAudioPlayer.STYLE_ITS);
+            return styles;
+        }
         if (hasVoicePhrase("the time is.wav")) styles.add(TimeAudioPlayer.STYLE_THE_TIME_IS);
         if (hasVoicePhrase("it is.wav")) styles.add(TimeAudioPlayer.STYLE_IT_IS);
-        if (hasVoicePhrase("itIsNow.wav")) styles.add(TimeAudioPlayer.STYLE_IT_IS_NOW);
-        if (hasVoicePhrase("its.wav")) styles.add(TimeAudioPlayer.STYLE_ITS);
         return styles;
     }
 
@@ -3038,7 +3052,18 @@ public class MainActivity extends BridgeActivity {
             };
             int cur = TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine) ? 1 : 0;
             showDialogList(lblVoiceEngine.getText().toString(), opts, cur, idx -> {
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                String oldStyleKey = TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine)
+                        ? "speechStyle_phone_tts" : "speechStyle_" + voiceProfile;
+                prefs.edit().putString(oldStyleKey, speechStyle).apply();
+
                 voiceEngine = (idx == 1) ? TimeAudioPlayer.ENGINE_PHONE_TTS : TimeAudioPlayer.ENGINE_TIME_VOICE;
+                String newStyleKey = TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine)
+                        ? "speechStyle_phone_tts" : "speechStyle_" + voiceProfile;
+                speechStyle = prefs.getString(newStyleKey, TimeAudioPlayer.STYLE_THE_TIME_IS);
+                if (!getAvailableSpeechStyleKeys().contains(speechStyle)) {
+                    speechStyle = getDefaultSpeechStyle();
+                }
                 if (TimeAudioPlayer.ENGINE_PHONE_TTS.equals(voiceEngine)) {
                     refreshInstalledTtsEnginesAsync();
                 }
