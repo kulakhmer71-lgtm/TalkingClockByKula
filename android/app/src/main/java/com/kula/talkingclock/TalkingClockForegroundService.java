@@ -271,7 +271,10 @@ public class TalkingClockForegroundService extends Service {
                 ? KEY_UP_COUNT
                 : KEY_DOWN_COUNT, 2) == 3 ? 3 : 2;
 
-        if (pendingCount > 0 && pendingDirection != audioDirection) replayPendingVolumeChanges();
+        // A direction change ends the previous sequence; it must not complete a shortcut.
+        if (pendingCount > 0 && pendingDirection != audioDirection) {
+            finishPendingSequence(false);
+        }
         if (pendingCount == 0) {
             pendingDirection = audioDirection;
             pendingAction = action;
@@ -281,23 +284,35 @@ public class TalkingClockForegroundService extends Service {
         ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_ADJUST direction="
                 + (up ? "UP" : "DOWN") + " count=" + pendingCount
                 + " required=" + pendingRequiredCount);
-        if (pendingCount >= pendingRequiredCount) {
-            String triggeredAction = pendingAction;
-            clearPendingSequence();
-            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_TRIGGER action=" + triggeredAction);
-            announceVolumeShortcut(triggeredAction);
-            return;
-        }
+        // Do not trigger immediately at the second callback. Wait for the quiet
+        // interval so a rapid third/further callback (including held-key repeats)
+        // invalidates the sequence instead of being mistaken for a double press.
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
-        pendingReset = this::replayPendingVolumeChanges;
+        pendingReset = () -> finishPendingSequence(true);
         handler.postDelayed(pendingReset, SEQUENCE_TIMEOUT_MS);
     }
 
     private void replayPendingVolumeChanges() {
+        finishPendingSequence(false);
+    }
+
+    private void finishPendingSequence(boolean allowShortcut) {
         int count = pendingCount;
         int direction = pendingDirection;
+        int required = pendingRequiredCount;
+        String action = pendingAction;
         clearPendingSequence();
-        if (count > 0) replayVolumeChange(direction, count);
+        if (count <= 0) return;
+
+        if (allowShortcut && count == required && isShortcutAction(action)) {
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_TRIGGER exactCount="
+                    + count + " action=" + action);
+            announceVolumeShortcut(action);
+            return;
+        }
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SEQUENCE_REJECTED count="
+                + count + " required=" + required + " allowShortcut=" + allowShortcut);
+        replayVolumeChange(direction, count);
     }
 
     private void replayVolumeChange(int direction, int count) {
