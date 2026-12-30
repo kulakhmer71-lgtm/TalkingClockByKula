@@ -673,12 +673,11 @@ public class TimeAudioPlayer {
     }
 
     private AudioAttributes buildAudioAttributesForContext(Context ctx) {
-        // Diagnostic A/B build: match the known-good Build #860 PCM AudioTrack
-        // classification for both Media and Alarm. The recorded WAV/PCM data,
-        // AudioTrack format, queue, and Phone TTS routing remain unchanged.
-        // This isolates whether vendor processing differs by MEDIA vs ALARM usage.
+        // Route recorded PCM speech and its audio focus through the selected
+        // Android volume stream. Keep the PCM samples and AudioTrack format intact.
+        String streamMode = getSelectedVolumeStream(ctx);
         return new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setUsage(resolveUsageType(streamMode))
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build();
     }
@@ -2155,7 +2154,7 @@ public class TimeAudioPlayer {
         pcmAudioQueuePlayer = new PcmAudioQueuePlayer(ctx, pcmAttributes);
         recordPlaybackEvent("PLAYER ROUTE directPcmAudioTrack=true sampleRate=44100 encoding=PCM_16BIT"
                 + " | volumeStream=" + selectedStream
-                + " | usage=" + resolveUsageType(selectedStream)
+                + " | usage=" + pcmAttributes.getUsage()
                 + " | contentType=SPEECH"
                 + " | composer=DISABLED | profile=" + resolveVoiceFolder(ctx)
                 + " | queue=" + describeAudioQueue(queue));
