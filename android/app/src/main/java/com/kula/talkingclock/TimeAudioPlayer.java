@@ -673,11 +673,14 @@ public class TimeAudioPlayer {
     }
 
     private AudioAttributes buildAudioAttributesForContext(Context ctx) {
-        String streamMode = getSelectedVolumeStream(ctx);
-        AudioAttributes.Builder builder = new AudioAttributes.Builder()
-                .setUsage(resolveUsageType(streamMode))
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH);
-        return builder.build();
+        // Diagnostic A/B build: match the known-good Build #860 PCM AudioTrack
+        // classification for both Media and Alarm. The recorded WAV/PCM data,
+        // AudioTrack format, queue, and Phone TTS routing remain unchanged.
+        // This isolates whether vendor processing differs by MEDIA vs ALARM usage.
+        return new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
     }
 
     /**
