@@ -1606,34 +1606,38 @@ public class TimeAudioPlayer {
                         + error.getClass().getSimpleName());
             }
         }
-        ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            private final boolean[] hapticsStarted = {false};
-
-            @Override
-            public void onStart(String utteranceId) {
-                recordPlaybackEvent("TTS PLAYBACK STARTED utteranceId=" + utteranceId);
-                // Start haptics on the TTS engine's utterance-start callback,
-                // not when the request is merely accepted into its queue.
-                if (!hapticsStarted[0] && vibrateMs > 0L && token == playbackToken) {
-                    hapticsStarted[0] = true;
-                    startHapticsOnce(resolved, vibrateMs, token);
+        try {
+            ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                private final boolean[] hapticsStarted = {false};
+    
+                @Override
+                public void onStart(String utteranceId) {
+                    recordPlaybackEvent("TTS PLAYBACK STARTED utteranceId=" + utteranceId);
+                    // Start haptics on the TTS engine's utterance-start callback,
+                    // not when the request is merely accepted into its queue.
+                    if (!hapticsStarted[0] && vibrateMs > 0L && token == playbackToken) {
+                        hapticsStarted[0] = true;
+                        startHapticsOnce(resolved, vibrateMs, token);
+                    }
                 }
-            }
-
-            @Override
-            public void onDone(String utteranceId) {
-                recordPlaybackEvent("TTS PLAYBACK COMPLETED utteranceId=" + utteranceId);
-                mainHandler.post(finishTts);
-            }
-
-            @Override
-            @SuppressWarnings("deprecation")
-            public void onError(String utteranceId) {
-                recordPlaybackEvent("TTS PLAYBACK FAILED utteranceId=" + utteranceId);
-                reportDiagnostic("Text-to-speech playback failed", true);
-                mainHandler.post(finishTts);
-            }
-        });
+    
+                @Override
+                public void onDone(String utteranceId) {
+                    recordPlaybackEvent("TTS PLAYBACK COMPLETED utteranceId=" + utteranceId);
+                    mainHandler.post(finishTts);
+                }
+    
+                @Override
+                @SuppressWarnings("deprecation")
+                public void onError(String utteranceId) {
+                    recordPlaybackEvent("TTS PLAYBACK FAILED utteranceId=" + utteranceId);
+                    reportDiagnostic("Text-to-speech playback failed", true);
+                    mainHandler.post(finishTts);
+                }
+            });
+        } catch (Throwable error) {
+            recordPlaybackEvent("TTS LISTENER UNAVAILABLE " + error.getClass().getSimpleName());
+        }
 
         long dynamicSpeakTimeout = Math.max(
                 TTS_SPEAK_TIMEOUT_MS,
@@ -1644,15 +1648,22 @@ public class TimeAudioPlayer {
 
         String utteranceId = "tts_" + UUID.randomUUID();
         int speakRes;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            Bundle params = new Bundle();
-            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
-            speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
-        } else {
-            @SuppressWarnings("deprecation")
-            HashMap<String, String> map = new HashMap<>();
-            map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
-            speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, map);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                Bundle params = new Bundle();
+                params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+                speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
+            } else {
+                @SuppressWarnings("deprecation")
+                HashMap<String, String> map = new HashMap<>();
+                map.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);
+                speakRes = ttsEngine.speak(cleanMsg, TextToSpeech.QUEUE_FLUSH, map);
+            }
+        } catch (Throwable error) {
+            recordPlaybackEvent("TTS SPEAK EXCEPTION " + error.getClass().getSimpleName());
+            reportDiagnostic("Text-to-speech service failed while starting speech", true);
+            finishTts.run();
+            return;
         }
 
         if (speakRes != TextToSpeech.SUCCESS) {
