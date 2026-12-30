@@ -510,7 +510,7 @@ jobs:
           echo "$BADGING" | grep -F "versionName='1.29'"
           echo "Verified package metadata is versionCode 39 / versionName 1.29."
 
-      - name: Rename Release APK with creator, version, and release
+      - name: Rename Release APK with exact app name, version, and release
         run: |
           set -a
           source /tmp/apk_version.env
@@ -520,7 +520,7 @@ jobs:
           ls -la "$APK_DIR"
 
           if [ -f "$APK_DIR/app-release.apk" ]; then
-            mv "$APK_DIR/app-release.apk" "$APK_DIR/Kula_Time_Assistant_v${VERSION_NAME}_Release.apk"
+            mv "$APK_DIR/app-release.apk" "$APK_DIR/Time_Assistant_v${VERSION_NAME}_Release.apk"
           else
             for apk in "$APK_DIR"/*.apk; do
               [ -f "$apk" ] || continue
@@ -532,8 +532,8 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kula Time Assistant v1.29 Release
-          path: android/app/build/outputs/apk/release/Kula_Time_Assistant_v*_Release.apk
+          name: Time Assistant v1.29 Release
+          path: android/app/build/outputs/apk/release/Time_Assistant_v*_Release.apk
           if-no-files-found: error
 
 # Build v1.29 from main with approved existing features; preserve source audio assets.
