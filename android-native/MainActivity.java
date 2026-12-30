@@ -2270,8 +2270,12 @@ public class MainActivity extends BridgeActivity {
             styles.add(TimeAudioPlayer.STYLE_ITS);
             return styles;
         }
+        // Recorded Voice exposes only phrase recordings that actually exist
+        // in the selected voice profile. Never synthesize or substitute missing clips.
         if (hasVoicePhrase("the time is.wav")) styles.add(TimeAudioPlayer.STYLE_THE_TIME_IS);
         if (hasVoicePhrase("it is.wav")) styles.add(TimeAudioPlayer.STYLE_IT_IS);
+        if (hasVoicePhrase("itIsNow.wav")) styles.add(TimeAudioPlayer.STYLE_IT_IS_NOW);
+        if (hasVoicePhrase("its.wav")) styles.add(TimeAudioPlayer.STYLE_ITS);
         return styles;
     }
 
