@@ -673,11 +673,13 @@ public class TimeAudioPlayer {
     }
 
     private AudioAttributes buildAudioAttributesForContext(Context ctx) {
-        // Route recorded PCM speech and its audio focus through the selected
-        // Android volume stream. Keep the PCM samples and AudioTrack format intact.
+        // Use the explicit legacy Android stream mapping for maximum compatibility
+        // with OEM volume groups (notably separate Music and Alarm volume controls).
+        // This changes routing metadata only; PCM samples and AudioTrack format stay intact.
         String streamMode = getSelectedVolumeStream(ctx);
+        int legacyStream = resolveLegacyStreamType(streamMode);
         return new AudioAttributes.Builder()
-                .setUsage(resolveUsageType(streamMode))
+                .setLegacyStreamType(legacyStream)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build();
     }
