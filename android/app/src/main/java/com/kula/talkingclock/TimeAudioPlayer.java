@@ -1305,7 +1305,15 @@ public class TimeAudioPlayer {
             // the selected TTS language is Khmer (this is independent of app UI language).
             String prefix = "";
             if (includeIntro) {
-                prefix = STYLE_IT_IS.equals(speechStyle) ? "ឥឡូវនេះគឺ" : "ឥឡូវនេះ";
+                if (STYLE_IT_IS_NOW.equals(speechStyle)) {
+                    prefix = "ឥឡូវនេះដល់";
+                } else if (STYLE_ITS.equals(speechStyle)) {
+                    prefix = "ពេលនេះគឺ";
+                } else if (STYLE_IT_IS.equals(speechStyle)) {
+                    prefix = "ឥឡូវនេះគឺ";
+                } else {
+                    prefix = "ឥឡូវនេះ";
+                }
             }
             if (is24Hour) {
                 if (minute == 0) {
