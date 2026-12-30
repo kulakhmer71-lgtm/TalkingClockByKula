@@ -2150,8 +2150,13 @@ public class TimeAudioPlayer {
         }
         requestFocusForContext(ctx);
         releasePlayersOnly();
-        pcmAudioQueuePlayer = new PcmAudioQueuePlayer(ctx);
+        String selectedStream = getSelectedVolumeStream(ctx);
+        AudioAttributes pcmAttributes = buildAudioAttributesForContext(ctx);
+        pcmAudioQueuePlayer = new PcmAudioQueuePlayer(ctx, pcmAttributes);
         recordPlaybackEvent("PLAYER ROUTE directPcmAudioTrack=true sampleRate=44100 encoding=PCM_16BIT"
+                + " | volumeStream=" + selectedStream
+                + " | usage=" + resolveUsageType(selectedStream)
+                + " | contentType=SPEECH"
                 + " | composer=DISABLED | profile=" + resolveVoiceFolder(ctx)
                 + " | queue=" + describeAudioQueue(queue));
         pcmAudioQueuePlayer.play(new ArrayList<>(queue), pauseAfterIndexes, pauseDurationsMs,
