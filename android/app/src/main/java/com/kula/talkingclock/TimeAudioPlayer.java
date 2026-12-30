@@ -1582,6 +1582,14 @@ public class TimeAudioPlayer {
             return;
         }
         if (!configureTtsLocale(ttsEngine, resolved, language, cleanMsg)) {
+            // Some installed engines do not contain the requested voice data.
+            // Retry once with Android's system-default engine before giving up.
+            if (selectedEnginePkg != null && !selectedEnginePkg.trim().isEmpty()
+                    && token == playbackToken) {
+                fallbackToSystemDefaultTts(resolved, cleanMsg, language, token, vibrateMs,
+                        speechRate, finishTts, speakTimeoutHolder);
+                return;
+            }
             finishTts.run();
             return;
         }
@@ -1590,7 +1598,13 @@ public class TimeAudioPlayer {
         } catch (Throwable ignored) {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            ttsEngine.setAudioAttributes(buildPhoneTtsAudioAttributes());
+            try {
+                ttsEngine.setAudioAttributes(buildPhoneTtsAudioAttributes());
+            } catch (Throwable error) {
+                // Audio attributes are optional on vendor-modified TTS services.
+                recordPlaybackEvent("TTS AUDIO_ATTRIBUTES_UNAVAILABLE "
+                        + error.getClass().getSimpleName());
+            }
         }
         ttsEngine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             private final boolean[] hapticsStarted = {false};
@@ -1650,6 +1664,73 @@ public class TimeAudioPlayer {
                     + (selectedEnginePkg == null ? "system-default" : selectedEnginePkg));
             // Haptics are started from UtteranceProgressListener.onStart(), avoiding
             // vibration during TTS queue latency.
+        }
+    }
+
+    private void fallbackToSystemDefaultTts(
+            Context resolved,
+            String cleanMsg,
+            String language,
+            int token,
+            long vibrateMs,
+            float speechRate,
+            Runnable finishTts,
+            Runnable[] speakTimeoutHolder
+    ) {
+        recordPlaybackEvent("TTS FALLBACK reason=SELECTED_ENGINE_LANGUAGE_UNAVAILABLE engine=SYSTEM_DEFAULT");
+        releaseTtsOnly();
+
+        final boolean[] fallbackFinished = {false};
+        final Runnable fallbackTimeout = () -> {
+            if (token != playbackToken || fallbackFinished[0]) return;
+            fallbackFinished[0] = true;
+            recordPlaybackEvent("TTS FALLBACK TIMEOUT engine=SYSTEM_DEFAULT");
+            releaseTtsOnly();
+            finishTts.run();
+        };
+        mainHandler.postDelayed(fallbackTimeout, TTS_INIT_TIMEOUT_MS);
+
+        try {
+            ttsEngine = new TextToSpeech(resolved, status -> mainHandler.post(() -> {
+                if (fallbackFinished[0]) return;
+                mainHandler.removeCallbacks(fallbackTimeout);
+                if (token != playbackToken) {
+                    fallbackFinished[0] = true;
+                    finishTts.run();
+                    return;
+                }
+                if (status != TextToSpeech.SUCCESS || ttsEngine == null) {
+                    fallbackFinished[0] = true;
+                    recordPlaybackEvent("TTS FALLBACK INIT_FAILED status=" + status);
+                    releaseTtsOnly();
+                    finishTts.run();
+                    return;
+                }
+
+                ttsEngineReady = true;
+                activeTtsEnginePackage = null;
+                if (!configureTtsLocale(ttsEngine, resolved, language, cleanMsg)) {
+                    fallbackFinished[0] = true;
+                    recordPlaybackEvent("TTS FALLBACK LANGUAGE_UNAVAILABLE language=" + language);
+                    releaseTtsOnly();
+                    finishTts.run();
+                    return;
+                }
+
+                fallbackFinished[0] = true;
+                recordPlaybackEvent("TTS FALLBACK READY engine=SYSTEM_DEFAULT");
+                speakWithReadyPhoneTts(resolved, cleanMsg, language, token, vibrateMs,
+                        speechRate, null, finishTts, speakTimeoutHolder);
+            }));
+        } catch (Throwable error) {
+            mainHandler.removeCallbacks(fallbackTimeout);
+            if (!fallbackFinished[0]) {
+                fallbackFinished[0] = true;
+                recordPlaybackEvent("TTS FALLBACK CONSTRUCTOR_FAILED "
+                        + error.getClass().getSimpleName());
+                releaseTtsOnly();
+                finishTts.run();
+            }
         }
     }
 
