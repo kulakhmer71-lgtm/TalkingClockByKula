@@ -1,0 +1,17 @@
+name: DISABLED - legacy MP3 voice restoration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disabled:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain WAV-only asset policy
+        run: |
+          echo "This legacy MP3 restoration workflow is permanently disabled."
+          echo "The project now stores and reads PCM WAV assets directly."
+          echo "Do not restore MP3 files or re-encode the source audio."

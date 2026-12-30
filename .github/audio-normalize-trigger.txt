@@ -1,1 +1,1 @@
-Run the four-file audio normalization workflow. The workflow will commit only the four normalized MP3 assets to main.
+Run normalization of all nine uploaded announcement voice sets on feature/new-announcement-audio only.

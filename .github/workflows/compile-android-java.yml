@@ -1,0 +1,72 @@
+name: Compile Android Java Sources (No APK)
+
+on:
+  push:
+    branches:
+      - feature/new-announcement-audio
+    paths:
+      - "android/app/src/main/java/**"
+      - "android-native/**"
+      - "scripts/setup-android-alarm.js"
+      - "package.json"
+      - ".github/workflows/compile-android-java.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-java:
+    name: Compile native Android Java without packaging an APK
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v5
+        with:
+          ref: feature/new-announcement-audio
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Install Capacitor dependencies
+        run: npm install
+
+      - name: Generate Android project and restore native source
+        run: |
+          mkdir -p /tmp/talkingclock_keep/java/com/kula/talkingclock
+          for f in TimeAudioPlayer.java PcmAudioQueuePlayer.java RecordedVoiceComposer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
+            if [ -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
+              cp "android/app/src/main/java/com/kula/talkingclock/$f" /tmp/talkingclock_keep/java/com/kula/talkingclock/
+            fi
+          done
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+          mkdir -p "android/app/src/main/java/com/kula/talkingclock"
+          cp -f /tmp/talkingclock_keep/java/com/kula/talkingclock/*.java "android/app/src/main/java/com/kula/talkingclock/" 2>/dev/null || true
+          for f in TimeAudioPlayer.java PcmAudioQueuePlayer.java TalkingClockForegroundService.java; do
+            test -s "android/app/src/main/java/com/kula/talkingclock/$f"
+          done
+
+      - name: Inject app native sources and configuration
+        run: node scripts/setup-android-alarm.js
+
+      - name: Compile Java sources only (no APK task)
+        working-directory: android
+        run: ./gradlew :app:compileDebugJavaWithJavac --no-daemon

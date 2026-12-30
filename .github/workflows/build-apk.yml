@@ -1,22 +1,19 @@
 name: Build Android APK
+# Approved rebuild: date announcements use the WAV source assets directly.
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
-      - fix/temporary-audio-service-phone-tts # isolated verification build
-      - migration/kula-package-name # package migration verification build
-      - feature/volume-key-shortcuts-test # isolated volume shortcut verification build
-      - chore/kula-time-assistant-rebrand # app-wide branding verification build
-      - test/audio-performance-safety # isolated audio performance safety build
-      - feature/khmer-calendar-test # isolated Khmer calendar verification build
+      - feature/new-announcement-audio
 
 permissions:
   contents: write
 
 jobs:
   build-apk:
+    # Automatically build the approved feature branch after each push; manual dispatch remains available.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feature/new-announcement-audio') }}
     runs-on: ubuntu-24.04
 
     steps:
@@ -51,7 +48,7 @@ jobs:
           mkdir -p /tmp/talkingclock_keep/java/com/kula/talkingclock
           mkdir -p /tmp/talkingclock_keep/assets
 
-          for f in TimeAudioPlayer.java RecordedVoiceComposer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
+          for f in TimeAudioPlayer.java PcmAudioQueuePlayer.java RecordedVoiceComposer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
             if [ -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               cp "android/app/src/main/java/com/kula/talkingclock/$f" /tmp/talkingclock_keep/java/com/kula/talkingclock/
             fi
@@ -88,22 +85,23 @@ jobs:
             cp -r "/tmp/talkingclock_keep/assets/audio" "android/app/src/main/assets/"
           fi
 
-      - name: Build one continuous 2026 recorded voice clip
+      - name: Validate existing WAV source assets
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          voice_dir="android/app/src/main/assets/audio/voices/rose"
-          test -s "$voice_dir/2.mp3"
-          test -s "$voice_dir/thousand.mp3"
-          test -s "$voice_dir/26.mp3"
-          ffmpeg -hide_banner -loglevel error -y \
-            -i "$voice_dir/2.mp3" \
-            -i "$voice_dir/thousand.mp3" \
-            -i "$voice_dir/26.mp3" \
-            -filter_complex "[0:a]aresample=48000,aformat=channel_layouts=mono[a0];[1:a]aresample=48000,aformat=channel_layouts=mono[a1];[2:a]aresample=48000,aformat=channel_layouts=mono[a2];[a0][a1][a2]concat=n=3:v=0:a=1[out]" \
-            -map "[out]" -c:a libmp3lame -q:a 0 -ar 48000 -ac 1 "$voice_dir/2026.mp3"
-          test -s "$voice_dir/2026.mp3"
-          echo "Created continuous 2026 voice clip from the three original recordings."
+          python3 scripts/validate_pcm_wav_assets.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle")
+          g = p.read_text()
+          if "noCompress 'wav'" not in g:
+              match = re.search(r"android\s*\{", g)
+              if not match:
+                  raise SystemExit("Could not find android { block to configure WAV packaging")
+              insert_at = match.end()
+              g = g[:insert_at] + "\n    aaptOptions { noCompress 'wav' }" + g[insert_at:]
+          p.write_text(g)
+          PY
+          echo "Validated and packaged the existing WAV source assets directly; no audio conversion is performed."
 
       - name: Run Android alarm setup script
         run: node scripts/setup-android-alarm.js
@@ -252,7 +250,7 @@ jobs:
           for required in ("VOLUME_SHORTCUT_MEDIA_TRIGGER", "VOLUME_SHORTCUT_TIME", "VOLUME_SHORTCUT_DATE"):
               assert required in service, f"Volume shortcut diagnostics missing {required}"
           for required in ("TTS INIT FAILED", "TTS PLAYBACK FAILED",
-                           "TIME VOICE ASSET PLAYBACK STARTED", "Failed to play audio asset"):
+                           "TIME VOICE ASSET PLAYBACK STARTED", "Failed to prepare audio asset", "Failed to start audio asset"):
               assert required in audio, f"Audio/TTS diagnostics missing {required}"
           print("Verified: diagnostic entries classify type, feature, origin, source and stage; manual, automatic, lifecycle, audio and reminder events are covered; retention is one hour.")
           PY
@@ -319,12 +317,14 @@ jobs:
           grep -q "KEY_CUSTOM_ALARMS_JSON" android-native/ClockAlarmReceiver.java
           grep -q "scheduleAllCustomAlarms" android-native/ClockAlarmReceiver.java
           grep -q "parseChimeNumber" android-native/ClockAlarmReceiver.java
-          grep -q "chime2.mp3" android-native/ClockAlarmReceiver.java
+          grep -Fq '"chime1.wav"' android-native/ClockAlarmReceiver.java
+          grep -Fq '"chime2".equals(normalized)' android-native/ClockAlarmReceiver.java
+          grep -Fq '"chime3".equals(normalized)' android-native/ClockAlarmReceiver.java
           grep -q "showCustomAlarmDialog" android-native/MainActivity.java
           grep -q "dayBits" android-native/MainActivity.java
-          test -s android/app/src/main/assets/audio/chimes/chime1.mp3
-          test -s android/app/src/main/assets/audio/chimes/chime2.mp3
-          test -s android/app/src/main/assets/audio/chimes/chime3.mp3
+          test -s android/app/src/main/assets/audio/chimes/chime1.wav
+          test -s android/app/src/main/assets/audio/chimes/chime2.wav
+          test -s android/app/src/main/assets/audio/chimes/chime3.wav
 
       - name: Set versionCode and versionName
         id: version

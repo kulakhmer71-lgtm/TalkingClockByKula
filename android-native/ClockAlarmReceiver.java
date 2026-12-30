@@ -1,11 +1,15 @@
 package com.kula.talkingclock;
 
+import android.Manifest;
+import android.app.ActivityManager;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.BatteryManager;
@@ -29,6 +33,9 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     public static final String PREFS_NAME = "TalkingClockPrefs";
     private static final String KEY_DIAGNOSTIC_LOG = "diagnosticLog";
     private static final String KEY_DIAGNOSTIC_SEQUENCE = "diagnosticSequence";
+    private static final String KEY_DIAGNOSTIC_HOUR_START = "diagnosticHourStart";
+    private static final int MAX_DIAGNOSTIC_ROWS = 250;
+    private static volatile boolean crashHandlerInstalled = false;
     private static final String EXTRA_SCHEDULED_TRIGGER_AT_EPOCH_MS = "scheduledTriggerAtEpochMs";
     private static long diagnosticSequence = 0L;
 
@@ -167,26 +174,184 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 + (guidance.isEmpty() ? "" : " | " + guidance) + " | RAW=" + message;
     }
 
+    private static long getDiagnosticHourStart(long now) {
+        Calendar hour = Calendar.getInstance();
+        hour.setTimeInMillis(now);
+        hour.set(Calendar.MINUTE, 0);
+        hour.set(Calendar.SECOND, 0);
+        hour.set(Calendar.MILLISECOND, 0);
+        return hour.getTimeInMillis();
+    }
+
+    private static String diagnosticSystemSnapshot(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String version = "?";
+        int targetSdk = 0;
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            version = info.versionName == null ? "?" : info.versionName;
+            targetSdk = info.applicationInfo != null ? info.applicationInfo.targetSdkVersion : 0;
+        } catch (Exception ignored) { }
+
+        String manufacturer = Build.MANUFACTURER == null ? "?" : Build.MANUFACTURER;
+        String model = Build.MODEL == null ? "?" : Build.MODEL;
+        String release = Build.VERSION.RELEASE == null ? "?" : Build.VERSION.RELEASE;
+        String locale = context.getResources().getConfiguration().getLocales().isEmpty()
+                ? "?" : context.getResources().getConfiguration().getLocales().get(0).toLanguageTag();
+        String timezone = java.util.TimeZone.getDefault().getID();
+
+        boolean exactAlarm = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                exactAlarm = alarmManager != null && alarmManager.canScheduleExactAlarms();
+            } catch (Exception ignored) { exactAlarm = false; }
+        }
+        boolean notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        boolean batteryUnrestricted = true;
+        boolean powerSave = false;
+        boolean screenInteractive = true;
+        try {
+            PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            if (power != null) {
+                batteryUnrestricted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                        || power.isIgnoringBatteryOptimizations(context.getPackageName());
+                powerSave = power.isPowerSaveMode();
+                screenInteractive = power.isInteractive();
+            }
+        } catch (Exception ignored) { }
+
+        String memory = "?";
+        try {
+            ActivityManager activityManager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            if (activityManager != null) {
+                ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+                activityManager.getMemoryInfo(memoryInfo);
+                long availableMb = memoryInfo.availMem / (1024L * 1024L);
+                memory = "ramAvailMB=" + availableMb + "/low=" + (memoryInfo.lowMemory ? "yes" : "no");
+            }
+            Runtime runtime = Runtime.getRuntime();
+            long heapUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L);
+            long heapMaxMb = runtime.maxMemory() / (1024L * 1024L);
+            memory += "/heap=" + heapUsedMb + "/" + heapMaxMb + "MB";
+        } catch (Exception ignored) { }
+
+        String battery = "?";
+        try {
+            Intent state = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (state != null) {
+                int level = state.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = state.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+                int percent = (level >= 0 && scale > 0) ? Math.round(level * 100f / scale) : -1;
+                int status = state.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                String charging = (status == BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == BatteryManager.BATTERY_STATUS_FULL) ? "yes" : "no";
+                battery = (percent >= 0 ? percent + "%" : "?") + "/charging=" + charging;
+            }
+        } catch (Exception ignored) { }
+
+        String background = prefs.getBoolean(KEY_BACKGROUND_ENABLED, true) ? "ON" : "OFF";
+        int interval = prefs.getInt(KEY_INTERVAL, 60);
+        String timeFormat = prefs.getString(KEY_TIME_FORMAT, "12h");
+        String language = prefs.getString(KEY_LANGUAGE, "system");
+        String voice = prefs.getString(KEY_VOICE_PROFILE, "default");
+        boolean chime = prefs.getBoolean(KEY_CHIME, true);
+        boolean vibrate = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
+        boolean alarm = prefs.getBoolean(KEY_ALARM_ENABLED, false);
+        boolean dateSchedule = prefs.getBoolean(KEY_DATE_SCHEDULE_ENABLED, false);
+
+        return "APP version=" + version + " targetSdk=" + targetSdk
+                + " | DEVICE=" + manufacturer + "/" + model + " Android=" + release
+                + " sdk=" + Build.VERSION.SDK_INT + " | LOCALE=" + locale + " tz=" + timezone
+                + " | STATE background=" + background + " intervalMin=" + interval
+                + " time=" + timeFormat + " lang=" + language + " voice=" + voice
+                + " chime=" + (chime ? "ON" : "OFF") + " vibrate=" + (vibrate ? "ON" : "OFF")
+                + " alarm=" + (alarm ? "ON" : "OFF") + " dateSchedule=" + (dateSchedule ? "ON" : "OFF")
+                + " | ACCESS exactAlarm=" + (exactAlarm ? "OK" : "NO")
+                + " notifications=" + (notifications ? "OK" : "NO")
+                + " batteryUnrestricted=" + (batteryUnrestricted ? "YES" : "NO")
+                + " powerSave=" + (powerSave ? "ON" : "OFF")
+                + " screen=" + (screenInteractive ? "ON" : "OFF")
+                + " battery=" + battery + " " + memory;
+    }
+
+    private static String buildDiagnosticRow(long now, long elapsedMs, long sequence, String message) {
+        String stamp = new java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault())
+                .format(new java.util.Date(now));
+        return stamp + " | epochMs=" + now + " | uptimeMs=" + elapsedMs
+                + " | eventSeq=" + sequence + " | " + classifyDiagnostic(message) + "\n";
+    }
+
+    /** Capture fatal app crashes while preserving Android's normal crash handler. */
+    public static void installCrashHandler(Context context) {
+        if (context == null || crashHandlerInstalled) return;
+        synchronized (ClockAlarmReceiver.class) {
+            if (crashHandlerInstalled) return;
+            Context app = context.getApplicationContext();
+            Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+                try {
+                    Throwable root = error;
+                    int causeDepth = 0;
+                    while (root != null && root.getCause() != null && root.getCause() != root && causeDepth++ < 5) {
+                        root = root.getCause();
+                    }
+                    StringBuilder detail = new StringBuilder("CRASH thread=")
+                            .append(thread == null ? "?" : thread.getName())
+                            .append(" exception=").append(root == null ? "Unknown" : root.getClass().getSimpleName());
+                    if (root != null && root.getStackTrace() != null && root.getStackTrace().length > 0) {
+                        detail.append(" at=").append(root.getStackTrace()[0]);
+                        StackTraceElement[] frames = root.getStackTrace();
+                        for (int i = 1; i < Math.min(frames.length, 4); i++) {
+                            detail.append(" > ").append(frames[i]);
+                        }
+                    }
+                    addDiagnostic(app, detail.toString());
+                } catch (Throwable ignored) { }
+                if (previous != null) {
+                    previous.uncaughtException(thread, error);
+                } else {
+                    android.os.Process.killProcess(android.os.Process.myPid());
+                    System.exit(10);
+                }
+            });
+            crashHandlerInstalled = true;
+        }
+    }
+
     public static synchronized void addDiagnostic(Context context, String message) {
         if (context == null || message == null) return;
         try {
-            message = classifyDiagnostic(message);
             Context appContext = context.getApplicationContext();
             SharedPreferences p = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            String old = p.getString(KEY_DIAGNOSTIC_LOG, "");
+            if (message.length() > 1200) message = message.substring(0, 1200) + "...";
             long now = System.currentTimeMillis();
-            String stamp = new java.text.SimpleDateFormat(
-                    "yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.getDefault())
-                    .format(new java.util.Date(now));
+            long hourStart = getDiagnosticHourStart(now);
+            boolean newHour = p.getLong(KEY_DIAGNOSTIC_HOUR_START, -1L) != hourStart;
+            String old = newHour ? "" : p.getString(KEY_DIAGNOSTIC_LOG, "");
             long elapsedMs = SystemClock.elapsedRealtime();
-            // Keep eventSeq monotonic across Android process restarts.
-            long sequence = Math.max(diagnosticSequence,
-                    p.getLong(KEY_DIAGNOSTIC_SEQUENCE, 0L)) + 1L;
+            long sequence = newHour ? 0L : Math.max(diagnosticSequence,
+                    p.getLong(KEY_DIAGNOSTIC_SEQUENCE, 0L));
+            StringBuilder sessionRows = new StringBuilder();
+            if (newHour) {
+                sequence++;
+                Calendar hour = Calendar.getInstance();
+                hour.setTimeInMillis(hourStart);
+                String hourLabel = new java.text.SimpleDateFormat("yyyy-MM-dd HH:00", java.util.Locale.getDefault())
+                        .format(hour.getTime());
+                sessionRows.append(buildDiagnosticRow(now, elapsedMs, sequence,
+                        "NEW HOURLY LOG session=" + hourLabel));
+                sequence++;
+                sessionRows.append(buildDiagnosticRow(now, elapsedMs, sequence,
+                        "SYSTEM SNAPSHOT " + diagnosticSystemSnapshot(appContext)));
+            }
+            sequence++;
             diagnosticSequence = sequence;
-            String row = stamp + " | epochMs=" + now + " | uptimeMs=" + elapsedMs
-                    + " | eventSeq=" + sequence + " | " + message + "\n";
+            String row = buildDiagnosticRow(now, elapsedMs, sequence, message);
             StringBuilder keep = new StringBuilder();
-            String[] rows = (old + row).split("\n");
+            String[] rows = (old + sessionRows + row).split("\n");
             for (String existing : rows) {
                 if (existing == null || existing.trim().isEmpty()) continue;
                 try {
@@ -212,8 +377,17 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     // Discard malformed/undated rows so they cannot bypass the one-hour retention window.
                 }
             }
+            String[] retainedRows = keep.toString().split("\\n");
+            if (retainedRows.length > MAX_DIAGNOSTIC_ROWS) {
+                StringBuilder limited = new StringBuilder();
+                for (int i = retainedRows.length - MAX_DIAGNOSTIC_ROWS; i < retainedRows.length; i++) {
+                    if (!retainedRows[i].isEmpty()) limited.append(retainedRows[i]).append("\n");
+                }
+                keep = limited;
+            }
             p.edit()
                     .putLong(KEY_DIAGNOSTIC_SEQUENCE, sequence)
+                    .putLong(KEY_DIAGNOSTIC_HOUR_START, hourStart)
                     .putString(KEY_DIAGNOSTIC_LOG, keep.toString())
                     .apply();
         } catch (Exception ignored) { }
@@ -237,6 +411,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                     .putString(KEY_DIAGNOSTIC_LOG, "")
                     .putLong(KEY_DIAGNOSTIC_SEQUENCE, 0L)
+                    .putLong(KEY_DIAGNOSTIC_HOUR_START, -1L)
                     .apply();
         } catch (Exception ignored) { }
     }
@@ -253,6 +428,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                 p.edit()
                         .putString(KEY_DIAGNOSTIC_LOG, "")
                         .putLong(KEY_DIAGNOSTIC_SEQUENCE, 0L)
+                        .putLong(KEY_DIAGNOSTIC_HOUR_START, -1L)
                         .apply();
                 return true;
             }
@@ -720,6 +896,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         }
 
         Context appCtx = context.getApplicationContext();
+        installCrashHandler(appCtx);
         SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String action = (intent != null) ? intent.getAction() : null;
         boolean backgroundEnabled = prefs.getBoolean(KEY_BACKGROUND_ENABLED, true);
@@ -874,7 +1051,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     boolean chimeEnabled = prefs.getBoolean(KEY_CHIME, true);
                     boolean is24h = "24h".equals(prefs.getString(KEY_TIME_FORMAT, "12h"));
                     String speechStyle = prefs.getString(KEY_SPEECH_STYLE, TimeAudioPlayer.STYLE_THE_TIME_IS);
-                    String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
+                    String chimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.wav");
                     int chimeNum = chimeEnabled ? parseChimeNumber(chimeSound) : 0;
 
                     startPlaybackService(appCtx);
@@ -953,7 +1130,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
                     addDiagnostic(appCtx, "PERIODIC PLAYBACK START requested; screenInteractive="
                             + screenInteractive + ", deviceIdle=" + deviceIdle);
                     startPlaybackService(appCtx);
-                    String selectedChimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.mp3");
+                    String selectedChimeSound = prefs.getString(KEY_CHIME_SOUND, "chime1.wav");
                     playTimeSequence(appCtx, chimeEnabled, selectedChimeSound, () -> {
                         stopPlaybackService(appCtx);
                         releaseWakeLock(finalWakeLock);
@@ -1619,10 +1796,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
     private static int parseChimeNumber(String chimeSound) {
         if (chimeSound == null) return 1;
         String normalized = chimeSound.trim().toLowerCase(java.util.Locale.US);
-        // Do not parse every digit in the filename: the ".mp3" extension
-        // contains another digit and previously turned chime2.mp3 into 23.
-        if ("chime2.mp3".equals(normalized) || "2".equals(normalized)) return 2;
-        if ("chime3.mp3".equals(normalized) || "3".equals(normalized)) return 3;
+        // Compare the base name only; extension digits must never affect the chime number.
+        int dot = normalized.lastIndexOf('.');
+        if (dot > 0) normalized = normalized.substring(0, dot);
+        if ("chime2".equals(normalized) || "2".equals(normalized)) return 2;
+        if ("chime3".equals(normalized) || "3".equals(normalized)) return 3;
         return 1;
     }
 
@@ -1759,7 +1937,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             return;
         }
         SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        playTimeSequence(context, withChime, prefs.getString(KEY_CHIME_SOUND, "chime1.mp3"), listener);
+        playTimeSequence(context, withChime, prefs.getString(KEY_CHIME_SOUND, "chime1.wav"), listener);
     }
 
     public static void playTimeSequence(Context context, boolean withChime, String selectedChimeSound, TimeAudioPlayer.OnCompleteListener listener) {

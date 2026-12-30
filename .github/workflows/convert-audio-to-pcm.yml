@@ -1,0 +1,25 @@
+name: Validate existing PCM WAV source assets
+
+on:
+  push:
+    branches:
+      - feature/new-announcement-audio
+    paths:
+      - "scripts/validate_pcm_wav_assets.py"
+      - ".github/workflows/convert-audio-to-pcm.yml"
+      - "android/app/src/main/assets/audio/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout approved feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/new-announcement-audio
+      - name: Validate WAV-only source assets
+        run: python3 scripts/validate_pcm_wav_assets.py

@@ -1,0 +1,16 @@
+name: DISABLED - legacy MP3 audio audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disabled:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain WAV-only asset policy
+        run: |
+          echo "This MP3 audit workflow is obsolete because no MP3 source assets remain."
+          echo "Use scripts/convert_audio_to_pcm.py to validate all existing PCM WAV files."

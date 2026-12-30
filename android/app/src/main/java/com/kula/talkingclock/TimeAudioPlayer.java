@@ -40,7 +40,6 @@ public class TimeAudioPlayer {
     private static final String TAG = "TimeAudioPlayer";
     private static final Map<TimeAudioPlayer, Boolean> PLAYER_INSTANCES =
             Collections.synchronizedMap(new WeakHashMap<>());
-
     public static final String PREFS_NAME = "TalkingClockPrefs";
     public static final String KEY_VOLUME_STREAM = "volumeStream";
     public static final String KEY_VIBRATE_ENABLED = "vibrateEnabled";
@@ -52,6 +51,7 @@ public class TimeAudioPlayer {
     public static final String KEY_TTS_LANGUAGE = "ttsLanguage";
     public static final String KEY_TTS_SPEECH_RATE = "ttsSpeechRate";
     public static final String KEY_DATE_DISPLAY_MODE = "dateDisplayMode";
+    public static final String KEY_VOICE_PROFILE = "voiceProfile";
 
     public static final String ENGINE_TIME_VOICE = "time_voice";
     public static final String ENGINE_PHONE_TTS = "phone_tts";
@@ -76,22 +76,26 @@ public class TimeAudioPlayer {
 
     public static final String STYLE_THE_TIME_IS = "the_time_is";
     public static final String STYLE_IT_IS = "it_is";
+    public static final String STYLE_IT_IS_NOW = "it_is_now";
+    public static final String STYLE_ITS = "its";
 
     private static final String CHIME_FOLDER = "audio/chimes";
     private static final String ALARM_FOLDER = "audio/alarm";
-    private static final String VOICE_FOLDER = "audio/voices/rose";
+    private String voiceFolder = "audio/voices/rose";
 
-    private static final String FILE_HOURS = "hours.mp3";
-    private static final String FILE_ON = "on.mp3";
-    private static final String FILE_MINUTES = "minutes.mp3";
-    private static final String FILE_OCLOCK = "o'clock.mp3";
-    private static final String FILE_OH = "oh.mp3";
-    private static final String FILE_ZERO = "0.mp3";
-    private static final String FILE_THOUSAND = "thousand.mp3";
-    private static final String FILE_TODAY_IS = "today is.mp3";
-    private static final String FILE_THE_DATE_IS = "the date is.mp3";
+    private static final String FILE_HOURS = "hours.wav";
+    private static final String FILE_ON = "on.wav";
+    private static final String FILE_MINUTES = "minutes.wav";
+    private static final String FILE_OCLOCK = "o'clock.wav";
+    private static final String FILE_OH = "oh.wav";
+    private static final String FILE_ZERO = "0.wav";
+    private static final String FILE_THOUSAND = "thousand.wav";
+    private static final String FILE_TODAY_IS = "today is.wav";
+    private static final String FILE_THE_DATE_IS = "the date is.wav";
 
-    private static final long CHIME_TO_SPEECH_GAP_MS = 80L;
+    // Keep word-to-word transitions continuous. Speech WAV edge silence is
+    // trimmed in playback memory by PcmAudioQueuePlayer; source assets stay intact.
+    private static final long CHIME_TO_SPEECH_GAP_MS = 0L;
     private static final long DATE_MONTH_TO_YEAR_GAP_MS = 0L;
     private static final long VIBRATE_DURATION_ALARM_MS = 900L;
     private static final long VIBRATE_DURATION_DEFAULT_MS = VIBRATE_DURATION_ALARM_MS;
@@ -122,9 +126,9 @@ public class TimeAudioPlayer {
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private boolean hasAudioFocus = false;
-    private final List<File> composedVoiceFiles = Collections.synchronizedList(new ArrayList<>());
     private MediaPlayer playerA;
     private MediaPlayer playerB;
+    private PcmAudioQueuePlayer pcmAudioQueuePlayer;
     private TextToSpeech ttsEngine;
     private String activeTtsEnginePackage;
     private boolean ttsEngineReady = false;
@@ -132,6 +136,7 @@ public class TimeAudioPlayer {
     private volatile OnDiagnosticListener diagnosticListener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int playbackToken = 0;
+    private int hapticStartedToken = Integer.MIN_VALUE;
     private volatile String diagnosticSource = "UNSPECIFIED";
     private final String diagnosticSessionId = UUID.randomUUID().toString();
 
@@ -153,8 +158,8 @@ public class TimeAudioPlayer {
         if (context != null) {
             this.context = context.getApplicationContext();
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
+            this.voiceFolder = resolveVoiceFolder(this.context);
             PLAYER_INSTANCES.put(this, Boolean.TRUE);
-            RecordedVoiceComposer.prewarm(this.context);
         }
     }
 
@@ -166,6 +171,22 @@ public class TimeAudioPlayer {
         for (TimeAudioPlayer other : others) {
             if (other != null && other != current) {
                 other.stop();
+            }
+        }
+    }
+
+    /**
+     * Start a replacement time/date announcement with no audio left running
+     * in this player or any other player instance.
+     */
+    private static void stopAllPlayersForAnnouncement(TimeAudioPlayer current) {
+        ArrayList<TimeAudioPlayer> players;
+        synchronized (PLAYER_INSTANCES) {
+            players = new ArrayList<>(PLAYER_INSTANCES.keySet());
+        }
+        for (TimeAudioPlayer player : players) {
+            if (player != null) {
+                player.stop();
             }
         }
     }
@@ -186,6 +207,21 @@ public class TimeAudioPlayer {
         }
     }
 
+    private String describeAudioQueue(List<String> queue) {
+        if (queue == null || queue.isEmpty()) return "[]";
+        StringBuilder value = new StringBuilder("[");
+        for (int i = 0; i < queue.size(); i++) {
+            if (i > 0) value.append(" -> ");
+            String item = queue.get(i);
+            if (item == null) value.append("<null>");
+            else {
+                int slash = Math.max(item.lastIndexOf('/'), item.lastIndexOf(File.separatorChar));
+                value.append(i).append(':').append(slash >= 0 ? item.substring(slash + 1) : item);
+            }
+        }
+        return value.append(']').toString();
+    }
+
     private void reportDiagnostic(String message, boolean isError) {
         recordPlaybackEvent("ERROR " + message);
         OnDiagnosticListener listener = diagnosticListener;
@@ -203,13 +239,36 @@ public class TimeAudioPlayer {
     private Context resolveContext(Context ctx) {
         if (ctx != null) {
             this.context = ctx.getApplicationContext();
+            this.voiceFolder = resolveVoiceFolder(this.context);
             PLAYER_INSTANCES.put(this, Boolean.TRUE);
-            RecordedVoiceComposer.prewarm(this.context);
         }
         if (this.context != null && this.audioManager == null) {
             this.audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
         }
         return this.context;
+    }
+
+    /** Refresh the selected recorded voice after the user changes profiles in Settings. */
+    public void refreshVoiceProfile(Context ctx) {
+        resolveContext(ctx);
+    }
+
+    public static String normalizeVoiceProfile(String raw) {
+        if (raw == null) return "rose";
+        String value = raw.trim().toLowerCase(Locale.US);
+        switch (value) {
+            case "rose": case "alan": case "anne": case "bernadette": case "chris":
+            case "kymberli": case "paula": case "richard": case "ryan": case "taffy":
+                return value;
+            default: return "rose";
+        }
+    }
+
+    private static String resolveVoiceFolder(Context ctx) {
+        if (ctx == null) return "audio/voices/rose";
+        SharedPreferences prefs = ctx.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String profile = normalizeVoiceProfile(prefs.getString(KEY_VOICE_PROFILE, "rose"));
+        return "audio/voices/" + profile;
     }
 
     public static String normalizeVoiceEngine(String raw) {
@@ -550,6 +609,17 @@ public class TimeAudioPlayer {
         }
     }
 
+    /** Starts one immediate haptic pulse for the active announcement token. */
+    private void startHapticsOnce(Context ctx, long durationMs, int token) {
+        synchronized (this) {
+            if (token != playbackToken || hapticStartedToken == token) return;
+            hapticStartedToken = token;
+        }
+        long safeDuration = Math.max(50L, durationMs);
+        triggerStrongOneShotVibrateIfEnabled(ctx, safeDuration);
+        recordPlaybackEvent("HAPTIC STARTED once token=" + token + " durationMs=" + safeDuration);
+    }
+
     private long resolveVibrationDuration(MediaPlayer player, String assetPath, long fallbackMs) {
         // Match the complete chime/alarm cue. Speech-only notifications use
         // the same standard duration so every announcement has consistent haptics.
@@ -574,8 +644,7 @@ public class TimeAudioPlayer {
         // to compensate for slow audio preparation; the audio path must be optimized.
         long safeDurationMs = Math.max(50L, durationMs);
         if (token == playbackToken) {
-            triggerStrongOneShotVibrateIfEnabled(ctx, safeDurationMs);
-            recordPlaybackEvent("HAPTIC STARTED immediately durationMs=" + safeDurationMs);
+            startHapticsOnce(ctx, safeDurationMs, token);
         }
     }
 
@@ -682,22 +751,22 @@ public class TimeAudioPlayer {
 
     private String resolveChimeFileName(int chimeNum) {
         if (chimeNum == 2) {
-            return "chime2.mp3";
+            return "chime2.wav";
         }
         if (chimeNum == 3) {
-            return "chime3.mp3";
+            return "chime3.wav";
         }
-        return "chime1.mp3";
+        return "chime1.wav";
     }
 
     private List<String> buildChimeCandidates(int chimeNum) {
         String fileName = resolveChimeFileName(chimeNum);
         List<String> candidates = new ArrayList<>();
         candidates.add(CHIME_FOLDER + "/" + fileName);
-        if (!"chime1.mp3".equals(fileName)) {
-            candidates.add(CHIME_FOLDER + "/chime1.mp3");
+        if (!"chime1.wav".equals(fileName)) {
+            candidates.add(CHIME_FOLDER + "/chime1.wav");
         }
-        candidates.add(CHIME_FOLDER + "/chime.mp3");
+        candidates.add(CHIME_FOLDER + "/chime.wav");
         return candidates;
     }
 
@@ -706,7 +775,7 @@ public class TimeAudioPlayer {
             return null;
         }
         String fileName = alarmName.trim().toLowerCase(Locale.US);
-        return ALARM_FOLDER + "/" + fileName + ".mp3";
+        return ALARM_FOLDER + "/" + fileName + ".wav";
     }
 
     private String resolveFirstAvailableChimePath(Context ctx, int chimeNum) {
@@ -804,6 +873,7 @@ public class TimeAudioPlayer {
         }
         stopOtherPlayers(this);
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_ALARM_MS, token);
         boolean shouldIncludeDate = includeDate || isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
 
@@ -858,6 +928,7 @@ public class TimeAudioPlayer {
             return;
         }
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_ALARM_MS, token);
         List<String> queue = new ArrayList<>();
         queue.add(alarmPath);
         queue.add(alarmPath);
@@ -877,6 +948,7 @@ public class TimeAudioPlayer {
             return;
         }
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_ALARM_MS, token);
         List<String> queue = new ArrayList<>();
         queue.add(alarmPath);
         playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_ALARM_MS,
@@ -894,13 +966,26 @@ public class TimeAudioPlayer {
             return;
         }
 
-        stopOtherPlayers(this);
+        stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_DEFAULT_MS, token);
+        diagnosticSource = "ANNOUNCE_TIME#" + token;
+        recordPlaybackEvent("ANNOUNCEMENT BEGIN type=TIME token=" + token
+                + " | engine=" + (isUsingPhoneTts(resolved) ? "PHONE_TTS" : "RECORDED_VOICE"));
+        recordPlaybackEvent("ANNOUNCEMENT TYPE=TIME"
+                + " | profile=" + normalizeVoiceProfile(resolved.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .getString(KEY_VOICE_PROFILE, "rose"))
+                + " | is24Hour=" + is24Hour + " | includeIntro=" + includeIntro
+                + " | localDateTime=" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                        .format(Calendar.getInstance().getTime()));
         boolean shouldIncludeDate = isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
 
         if (isUsingPhoneTts(resolved)) {
             String spokenText = buildTtsTimeAndDateText(resolved, is24Hour, includeIntro, speechStyle, shouldIncludeDate, dateMode);
+            recordPlaybackEvent("ROUTE type=TIME engine=PHONE_TTS textLength=" + spokenText.length()
+                    + " | configuredEngine=" + getConfiguredTtsEnginePackage(resolved)
+                    + " | language=" + getConfiguredTtsLanguage(resolved, null));
             speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
             return;
         }
@@ -913,6 +998,17 @@ public class TimeAudioPlayer {
             releasePlayersOnly();
             abandonFocusSafely();
             notifyComplete(listener);
+            return;
+        }
+        recordPlaybackEvent("ROUTE type=TIME engine=RECORDED_VOICE queueCount=" + queue.size()
+                + " | queue=" + describeAudioQueue(queue));
+        String missingVoiceAsset = findMissingAsset(resolved, queue);
+        if (missingVoiceAsset != null) {
+            recordPlaybackEvent("ROUTE type=TIME fallback=PHONE_TTS reason=MISSING_ASSET path=" + missingVoiceAsset);
+            String spokenText = buildTtsTimeAndDateText(
+                    resolved, is24Hour, includeIntro, speechStyle, shouldIncludeDate, dateMode);
+            speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS,
+                    token, () -> notifyComplete(listener));
             return;
         }
         playQueueSeamless(resolved, queue, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
@@ -943,8 +1039,9 @@ public class TimeAudioPlayer {
 
         // All time/date entry points (app buttons and hardware volume shortcuts)
         // share one exclusive playback session across TimeAudioPlayer instances.
-        stopOtherPlayers(this);
+        stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_DEFAULT_MS, token);
         boolean shouldIncludeDate = includeDate || isCombineTimeAndDate(resolved);
         int dateMode = resolveDateDisplayModeForContext(resolved);
 
@@ -966,8 +1063,39 @@ public class TimeAudioPlayer {
         }
 
         List<String> queue = new ArrayList<>();
-        int chimeTransitionIndex = -1;
+        List<String> voiceQueue = new ArrayList<>(buildTimeQueue(is24Hour, includeIntro, speechStyle));
+        if (shouldIncludeDate) {
+            voiceQueue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
+        }
+        if (voiceQueue.isEmpty()) {
+            releasePlayersOnly();
+            abandonFocusSafely();
+            notifyComplete(listener);
+            return;
+        }
+        String missingVoiceAsset = findMissingAsset(resolved, voiceQueue);
+        if (missingVoiceAsset != null) {
+            recordPlaybackEvent("RECORDED TIME/DATE ASSET MISSING path=" + missingVoiceAsset
+                    + " | FALLBACK=PHONE_TTS");
+            String spokenText = buildTtsTimeAndDateText(
+                    resolved, is24Hour, includeIntro, speechStyle, shouldIncludeDate, dateMode);
+            String chimePath = (chimeNum > 0) ? resolveFirstAvailableChimePath(resolved, chimeNum) : null;
+            if (chimePath != null) {
+                List<String> chimeOnly = new ArrayList<>();
+                chimeOnly.add(chimePath);
+                playQueueSeamless(resolved, chimeOnly, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> {
+                    if (token != playbackToken) return;
+                    speakWithPhoneTtsInternal(resolved, spokenText, null, 0L, token,
+                            () -> notifyComplete(listener));
+                });
+            } else {
+                speakWithPhoneTtsInternal(resolved, spokenText, null, VIBRATE_DURATION_DEFAULT_MS, token,
+                        () -> notifyComplete(listener));
+            }
+            return;
+        }
 
+        int chimeTransitionIndex = -1;
         if (chimeNum > 0) {
             String chimePath = resolveFirstAvailableChimePath(resolved, chimeNum);
             if (chimePath != null) {
@@ -975,22 +1103,11 @@ public class TimeAudioPlayer {
                 chimeTransitionIndex = 0;
             }
         }
-
-        queue.addAll(buildTimeQueue(is24Hour, includeIntro, speechStyle));
         int dateStartIndex = queue.size();
-        if (shouldIncludeDate) {
-            queue.addAll(buildDateQueueForMode(Calendar.getInstance(), dateMode));
-        }
+        queue.addAll(voiceQueue);
 
-        if (queue.isEmpty()) {
-            releasePlayersOnly();
-            abandonFocusSafely();
-            notifyComplete(listener);
-            return;
-        }
-
-        // Keep the recorded date month-to-year transition gap at the configured value.
-        // The day-to-month transition and the TTS path remain unchanged.
+        // Month -> year is intentionally gapless; the WAV queue trims only
+        // near-silent clip edges while preserving a short natural speech buffer.
         int monthIndex = dateStartIndex + 3;
         int[] pauseIndexes;
         long[] pauseDurations;
@@ -1026,21 +1143,33 @@ public class TimeAudioPlayer {
             return;
         }
 
-        stopOtherPlayers(this);
+        stopAllPlayersForAnnouncement(this);
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_DEFAULT_MS, token);
+        diagnosticSource = "ANNOUNCE_DATE#" + token;
+        recordPlaybackEvent("ANNOUNCEMENT BEGIN type=DATE token=" + token
+                + " | engine=" + (isUsingPhoneTts(resolved) ? "PHONE_TTS" : "RECORDED_VOICE"));
+        recordPlaybackEvent("ANNOUNCEMENT TYPE=DATE"
+                + " | profile=" + normalizeVoiceProfile(resolved.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .getString(KEY_VOICE_PROFILE, "rose"))
+                + " | dateMode=" + dateMode
+                + " | calendar=" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                        .format(Calendar.getInstance().getTime()));
         String chimePath = (chimeNum > 0) ? resolveFirstAvailableChimePath(resolved, chimeNum) : null;
 
         if (isUsingPhoneTts(resolved)) {
             String spokenDate = buildTtsDateText(resolved, Calendar.getInstance(), dateMode);
+            recordPlaybackEvent("ROUTE type=DATE engine=PHONE_TTS textLength=" + spokenDate.length()
+                    + " | configuredEngine=" + getConfiguredTtsEnginePackage(resolved)
+                    + " | language=" + getConfiguredTtsLanguage(resolved, null)
+                    + " | chime=" + (chimePath == null ? "none" : chimePath));
             if (chimePath != null) {
                 List<String> chimeOnly = new ArrayList<>();
                 chimeOnly.add(chimePath);
                 playQueueSeamless(resolved, chimeOnly, -1, 0L, VIBRATE_DURATION_DEFAULT_MS, token, () -> {
                     if (token != playbackToken) return;
-                    mainHandler.postDelayed(() -> {
-                        if (token != playbackToken) return;
-                        speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L, token, () -> notifyComplete(listener));
-                    }, CHIME_TO_SPEECH_GAP_MS);
+                    if (token != playbackToken) return;
+                    speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L, token, () -> notifyComplete(listener));
                 });
             } else {
                 speakWithPhoneTtsInternal(resolved, spokenDate, null, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
@@ -1060,6 +1189,35 @@ public class TimeAudioPlayer {
             releasePlayersOnly();
             abandonFocusSafely();
             notifyComplete(listener);
+            return;
+        }
+
+        recordPlaybackEvent("ROUTE type=DATE engine=RECORDED_VOICE queueCount=" + queue.size()
+                + " | chime=" + (chimePath == null ? "none" : chimePath)
+                + " | queue=" + describeAudioQueue(queue));
+
+        // Never play a partial recorded date (for example, "two thousand"
+        // when the selected voice has no "sixty.wav" for a future year).
+        // If any required asset is missing, speak the complete date through
+        // the configured phone TTS engine instead of silently skipping a word.
+        String missingDateAsset = findMissingAsset(resolved, queue);
+        if (missingDateAsset != null) {
+            recordPlaybackEvent("ROUTE type=DATE fallback=PHONE_TTS reason=MISSING_ASSET path=" + missingDateAsset);
+            String spokenDate = buildTtsDateText(resolved, Calendar.getInstance(), dateMode);
+            if (chimePath != null) {
+                List<String> chimeOnly = new ArrayList<>();
+                chimeOnly.add(chimePath);
+                playQueueSeamless(resolved, chimeOnly, -1, 0L,
+                        VIBRATE_DURATION_DEFAULT_MS, token, () -> {
+                            if (token != playbackToken) return;
+                            if (token != playbackToken) return;
+                            speakWithPhoneTtsInternal(resolved, spokenDate, null, 0L,
+                                    token, () -> notifyComplete(listener));
+                        });
+            } else {
+                speakWithPhoneTtsInternal(resolved, spokenDate, null,
+                        VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
+            }
             return;
         }
         int monthIndex = dateStartIndex + 3;
@@ -1090,6 +1248,7 @@ public class TimeAudioPlayer {
             return;
         }
         int token = ++playbackToken;
+        startHapticsOnce(resolved, VIBRATE_DURATION_DEFAULT_MS, token);
         speakWithPhoneTtsInternal(resolved, cleanMsg, language, VIBRATE_DURATION_DEFAULT_MS, token, () -> notifyComplete(listener));
     }
 
@@ -1118,7 +1277,7 @@ public class TimeAudioPlayer {
             int dateMode
     ) {
         Calendar now = Calendar.getInstance();
-        String sample = includeDate ? "ម៉ោង ថ្ងៃ" : "ម៉ោង";
+        String sample = includeDate ? "time date" : "time";
         String effectiveLang = resolveEffectiveTtsLang(ctx, null, sample);
         boolean khmer = TTS_LANG_KM.equals(effectiveLang);
         String timeText = buildTtsTimeText(now, is24Hour, includeIntro, speechStyle, khmer);
@@ -1186,7 +1345,15 @@ public class TimeAudioPlayer {
         } else {
             String prefix = "";
             if (includeIntro) {
-                prefix = STYLE_IT_IS.equals(speechStyle) ? "It is " : "The time is ";
+                if (STYLE_IT_IS_NOW.equals(speechStyle)) {
+                    prefix = "It is now ";
+                } else if (STYLE_ITS.equals(speechStyle)) {
+                    prefix = "It's ";
+                } else if (STYLE_IT_IS.equals(speechStyle)) {
+                    prefix = "It is ";
+                } else {
+                    prefix = "The time is ";
+                }
             }
             if (is24Hour) {
                 if (minute == 0) {
@@ -1209,7 +1376,7 @@ public class TimeAudioPlayer {
     }
 
     private String buildTtsDateText(Context ctx, Calendar cal, int dateMode) {
-        String effectiveLang = resolveEffectiveTtsLang(ctx, null, "ថ្ងៃ");
+        String effectiveLang = resolveEffectiveTtsLang(ctx, null, "date");
         return buildTtsDateTextForLang(cal, dateMode, TTS_LANG_KM.equals(effectiveLang));
     }
 
@@ -1275,6 +1442,8 @@ public class TimeAudioPlayer {
             return;
         }
 
+        recordPlaybackEvent("PHONE_TTS_REQUEST token=" + token + " textLength=" + cleanMsg.length()
+                + " | language=" + getConfiguredTtsLanguage(resolved, language));
         mainHandler.post(() -> {
             if (token != playbackToken) {
                 if (onDone != null) onDone.run();
@@ -1282,6 +1451,8 @@ public class TimeAudioPlayer {
             }
             final String selectedEnginePkg = getConfiguredTtsEnginePackage(resolved);
             final float speechRate = getTtsSpeechRate(resolved);
+            recordPlaybackEvent("PHONE_TTS_ENGINE token=" + token + " package=" + selectedEnginePkg
+                    + " | speechRate=" + speechRate + " | language=" + getConfiguredTtsLanguage(resolved, language));
             final boolean[] finishedOnce = {false};
             final Runnable[] initTimeoutHolder = {null};
             final Runnable[] speakTimeoutHolder = {null};
@@ -1423,8 +1594,7 @@ public class TimeAudioPlayer {
                 // not when the request is merely accepted into its queue.
                 if (!hapticsStarted[0] && vibrateMs > 0L && token == playbackToken) {
                     hapticsStarted[0] = true;
-                    triggerStrongOneShotVibrateIfEnabled(resolved, vibrateMs);
-                    recordPlaybackEvent("HAPTIC STARTED fromTtsOnStart durationMs=" + vibrateMs);
+                    startHapticsOnce(resolved, vibrateMs, token);
                 }
             }
 
@@ -1530,49 +1700,53 @@ public class TimeAudioPlayer {
         List<String> items = new ArrayList<>();
 
         if (includeIntro) {
-            if (STYLE_IT_IS.equals(speechStyle)) {
-                items.add(VOICE_FOLDER + "/it is.mp3");
+            if (STYLE_IT_IS_NOW.equals(speechStyle)) {
+                items.add(voiceFolder + "/itIsNow.wav");
+            } else if (STYLE_ITS.equals(speechStyle)) {
+                items.add(voiceFolder + "/its.wav");
+            } else if (STYLE_IT_IS.equals(speechStyle)) {
+                items.add(voiceFolder + "/it is.wav");
             } else {
-                items.add(VOICE_FOLDER + "/the time is.mp3");
+                items.add(voiceFolder + "/the time is.wav");
             }
         }
 
         if (is24Hour) {
             if (rawHour == 0) {
-                items.add(VOICE_FOLDER + "/" + FILE_ZERO);
-                items.add(VOICE_FOLDER + "/" + FILE_HOURS);
+                items.add(voiceFolder + "/" + FILE_ZERO);
+                items.add(voiceFolder + "/" + FILE_HOURS);
             } else {
-                items.add(VOICE_FOLDER + "/" + rawHour + ".mp3");
-                items.add(VOICE_FOLDER + "/" + FILE_HOURS);
+                items.add(voiceFolder + "/" + rawHour + ".wav");
+                items.add(voiceFolder + "/" + FILE_HOURS);
             }
 
             if (minute > 0) {
-                items.add(VOICE_FOLDER + "/" + FILE_ON);
+                items.add(voiceFolder + "/" + FILE_ON);
                 if (minute >= 1 && minute <= 9) {
-                    items.add(VOICE_FOLDER + "/" + FILE_ZERO);
+                    items.add(voiceFolder + "/" + FILE_ZERO);
                 }
-                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
-                items.add(VOICE_FOLDER + "/" + FILE_MINUTES);
+                items.add(voiceFolder + "/" + minute + ".wav");
+                items.add(voiceFolder + "/" + FILE_MINUTES);
             }
         } else {
             int hour12 = rawHour % 12;
             if (hour12 == 0) {
                 hour12 = 12;
             }
-            String amPm = (rawHour >= 12) ? "pm.mp3" : "am.mp3";
+            String amPm = (rawHour >= 12) ? "pm.wav" : "am.wav";
 
-            items.add(VOICE_FOLDER + "/" + hour12 + ".mp3");
+            items.add(voiceFolder + "/" + hour12 + ".wav");
 
             if (minute == 0) {
-                items.add(VOICE_FOLDER + "/" + FILE_OCLOCK);
+                items.add(voiceFolder + "/" + FILE_OCLOCK);
             } else if (minute < 10) {
-                items.add(VOICE_FOLDER + "/" + FILE_OH);
-                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
+                items.add(voiceFolder + "/" + FILE_OH);
+                items.add(voiceFolder + "/" + minute + ".wav");
             } else {
-                items.add(VOICE_FOLDER + "/" + minute + ".mp3");
+                items.add(voiceFolder + "/" + minute + ".wav");
             }
 
-            items.add(VOICE_FOLDER + "/" + amPm);
+            items.add(voiceFolder + "/" + amPm);
         }
 
         return items;
@@ -1593,27 +1767,27 @@ public class TimeAudioPlayer {
         String ordinalDayFile = getOrdinalDayFile(dayOfMonth);
 
         if (dateMode == DATE_MODE_DAY_DATE) {
-            items.add(VOICE_FOLDER + "/" + FILE_TODAY_IS);
+            items.add(voiceFolder + "/" + FILE_TODAY_IS);
             if (dayOfWeekFile != null) {
-                items.add(VOICE_FOLDER + "/" + dayOfWeekFile);
+                items.add(voiceFolder + "/" + dayOfWeekFile);
             }
             if (ordinalDayFile != null) {
-                items.add(VOICE_FOLDER + "/" + ordinalDayFile);
+                items.add(voiceFolder + "/" + ordinalDayFile);
             }
             return items;
         }
 
-        items.add(VOICE_FOLDER + "/" + FILE_THE_DATE_IS);
+        items.add(voiceFolder + "/" + FILE_THE_DATE_IS);
         if (dayOfWeekFile != null) {
-            items.add(VOICE_FOLDER + "/" + dayOfWeekFile);
+            items.add(voiceFolder + "/" + dayOfWeekFile);
         }
         if (ordinalDayFile != null) {
-            items.add(VOICE_FOLDER + "/" + ordinalDayFile);
+            items.add(voiceFolder + "/" + ordinalDayFile);
         }
 
         String monthFile = getMonthFile(cal.get(Calendar.MONTH));
         if (monthFile != null) {
-            items.add(VOICE_FOLDER + "/" + monthFile);
+            items.add(voiceFolder + "/" + monthFile);
         }
 
         if (dateMode == DATE_MODE_DAY_DATE_MONTH) {
@@ -1625,103 +1799,114 @@ public class TimeAudioPlayer {
         return items;
     }
 
-    private void appendYearFiles(List<String> items, int year) {
-        // 2026 is packaged as one continuous audio asset by the release workflow.
-        // This avoids decoder/track hand-off gaps between the three original clips.
-        if (year == 2026) {
-            items.add(VOICE_FOLDER + "/2026.mp3");
-            return;
+    private String findMissingAsset(Context ctx, List<String> assetPaths) {
+        if (ctx == null || assetPaths == null) return null;
+        for (String assetPath : assetPaths) {
+            if (assetPath == null || assetPath.trim().isEmpty()) return String.valueOf(assetPath);
+            try (java.io.InputStream ignored = ctx.getAssets().open(assetPath)) {
+                // Opening the asset verifies it is packaged and readable.
+            } catch (Throwable error) {
+                return assetPath;
+            }
         }
+        return null;
+    }
 
+    private void appendYearFiles(List<String> items, int year) {
+        // Build the year from this selected voice's number recordings every time.
+        // Never pin the announcement to a single calendar year or a one-off asset.
         int thousands = year / 1000;
         int remainder = year % 1000;
         if (thousands > 0) {
-            items.add(VOICE_FOLDER + "/" + thousands + ".mp3");
-            items.add(VOICE_FOLDER + "/" + FILE_THOUSAND);
+            items.add(voiceFolder + "/" + thousands + ".wav");
+            items.add(voiceFolder + "/" + FILE_THOUSAND);
         }
         if (remainder > 0) {
-            items.add(VOICE_FOLDER + "/" + remainder + ".mp3");
+            items.add(voiceFolder + "/" + remainder + ".wav");
         }
     }
 
     private String getDayOfWeekFile(int dayOfWeek) {
         switch (dayOfWeek) {
             case Calendar.MONDAY:
-                return "monday.mp3";
+                return "monday.wav";
             case Calendar.TUESDAY:
-                return "tuesday.mp3";
+                return "tuesday.wav";
             case Calendar.WEDNESDAY:
-                return "wednesday.mp3";
+                return "wednesday.wav";
             case Calendar.THURSDAY:
-                return "thursday.mp3";
+                return "thursday.wav";
             case Calendar.FRIDAY:
-                return "friday.mp3";
+                return "friday.wav";
             case Calendar.SATURDAY:
-                return "saturday.mp3";
+                return "saturday.wav";
             case Calendar.SUNDAY:
             default:
-                return "sunday.mp3";
+                return "sunday.wav";
         }
     }
 
     private String getOrdinalDayFile(int dayOfMonth) {
         switch (dayOfMonth) {
-            case 1: return "first.mp3";
-            case 2: return "second.mp3";
-            case 3: return "third.mp3";
-            case 4: return "fourth.mp3";
-            case 5: return "fifth.mp3";
-            case 6: return "sixth.mp3";
-            case 7: return "seventh.mp3";
-            case 8: return "eighth.mp3";
-            case 9: return "ninth.mp3";
-            case 10: return "tenth.mp3";
-            case 11: return "eleventh.mp3";
-            case 12: return "twelfth.mp3";
-            case 13: return "thirteenth.mp3";
-            case 14: return "fourteenth.mp3";
-            case 15: return "fifteenth.mp3";
-            case 16: return "sixteenth.mp3";
-            case 17: return "seventeenth.mp3";
-            case 18: return "eighteenth.mp3";
-            case 19: return "nineteenth.mp3";
-            case 20: return "twentieth.mp3";
-            case 21: return "twentyfirst.mp3";
-            case 22: return "twentysecond.mp3";
-            case 23: return "twentythird.mp3";
-            case 24: return "twentyfourth.mp3";
-            case 25: return "twentyfifth.mp3";
-            case 26: return "twentysixth.mp3";
-            case 27: return "twentyseventh.mp3";
-            case 28: return "twentyeighth.mp3";
-            case 29: return "twentyninth.mp3";
-            case 30: return "thirtieth.mp3";
-            case 31: return "thirtyfirst.mp3";
+            case 1: return "first.wav";
+            case 2: return "second.wav";
+            case 3: return "third.wav";
+            case 4: return "fourth.wav";
+            case 5: return "fifth.wav";
+            case 6: return "sixth.wav";
+            case 7: return "seventh.wav";
+            case 8: return "eighth.wav";
+            case 9: return "ninth.wav";
+            case 10: return "tenth.wav";
+            case 11: return "eleventh.wav";
+            case 12: return "twelfth.wav";
+            case 13: return "thirteenth.wav";
+            case 14: return "fourteenth.wav";
+            case 15: return "fifteenth.wav";
+            case 16: return "sixteenth.wav";
+            case 17: return "seventeenth.wav";
+            case 18: return "eighteenth.wav";
+            case 19: return "nineteenth.wav";
+            case 20: return "twentieth.wav";
+            case 21: return "twentyfirst.wav";
+            case 22: return "twentysecond.wav";
+            case 23: return "twentythird.wav";
+            case 24: return "twentyfourth.wav";
+            case 25: return "twentyfifth.wav";
+            case 26: return "twentysixth.wav";
+            case 27: return "twentyseventh.wav";
+            case 28: return "twentyeighth.wav";
+            case 29: return "twentyninth.wav";
+            case 30: return "thirtieth.wav";
+            case 31: return "thirtyfirst.wav";
             default: return null;
         }
     }
 
     private String getMonthFile(int calendarMonth) {
         switch (calendarMonth) {
-            case Calendar.JANUARY: return "january.mp3";
-            case Calendar.FEBRUARY: return "february.mp3";
-            case Calendar.MARCH: return "march.mp3";
-            case Calendar.APRIL: return "april.mp3";
-            case Calendar.MAY: return "may.mp3";
-            case Calendar.JUNE: return "june.mp3";
-            case Calendar.JULY: return "july.mp3";
-            case Calendar.AUGUST: return "august.mp3";
-            case Calendar.SEPTEMBER: return "september.mp3";
-            case Calendar.OCTOBER: return "october.mp3";
-            case Calendar.NOVEMBER: return "november.mp3";
+            case Calendar.JANUARY: return "january.wav";
+            case Calendar.FEBRUARY: return "february.wav";
+            case Calendar.MARCH: return "march.wav";
+            case Calendar.APRIL: return "april.wav";
+            case Calendar.MAY: return "may.wav";
+            case Calendar.JUNE: return "june.wav";
+            case Calendar.JULY: return "july.wav";
+            case Calendar.AUGUST: return "august.wav";
+            case Calendar.SEPTEMBER: return "september.wav";
+            case Calendar.OCTOBER: return "october.wav";
+            case Calendar.NOVEMBER: return "november.wav";
             case Calendar.DECEMBER:
             default:
-                return "december.mp3";
+                return "december.wav";
         }
     }
 
     private void applyAudioAttributes(Context ctx, MediaPlayer mp) {
         String streamMode = getSelectedVolumeStream(ctx);
+        recordPlaybackEvent("AUDIO_ATTRIBUTES streamMode=" + streamMode
+                + " | usage=" + resolveUsageType(streamMode)
+                + " | contentType=SPEECH | api=" + Build.VERSION.SDK_INT);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(resolveUsageType(streamMode))
@@ -1766,6 +1951,7 @@ public class TimeAudioPlayer {
             }
         }
         mp.setVolume(1.0f, 1.0f);
+        recordPlaybackEvent("MEDIAPLAYER_CONFIG route=ASYNC asset=" + assetPath + " volumeLeft=1.0 volumeRight=1.0");
         final long prepareStartedAt = SystemClock.elapsedRealtime();
         mp.setOnPreparedListener(prepared -> {
             long elapsed = SystemClock.elapsedRealtime() - prepareStartedAt;
@@ -1803,6 +1989,7 @@ public class TimeAudioPlayer {
             }
         }
         mp.setVolume(1.0f, 1.0f);
+        recordPlaybackEvent("MEDIAPLAYER_CONFIG route=SYNC asset=" + assetPath + " volumeLeft=1.0 volumeRight=1.0");
         // Keep the existing synchronous preparation behavior for this safe
         // diagnostic build, but measure it so we can prove whether it is
         // contributing to UI/TalkBack delays before changing playback threading.
@@ -1844,262 +2031,51 @@ public class TimeAudioPlayer {
         playQueueSeamless(ctx, queue, indexes, durations, vibrateDurationMs, token, onAllDone);
     }
 
+    /**
+     * Recorded announcements open the PCM WAV source assets directly.
+     * This restores the proven Build #710 two-player preparation and handoff
+     * order while retaining the current app's multiple pause points and
+     * selected voice-profile asset paths.
+     */
     private void playQueueSeamless(
-            Context ctx,
-            List<String> queue,
-            int[] pauseAfterIndexes,
-            long[] pauseDurationsMs,
-            long vibrateDurationMs,
-            int token,
-            Runnable onAllDone
-    ) {
-        if (token != playbackToken) return;
-        boolean hasRoseVoice = false;
-        for (String asset : queue) {
-            if (asset != null && asset.startsWith("audio/voices/rose/")
-                    && asset.toLowerCase(Locale.US).endsWith(".mp3")) {
-                hasRoseVoice = true;
-                break;
-            }
-        }
-        if (!hasRoseVoice) {
-            playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
-                    vibrateDurationMs, token, onAllDone);
-            return;
-        }
-
-        Thread composerThread = new Thread(() -> {
-            RecordedVoiceComposer.Result result = RecordedVoiceComposer.compose(
-                    ctx, queue, pauseAfterIndexes, pauseDurationsMs, ctx.getCacheDir());
-            mainHandler.post(() -> {
-                if (token != playbackToken) {
-                    for (File file : result.files) try { file.delete(); } catch (Throwable ignored) {}
-                    return;
-                }
-                if (result.error != null) {
-                    recordPlaybackEvent("RECORDED VOICE COMPOSITION FALLBACK: " + result.error);
-                } else if (!result.files.isEmpty()) {
-                    composedVoiceFiles.addAll(result.files);
-                    recordPlaybackEvent("RECORDED VOICE COMPOSED groups=" + result.files.size()
-                            + " originalSegments=" + queue.size());
-                }
-                playQueueSeamlessPrepared(ctx, result.queue, result.pauseIndexes,
-                        result.pauseDurations, vibrateDurationMs, token, onAllDone);
-            });
-        }, "RoseVoiceComposer");
-        composerThread.start();
-    }
-
-    private void playQueueSeamlessPrepared(
             Context ctx, List<String> queue, int[] pauseAfterIndexes, long[] pauseDurationsMs,
             long vibrateDurationMs, int token, Runnable onAllDone
     ) {
-        playQueueSeamlessPrepared(ctx, queue, pauseAfterIndexes, pauseDurationsMs,
-                vibrateDurationMs, token, onAllDone, true);
-    }
-
-    private void playQueueSeamlessPrepared(
-            Context ctx,
-            List<String> queue,
-            int[] pauseAfterIndexes,
-            long[] pauseDurationsMs,
-            long vibrateDurationMs,
-            int token,
-            Runnable onAllDone,
-            boolean vibrateOnFirstCue
-    ) {
         if (token != playbackToken) return;
-        if (queue.isEmpty()) {
+        if (queue == null || queue.isEmpty()) {
             releasePlayersOnly();
             abandonFocusSafely();
             if (onAllDone != null) onAllDone.run();
             return;
         }
-
         requestFocusForContext(ctx);
-        if (playerA == null) playerA = createConfiguredPlayer(ctx);
-        if (playerB == null) playerB = createConfiguredPlayer(ctx);
-
-        final int[] indexHolder = {0};
-        final boolean[] slotA = {true};
-        final boolean[] standbyReady = {false};
-        final boolean[] nextWillAutoStart = {false};
-
-        final Runnable stepRunner = new Runnable() {
-            @Override
-            public void run() {
-                if (token != playbackToken) return;
-                int idx = indexHolder[0];
-                if (idx >= queue.size()) {
-                    releasePlayersOnly();
-                    abandonFocusSafely();
-                    if (onAllDone != null) onAllDone.run();
-                    return;
-                }
-
-                MediaPlayer active = slotA[0] ? playerA : playerB;
-                MediaPlayer standby = slotA[0] ? playerB : playerA;
-                slotA[0] = !slotA[0];
-                indexHolder[0] = idx + 1;
-
-                final boolean activeAlreadyStarted = nextWillAutoStart[0];
-                nextWillAutoStart[0] = false;
-
-                String currentPath = queue.get(idx);
-                long pauseDurationForThis = 0L;
-                for (int p = 0; pauseAfterIndexes != null && pauseDurationsMs != null
-                        && p < pauseAfterIndexes.length && p < pauseDurationsMs.length; p++) {
-                    if (idx == pauseAfterIndexes[p]) {
-                        pauseDurationForThis = Math.max(0L, pauseDurationsMs[p]);
-                        break;
-                    }
-                }
-                final boolean shouldPauseAfterThis = pauseDurationForThis > 0L && indexHolder[0] < queue.size();
-                final long selectedPauseDurationMs = pauseDurationForThis;
-                final boolean[] completedOnce = {false};
-
-                final Runnable advanceNext = () -> {
-                    if (completedOnce[0]) return;
-                    completedOnce[0] = true;
-                    if (token != playbackToken) {
-                        releasePlayersOnly();
+        releasePlayersOnly();
+        pcmAudioQueuePlayer = new PcmAudioQueuePlayer(ctx);
+        recordPlaybackEvent("PLAYER ROUTE directPcmAudioTrack=true sampleRate=44100 encoding=PCM_16BIT"
+                + " | composer=DISABLED | profile=" + resolveVoiceFolder(ctx)
+                + " | queue=" + describeAudioQueue(queue));
+        pcmAudioQueuePlayer.play(new ArrayList<>(queue), pauseAfterIndexes, pauseDurationsMs,
+                () -> {
+                    if (token == playbackToken)
+                        startHapticsOnce(ctx, vibrateDurationMs, token);
+                },
+                new PcmAudioQueuePlayer.Callback() {
+                    @Override public void onComplete() {
+                        if (token != playbackToken) return;
+                        pcmAudioQueuePlayer = null;
                         abandonFocusSafely();
-                        return;
+                        recordPlaybackEvent("PCM QUEUE COMPLETED token=" + token);
+                        if (onAllDone != null) onAllDone.run();
                     }
-                    if (shouldPauseAfterThis) {
-                        mainHandler.postDelayed(() -> {
-                            if (token != playbackToken) {
-                                releasePlayersOnly();
-                                abandonFocusSafely();
-                                return;
-                            }
-                            run();
-                        }, selectedPauseDurationMs);
-                    } else {
-                        run();
+                    @Override public void onError(String message) {
+                        if (token != playbackToken) return;
+                        pcmAudioQueuePlayer = null;
+                        abandonFocusSafely();
+                        String error = "PCM AudioTrack playback failed: " + message;
+                        reportDiagnostic(error, true);
+                        if (onAllDone != null) onAllDone.run();
                     }
-                };
-
-                active.setOnCompletionListener(player -> {
-                    recordPlaybackEvent("TIME VOICE ASSET COMPLETED " + currentPath);
-                    advanceNext.run();
                 });
-                active.setOnErrorListener((player, what, extra) -> {
-                    String error = "MP error (" + what + "/" + extra + ") on " + currentPath;
-                    Log.e(TAG, error);
-                    reportDiagnostic(error, true);
-                    advanceNext.run();
-                    return true;
-                });
-
-                try {
-                    // Prepare the first audible cue asynchronously. Synchronous
-                    // MediaPlayer.prepare() can block the UI thread and leave haptics
-                    // noticeably ahead of the chime. Keep vibration immediate once
-                    // the decoder reports ready; do not change speech rate or cue gaps.
-                    if (idx == 0 && !standbyReady[0]) {
-                        configureAndPreparePlayerAsync(ctx, active, currentPath, new MediaPrepareCallback() {
-                            @Override
-                            public void onPrepared() {
-                                if (token != playbackToken) return;
-                                try {
-                                    active.start();
-                                    recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
-                                            + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
-                                    if (vibrateOnFirstCue) {
-                                        long hapticDuration = resolveVibrationDuration(
-                                                active, currentPath, vibrateDurationMs);
-                                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
-                                        recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
-                                                + " durationMs=" + active.getDuration()
-                                                + " hapticDurationMs=" + hapticDuration);
-                                    }
-                                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
-                                    int nextIdx = indexHolder[0];
-                                    if (nextIdx < queue.size() && token == playbackToken) {
-                                        try {
-                                            configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
-                                            standbyReady[0] = true;
-                                            nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
-                                        } catch (IOException | RuntimeException error) {
-                                            standbyReady[0] = false;
-                                            nextWillAutoStart[0] = false;
-                                            recordPlaybackEvent("STANDBY PREPARE FAILED nextAsset="
-                                                    + queue.get(nextIdx) + " error="
-                                                    + error.getClass().getSimpleName());
-                                        }
-                                    }
-                                } catch (RuntimeException startError) {
-                                    Log.e(TAG, "Failed to start first cue: " + currentPath, startError);
-                                    reportDiagnostic("Failed to start audio asset " + currentPath
-                                            + ": " + startError.getClass().getSimpleName(), true);
-                                    advanceNext.run();
-                                }
-                            }
-
-                            @Override
-                            public void onError(String detail) {
-                                if (token != playbackToken) return;
-                                Log.e(TAG, detail);
-                                reportDiagnostic(detail, true);
-                                advanceNext.run();
-                            }
-                        });
-                        return;
-                    }
-                    if (!standbyReady[0]) {
-                        configureAndLoadPlayer(ctx, active, currentPath);
-                    }
-                    standbyReady[0] = false;
-
-                    // Start the first cue immediately after its own preparation.
-                    // Preparing the second player BEFORE active.start() delayed both
-                    // audible output and haptics, especially for short chimes.
-                    if (!activeAlreadyStarted) {
-                        active.start();
-                        recordPlaybackEvent("MEDIA START REQUESTED asset=" + currentPath
-                                + " elapsedRealtimeMs=" + SystemClock.elapsedRealtime());
-                    }
-                    if (idx == 0 && vibrateOnFirstCue) {
-                        long hapticDuration = resolveVibrationDuration(active, currentPath, vibrateDurationMs);
-                        scheduleMediaVibrationAtAudibleStart(ctx, hapticDuration, token);
-                        recordPlaybackEvent("FIRST CUE timing asset=" + currentPath
-                                + " durationMs=" + active.getDuration()
-                                + " hapticDurationMs=" + hapticDuration);
-                    }
-                    recordPlaybackEvent("TIME VOICE ASSET PLAYBACK STARTED " + currentPath);
-
-                    // Prepare and link the following cue only AFTER current audio has
-                    // started. This preserves gapless handoff where preparation finishes
-                    // in time, without making the first sound wait for standby.prepare().
-                    int nextIdx = indexHolder[0];
-                    if (nextIdx < queue.size() && token == playbackToken) {
-                        try {
-                            configureAndLoadPlayer(ctx, standby, queue.get(nextIdx));
-                            standbyReady[0] = true;
-                            nextWillAutoStart[0] = linkNextMediaPlayerSafely(active, standby);
-                        } catch (IOException | RuntimeException error) {
-                            standbyReady[0] = false;
-                            nextWillAutoStart[0] = false;
-                            recordPlaybackEvent("STANDBY PREPARE FAILED nextAsset="
-                                    + queue.get(nextIdx) + " error=" + error.getClass().getSimpleName());
-                        }
-                    }
-                } catch (IOException | RuntimeException e) {
-                    standbyReady[0] = false;
-                    nextWillAutoStart[0] = false;
-                    Log.e(TAG, "Failed to play asset: " + currentPath, e);
-                    reportDiagnostic("Failed to play audio asset " + currentPath + ": " + e.getClass().getSimpleName(), true);
-                    advanceNext.run();
-                }
-            }
-        };
-
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            stepRunner.run();
-        } else {
-            mainHandler.post(stepRunner);
-        }
     }
 
     private void playSingleAsset(Context ctx, String assetPath, Integer token, Runnable onDone) {
@@ -2249,16 +2225,11 @@ public class TimeAudioPlayer {
     }
 
     private void releasePlayersOnly() {
+        if (pcmAudioQueuePlayer != null) { pcmAudioQueuePlayer.cancel(); pcmAudioQueuePlayer = null; }
         releaseSingle(playerA);
         playerA = null;
         releaseSingle(playerB);
         playerB = null;
-        synchronized (composedVoiceFiles) {
-            for (File file : composedVoiceFiles) {
-                try { file.delete(); } catch (Throwable ignored) {}
-            }
-            composedVoiceFiles.clear();
-        }
     }
 
     private void releaseTtsOnly() {

@@ -1,0 +1,33 @@
+name: Validate Recorded Voice Assets
+# Re-run validation after restoring original no-trim voice files
+
+on:
+  push:
+    branches:
+      - feature/new-announcement-audio
+    paths:
+      - "android/app/src/main/assets/audio/voices/**"
+      - "scripts/validate-recorded-voices.js"
+      - ".github/workflows/validate-recorded-voices.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-voice-assets:
+    name: Check all ten voice profiles
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v5
+        with:
+          ref: feature/new-announcement-audio
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Validate recorded voice assets
+        run: node scripts/validate-recorded-voices.js

@@ -18,6 +18,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.Vibrator;
+import android.os.VibrationEffect;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.TypedValue;
@@ -313,7 +315,7 @@ public class MainActivity extends BridgeActivity {
     private String timeFormat = "12h";
     private String speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
     private int intervalMinutes = 60;
-    private final String voiceProfile = "rose";
+    private String voiceProfile = "rose";
     private String voiceEngine = TimeAudioPlayer.ENGINE_TIME_VOICE;
     private String ttsEnginePackage = "";
     private String ttsLanguage = TimeAudioPlayer.TTS_LANG_AUTO;
@@ -335,7 +337,7 @@ public class MainActivity extends BridgeActivity {
     private int startHour = 5;
     private int endHour = 23;
     private boolean chimeEnabled = true;
-    private String chimeSound = "chime1.mp3";
+    private String chimeSound = "chime1.wav";
     private String alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
     private String alarmTime = "07:00";
     private boolean alarmEnabled = false;
@@ -516,6 +518,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ClockAlarmReceiver.installCrashHandler(this);
         ClockAlarmReceiver.addDiagnostic(this, "APP LIFECYCLE STARTED version=" + APP_VERSION_NAME);
         overridePendingTransition(0, 0);
 
@@ -1094,13 +1097,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String normalizeChimeSoundFile(String raw) {
-        if ("chime2.mp3".equals(raw) || "2".equals(raw)) {
-            return "chime2.mp3";
-        }
-        if ("chime3.mp3".equals(raw) || "3".equals(raw)) {
-            return "chime3.mp3";
-        }
-        return "chime1.mp3";
+        String value = raw == null ? "" : raw.trim().toLowerCase(Locale.US);
+        int dot = value.lastIndexOf('.');
+        if (dot > 0) value = value.substring(0, dot);
+        if ("chime2".equals(value) || "2".equals(value)) return "chime2.wav";
+        if ("chime3".equals(value) || "3".equals(value)) return "chime3.wav";
+        return "chime1.wav";
     }
 
     private void loadPreferences() {
@@ -1120,9 +1122,11 @@ public class MainActivity extends BridgeActivity {
         if (!"24h".equals(timeFormat) && !"12h".equals(timeFormat)) {
             timeFormat = "12h";
         }
-        speechStyle = prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS);
-        if (!TimeAudioPlayer.STYLE_THE_TIME_IS.equals(speechStyle) && !TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle)) {
-            speechStyle = TimeAudioPlayer.STYLE_THE_TIME_IS;
+        voiceProfile = TimeAudioPlayer.normalizeVoiceProfile(prefs.getString(TimeAudioPlayer.KEY_VOICE_PROFILE, "rose"));
+        speechStyle = prefs.getString("speechStyle_" + voiceProfile,
+                prefs.getString("speechStyle", TimeAudioPlayer.STYLE_THE_TIME_IS));
+        if (!getAvailableSpeechStyleKeys().contains(speechStyle)) {
+            speechStyle = getDefaultSpeechStyle();
         }
 
         intervalMinutes = prefs.getInt("intervalMinutes", 60);
@@ -1159,7 +1163,7 @@ public class MainActivity extends BridgeActivity {
         startHour = Math.max(0, Math.min(23, prefs.getInt("startHour", 5)));
         endHour = Math.max(0, Math.min(23, prefs.getInt("endHour", 23)));
         chimeEnabled = prefs.getBoolean("chimeEnabled", true);
-        chimeSound = normalizeChimeSoundFile(prefs.getString("chimeSound", "chime1.mp3"));
+        chimeSound = normalizeChimeSoundFile(prefs.getString("chimeSound", "chime1.wav"));
         alarmSound = prefs.getString("alarmSound", TimeAudioPlayer.ALARM_ROOSTER);
         if (!TimeAudioPlayer.ALARM_ROOSTER.equals(alarmSound) && !TimeAudioPlayer.ALARM_BEEP.equals(alarmSound)) {
             alarmSound = TimeAudioPlayer.ALARM_ROOSTER;
@@ -1188,6 +1192,7 @@ public class MainActivity extends BridgeActivity {
         ed.putString("themeMode", themeMode);
         ed.putString("timeFormat", timeFormat);
         ed.putString("speechStyle", speechStyle);
+        ed.putString("speechStyle_" + voiceProfile, speechStyle);
         ed.putInt("intervalMinutes", intervalMinutes);
         ed.putString("voiceProfile", voiceProfile);
         ed.putString(TimeAudioPlayer.KEY_VOICE_ENGINE, voiceEngine);
@@ -1229,6 +1234,9 @@ public class MainActivity extends BridgeActivity {
     private void autoApplyAndSave() {
         ClockAlarmReceiver.addDiagnostic(this, "SOURCE=SETTINGS_USER_CHANGE | SAVE");
         savePreferences();
+        if (timeAudioPlayer != null) {
+            timeAudioPlayer.refreshVoiceProfile(this);
+        }
         applyLanguageAndValues();
         updateClockUI();
         bgExecutor.execute(this::syncBackgroundServicesAndAlarms);
@@ -2185,8 +2193,8 @@ public class MainActivity extends BridgeActivity {
 
     private String getChimeLabel(String file) {
         String norm = normalizeChimeSoundFile(file);
-        if ("chime2.mp3".equals(norm)) return s("Chime 2", "ជួង ២");
-        if ("chime3.mp3".equals(norm)) return s("Chime 3", "ជួង ៣");
+        if ("chime2.wav".equals(norm)) return s("Chime 2", "ជួង ២");
+        if ("chime3.wav".equals(norm)) return s("Chime 3", "ជួង ៣");
         return s("Chime 1", "ជួង ១");
     }
 
@@ -2198,10 +2206,65 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String getSpeechStyleLabel(String style) {
-        if (TimeAudioPlayer.STYLE_IT_IS.equals(style)) {
-            return "It is";
-        }
+        if (TimeAudioPlayer.STYLE_IT_IS_NOW.equals(style)) return "It is now";
+        if (TimeAudioPlayer.STYLE_ITS.equals(style)) return "It's";
+        if (TimeAudioPlayer.STYLE_IT_IS.equals(style)) return "It is";
         return "The time is";
+    }
+
+    private String getVoiceProfileLabel(String profile) {
+        if (profile == null || profile.isEmpty()) return "Rose";
+        return Character.toUpperCase(profile.charAt(0)) + profile.substring(1);
+    }
+
+    private boolean hasVoiceAsset(String profile, String filename) {
+        if (profile == null || profile.trim().isEmpty()
+                || filename == null || filename.trim().isEmpty()) return false;
+        try (java.io.InputStream input = getAssets().open(
+                "audio/voices/" + TimeAudioPlayer.normalizeVoiceProfile(profile) + "/" + filename)) {
+            return input != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private List<String> getAvailableVoiceProfiles() {
+        List<String> available = new ArrayList<>();
+        // Use the known profile catalogue and open real files directly. AssetManager.list()
+        // can return an incomplete directory listing on some packaged Android asset layouts.
+        // A profile is selectable only when its core number and both main intro recordings open.
+        String[] preferred = {"rose", "alan", "anne", "bernadette", "chris",
+                "kymberli", "paula", "richard", "ryan", "taffy"};
+        for (String name : preferred) {
+            if (hasVoiceAsset(name, "0.wav")
+                    && hasVoiceAsset(name, "the time is.wav")
+                    && hasVoiceAsset(name, "it is.wav")) {
+                available.add(name);
+            }
+        }
+        ClockAlarmReceiver.addDiagnostic(this,
+                "SOURCE=VOICE_PROFILE_SCAN | available=" + available.size()
+                        + " | profiles=" + available.toString());
+        return available;
+    }
+
+    private boolean hasVoicePhrase(String filename) {
+        return hasVoiceAsset(voiceProfile, filename);
+    }
+
+    private List<String> getAvailableSpeechStyleKeys() {
+        List<String> styles = new ArrayList<>();
+        if (hasVoicePhrase("the time is.wav")) styles.add(TimeAudioPlayer.STYLE_THE_TIME_IS);
+        if (hasVoicePhrase("it is.wav")) styles.add(TimeAudioPlayer.STYLE_IT_IS);
+        if (hasVoicePhrase("itIsNow.wav")) styles.add(TimeAudioPlayer.STYLE_IT_IS_NOW);
+        if (hasVoicePhrase("its.wav")) styles.add(TimeAudioPlayer.STYLE_ITS);
+        return styles;
+    }
+
+    private String getDefaultSpeechStyle() {
+        List<String> styles = getAvailableSpeechStyleKeys();
+        if (styles.contains(TimeAudioPlayer.STYLE_THE_TIME_IS)) return TimeAudioPlayer.STYLE_THE_TIME_IS;
+        return styles.isEmpty() ? TimeAudioPlayer.STYLE_THE_TIME_IS : styles.get(0);
     }
 
     private String formatCurrentDateForScreen(Calendar cal) {
@@ -2330,22 +2393,26 @@ public class MainActivity extends BridgeActivity {
     private void setAboutText() {
         if (aboutSingleLineText == null) return;
         String text = s(
-                APP_BRAND_NAME + "\nVersion " + APP_VERSION_NAME
-                        + "\n\nOUR PURPOSE\nKula Time Assistant is a time-management app with a talking clock, announcements and reminders created to make everyday information easier to access through sound. It is especially intended to support blind and low-vision people, while remaining useful to everyone."
-                        + "\n\nOUR VISION\nA world where everyone can access essential time and date information easily, whether or not they can clearly see a screen."
-                        + "\n\nOUR MISSION\nThis is an independent project created with a humanitarian purpose: to make spoken time information more accessible, encourage confidence and independence, and offer practical help in daily life."
-                        + "\n\nMAIN FEATURES\n• Announces the current time and date.\n• Supports scheduled time announcements and daily or weekly alarms.\n• Provides custom voice reminders and battery alerts.\n• Offers settings for speech engine, language, speech rate, volume, chime and vibration."
-                        + "\n\nACCESSIBILITY AND USER CHOICE\nThe app aims to present its controls and information clearly and consistently, with accessibility in mind. Available voices and languages depend on the text-to-speech engines installed and selected on your device."
-                        + "\n\nA MESSAGE FROM THE CREATOR\nTime is valuable to everyone. We believe everyone should be able to receive time information easily, whether they can see the screen clearly or not. This app was made with care so that spoken information can become a helpful part of everyday life. We welcome feedback and ideas that can help us improve."
-                        + "\n\nMade in Cambodia • 2026\n© Kula. All rights reserved.",
-                APP_BRAND_NAME + "\nកំណែ " + APP_VERSION_NAME
-                        + "\n\nគោលបំណងរបស់យើង\nKula Time Assistant គឺជាកម្មវិធីជំនួយការពេលវេលា ដែលមាននាឡិកានិយាយ ការប្រកាសម៉ោង និងការរំលឹក ដែលបង្កើតឡើងដើម្បីឱ្យមនុស្សគ្រប់រូបអាចទទួលព័ត៌មានប្រចាំថ្ងៃតាមរយៈសំឡេងបានកាន់តែងាយស្រួល។ កម្មវិធីនេះផ្តោតជាពិសេសលើការជួយអ្នកពិការភ្នែក និងអ្នកមានកម្រិតមើលឃើញ ប៉ុន្តែអ្នកគ្រប់រូបក៏អាចប្រើប្រាស់បានដែរ។"
-                        + "\n\nចក្ខុវិស័យរបស់យើង\nយើងចង់ឃើញពិភពលោកមួយដែលមនុស្សគ្រប់រូបអាចទទួលព័ត៌មានអំពីម៉ោង និងកាលបរិច្ឆេទបានយ៉ាងងាយស្រួល មិនថាពួកគេអាចមើលឃើញអេក្រង់បានច្បាស់ ឬមិនអាចក៏ដោយ។"
-                        + "\n\nបេសកកម្មរបស់យើង\nនេះជាគម្រោងឯករាជ្យមួយដែលបង្កើតឡើងដោយមានគោលបំណងមនុស្សធម៌ ដើម្បីលើកកម្ពស់ភាពងាយស្រួលក្នុងការទទួលព័ត៌មានតាមសំឡេង ជួយបង្កើនទំនុកចិត្ត និងឯករាជ្យភាព ព្រមទាំងផ្តល់ជំនួយជាក់ស្តែងក្នុងជីវិតប្រចាំថ្ងៃ។"
-                        + "\n\nមុខងារសំខាន់ៗ\n• ប្រកាសម៉ោងបច្ចុប្បន្ន និងកាលបរិច្ឆេទ។\n• កំណត់ពេលប្រកាសម៉ោង និងម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍។\n• បង្កើតការរំលឹកដោយសំឡេងផ្ទាល់ខ្លួន និងការជូនដំណឹងអំពីថ្ម។\n• កំណត់ម៉ាស៊ីនអានសំឡេង ភាសា ល្បឿនអាន កម្រិតសំឡេង សំឡេងជួង និងការរំញ័រ។"
-                        + "\n\nភាពងាយស្រួលប្រើ និងសិទ្ធិជ្រើសរើសរបស់អ្នកប្រើ\nកម្មវិធីនេះត្រូវបានរៀបចំឱ្យប៊ូតុង និងព័ត៌មានបង្ហាញយ៉ាងច្បាស់ និងមានលំដាប់លំដោយ ដោយគិតគូរពីភាពងាយស្រួលក្នុងការប្រើប្រាស់។ សំឡេង និងភាសាដែលអាចប្រើបាន អាស្រ័យលើម៉ាស៊ីន TTS ដែលបានដំឡើង និងជ្រើសរើសនៅលើទូរស័ព្ទ។"
-                        + "\n\nសារពីអ្នកបង្កើត\nពេលវេលាមានតម្លៃសម្រាប់មនុស្សគ្រប់រូប។ យើងជឿថា មនុស្សគ្រប់គ្នាគួរតែអាចទទួលព័ត៌មានអំពីពេលវេលាបានដោយងាយស្រួល មិនថាពួកគេអាចមើលឃើញអេក្រង់បានច្បាស់ ឬមិនអាចមើលឃើញក៏ដោយ។ កម្មវិធីនេះត្រូវបានបង្កើតឡើងដោយក្តីយកចិត្តទុកដាក់ ដើម្បីឱ្យព័ត៌មានតាមសំឡេងក្លាយជាជំនួយដ៏មានប្រយោជន៍ក្នុងជីវិតប្រចាំថ្ងៃ។ យើងស្វាគមន៍មតិយោបល់ និងគំនិតថ្មីៗ ដើម្បីជួយកែលម្អកម្មវិធីនេះជាបន្តបន្ទាប់។"
-                        + "\n\nផលិតនៅកម្ពុជា • ឆ្នាំ ២០២៦\n© Kula។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
+                APP_BRAND_NAME + "\\nVersion " + APP_VERSION_NAME
+                        + "\\n\\nOUR PURPOSE\\nKula Time Assistant is a time-management app with a talking clock, announcements and reminders created to make everyday information easier to access through sound. It is especially intended to support blind and low-vision people, while remaining useful to everyone."
+                        + "\\n\\nOUR VISION\\nA world where everyone can access essential time and date information easily, whether or not they can clearly see a screen."
+                        + "\\n\\nOUR MISSION\\nThis is an independent project created with a humanitarian purpose: to make spoken time information more accessible, encourage confidence and independence, and offer practical help in daily life."
+                        + "\\n\\nMAIN FEATURES\\n• Announces the current time and date.\\n• Supports scheduled time announcements and daily or weekly alarms.\\n• Provides custom voice reminders and battery alerts.\\n• Offers settings for speech engine, language, speech rate, volume, chime and vibration."
+                        + "\\n\\nTEN RECORDED VOICE PROFILES\\nChoose from ten built-in recorded voice profiles: Rose, Alan, Anne, Bernadette, Chris, Kymberli, Paula, Richard, Ryan and Taffy. Select the voice you prefer for spoken time and date announcements. The app checks that each profile has its required core recordings before offering it in the voice selector."
+                        + "\\n\\nKHMER LUNAR CALENDAR\\nIncludes an offline Khmer lunar calendar using Cambodia time, with lunar dates, Buddhist observance days, and categorized Cambodian national, Buddhist and international holidays. Users can browse months, filter holiday categories, open date details and have selected information read aloud. Reminder settings are also available for supported observances."
+                        + "\\n\\nACCESSIBILITY AND USER CHOICE\\nThe app aims to present its controls and information clearly and consistently, with accessibility in mind. Users can choose one of the ten built-in recorded voice profiles, or use a supported phone text-to-speech engine and its installed languages."
+                        + "\\n\\nA MESSAGE FROM THE CREATOR\\nTime is valuable to everyone. We believe everyone should be able to receive time information easily, whether they can see the screen clearly or not. This app was made with care so that spoken information can become a helpful part of everyday life. We welcome feedback and ideas that can help us improve."
+                        + "\\n\\nMade in Cambodia • 2026\\n© Kula. All rights reserved.",
+                APP_BRAND_NAME + "\\nកំណែ " + APP_VERSION_NAME
+                        + "\\n\\nគោលបំណងរបស់យើង\\nKula Time Assistant គឺជាកម្មវិធីជំនួយការពេលវេលា ដែលមាននាឡិកានិយាយ ការប្រកាសម៉ោង និងការរំលឹក ដែលបង្កើតឡើងដើម្បីឱ្យមនុស្សគ្រប់រូបអាចទទួលព័ត៌មានប្រចាំថ្ងៃតាមរយៈសំឡេងបានកាន់តែងាយស្រួល។ កម្មវិធីនេះផ្តោតជាពិសេសលើការជួយអ្នកពិការភ្នែក និងអ្នកមានកម្រិតមើលឃើញ ប៉ុន្តែអ្នកគ្រប់រូបក៏អាចប្រើប្រាស់បានដែរ។"
+                        + "\\n\\nចក្ខុវិស័យរបស់យើង\\nយើងចង់ឃើញពិភពលោកមួយដែលមនុស្សគ្រប់រូបអាចទទួលព័ត៌មានអំពីម៉ោង និងកាលបរិច្ឆេទបានយ៉ាងងាយស្រួល មិនថាពួកគេអាចមើលឃើញអេក្រង់បានច្បាស់ ឬមិនអាចក៏ដោយ។"
+                        + "\\n\\nបេសកកម្មរបស់យើង\\nនេះជាគម្រោងឯករាជ្យមួយដែលបង្កើតឡើងដោយមានគោលបំណងមនុស្សធម៌ ដើម្បីលើកកម្ពស់ភាពងាយស្រួលក្នុងការទទួលព័ត៌មានតាមសំឡេង ជួយបង្កើនទំនុកចិត្ត និងឯករាជ្យភាព ព្រមទាំងផ្តល់ជំនួយជាក់ស្តែងក្នុងជីវិតប្រចាំថ្ងៃ។"
+                        + "\\n\\nមុខងារសំខាន់ៗ\\n• ប្រកាសម៉ោងបច្ចុប្បន្ន និងកាលបរិច្ឆេទ។\\n• កំណត់ពេលប្រកាសម៉ោង និងម៉ោងរោទ៍ប្រចាំថ្ងៃ ឬប្រចាំសប្តាហ៍។\\n• បង្កើតការរំលឹកដោយសំឡេងផ្ទាល់ខ្លួន និងការជូនដំណឹងអំពីថ្ម។\\n• កំណត់ម៉ាស៊ីនអានសំឡេង ភាសា ល្បឿនអាន កម្រិតសំឡេង សំឡេងជួង និងការរំញ័រ។"
+                        + "\\n\\nសំឡេងថតទុកចំនួន ១០ ប្រភេទ\\nកម្មវិធីមានសំឡេងថតទុកក្នុងប្រព័ន្ធចំនួន ១០ ប្រភេទ ដែលអ្នកប្រើអាចជ្រើសរើសតាមចំណូលចិត្តបាន រួមមាន Rose, Alan, Anne, Bernadette, Chris, Kymberli, Paula, Richard, Ryan និង Taffy។ សំឡេងទាំងនេះប្រើសម្រាប់ការប្រកាសម៉ោង និងកាលបរិច្ឆេទ។ កម្មវិធីពិនិត្យឯកសារសំឡេងសំខាន់ៗរបស់ប្រភេទនីមួយៗ មុនបង្ហាញឱ្យជ្រើសរើស។"
+                        + "\\n\\nប្រតិទិនចន្ទគតិខ្មែរ\\nមានប្រតិទិនចន្ទគតិខ្មែរដែលអាចប្រើក្រៅបណ្ដាញ ដោយគិតតាមម៉ោងប្រទេសកម្ពុជា។ វាបង្ហាញកាលបរិច្ឆេទចន្ទគតិ ថ្ងៃសីល និងថ្ងៃបុណ្យដែលបែងចែកជាប្រភេទ ដូចជា ថ្ងៃបុណ្យជាតិខ្មែរ ថ្ងៃបុណ្យព្រះពុទ្ធសាសនា និងទិវាអន្តរជាតិ។ អ្នកប្រើអាចប្ដូរខែ ជ្រើសប្រភេទថ្ងៃបុណ្យ មើលព័ត៌មានលម្អិតតាមថ្ងៃ និងបញ្ជាឱ្យអានព័ត៌មានជាសំឡេង។ ក៏មានការកំណត់ការរំលឹកសម្រាប់ថ្ងៃបុណ្យ និងថ្ងៃសំខាន់ៗដែលកម្មវិធីគាំទ្រផងដែរ។"
+                        + "\\n\\nភាពងាយស្រួលប្រើ និងសិទ្ធិជ្រើសរើសរបស់អ្នកប្រើ\\nកម្មវិធីនេះត្រូវបានរៀបចំឱ្យប៊ូតុង និងព័ត៌មានបង្ហាញយ៉ាងច្បាស់ និងមានលំដាប់លំដោយ ដោយគិតគូរពីភាពងាយស្រួលក្នុងការប្រើប្រាស់។ អ្នកប្រើអាចជ្រើសរើសសំឡេងថតទុកក្នុងកម្មវិធីមួយក្នុងចំណោម ១០ ប្រភេទ ឬប្រើម៉ាស៊ីនអានអត្ថបទជាសំឡេង (TTS) របស់ទូរស័ព្ទ និងភាសាដែលម៉ាស៊ីននោះគាំទ្រ។"
+                        + "\\n\\nសារពីអ្នកបង្កើត\\nពេលវេលាមានតម្លៃសម្រាប់មនុស្សគ្រប់រូប។ យើងជឿថា មនុស្សគ្រប់គ្នាគួរតែអាចទទួលព័ត៌មានអំពីពេលវេលាបានដោយងាយស្រួល មិនថាពួកគេអាចមើលឃើញអេក្រង់បានច្បាស់ ឬមិនអាចមើលឃើញក៏ដោយ។ កម្មវិធីនេះត្រូវបានបង្កើតឡើងដោយក្តីយកចិត្តទុកដាក់ ដើម្បីឱ្យព័ត៌មានតាមសំឡេងក្លាយជាជំនួយដ៏មានប្រយោជន៍ក្នុងជីវិតប្រចាំថ្ងៃ។ យើងស្វាគមន៍មតិយោបល់ និងគំនិតថ្មីៗ ដើម្បីជួយកែលម្អកម្មវិធីនេះជាបន្តបន្ទាប់។"
+                        + "\\n\\nផលិតនៅកម្ពុជា • ឆ្នាំ ២០២៦\\n© Kula។ រក្សាសិទ្ធិគ្រប់យ៉ាង។"
         );
         aboutSingleLineText.setText(text);
         aboutSingleLineText.setContentDescription(text);
@@ -2703,7 +2770,7 @@ public class MainActivity extends BridgeActivity {
         setOptionButtonText(btnInterval, getIntervalLabel(intervalMinutes));
 
         lblVoice.setText(s("Voice", "សំឡេង"));
-        setOptionButtonText(btnVoice, "Rose");
+        setOptionButtonText(btnVoice, getVoiceProfileLabel(voiceProfile));
 
         lblVoiceEngine.setText(s("Speech Engine", "ប្រភេទម៉ាស៊ីនអានសំឡេង"));
         setOptionButtonText(btnVoiceEngine, getVoiceEngineLabel(voiceEngine));
@@ -2881,12 +2948,25 @@ public class MainActivity extends BridgeActivity {
         });
 
         btnSpeechStyle.setOnClickListener(v -> {
-            String[] opts = new String[]{"The time is", "It is"};
-            int cur = TimeAudioPlayer.STYLE_IT_IS.equals(speechStyle) ? 1 : 0;
-
+            List<String> styles = getAvailableSpeechStyleKeys();
+            if (styles.isEmpty()) {
+                Toast.makeText(this,
+                        s("No recorded speech styles are available for this voice.",
+                                "សំឡេងនេះមិនមានឃ្លាបើកការប្រកាសដែលអាចជ្រើសរើសបានទេ។"),
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            String[] opts = new String[styles.size()];
+            int cur = 0;
+            for (int i = 0; i < styles.size(); i++) {
+                opts[i] = getSpeechStyleLabel(styles.get(i));
+                if (styles.get(i).equals(speechStyle)) cur = i;
+            }
             showDialogList(lblSpeechStyle.getText().toString(), opts, cur, idx -> {
-                speechStyle = (idx == 1) ? TimeAudioPlayer.STYLE_IT_IS : TimeAudioPlayer.STYLE_THE_TIME_IS;
-                autoApplyAndSave();
+                if (idx >= 0 && idx < styles.size()) {
+                    speechStyle = styles.get(idx);
+                    autoApplyAndSave();
+                }
             });
         });
 
@@ -2918,12 +2998,38 @@ public class MainActivity extends BridgeActivity {
             });
         });
 
-        btnVoice.setOnClickListener(v -> showDialogList(
-                lblVoice.getText().toString(),
-                new String[]{"Rose"},
-                0,
-                idx -> autoApplyAndSave()
-        ));
+        btnVoice.setOnClickListener(v -> {
+            List<String> profiles = getAvailableVoiceProfiles();
+            if (profiles.isEmpty()) {
+                Toast.makeText(this,
+                        s("No recorded voices are available.", "មិនមានសំឡេងថតទុកសម្រាប់ជ្រើសរើសទេ។"),
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            String[] labels = new String[profiles.size()];
+            int current = 0;
+            for (int i = 0; i < profiles.size(); i++) {
+                labels[i] = getVoiceProfileLabel(profiles.get(i));
+                if (profiles.get(i).equals(voiceProfile)) current = i;
+            }
+            showDialogList(lblVoice.getText().toString(), labels, current, idx -> {
+                if (idx >= 0 && idx < profiles.size()) {
+                    // Stop the previous profile's announcement before switching
+                    // the selected voice, preventing old/new voice overlap.
+                    stopPlayback();
+                    ClockAlarmReceiver.addDiagnostic(this,
+                            "SOURCE=VOICE_PROFILE_CHANGE | STOP_OLD_PROFILE_PLAYBACK");
+                    SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                    prefs.edit().putString("speechStyle_" + voiceProfile, speechStyle).apply();
+                    voiceProfile = profiles.get(idx);
+                    speechStyle = prefs.getString("speechStyle_" + voiceProfile, getDefaultSpeechStyle());
+                    if (!getAvailableSpeechStyleKeys().contains(speechStyle)) {
+                        speechStyle = getDefaultSpeechStyle();
+                    }
+                    autoApplyAndSave();
+                }
+            });
+        });
 
         btnVoiceEngine.setOnClickListener(v -> {
             String[] opts = new String[]{
@@ -3146,11 +3252,11 @@ public class MainActivity extends BridgeActivity {
             };
             String norm = normalizeChimeSoundFile(chimeSound);
             int cur = 0;
-            if ("chime2.mp3".equals(norm)) cur = 1;
-            else if ("chime3.mp3".equals(norm)) cur = 2;
+            if ("chime2.wav".equals(norm)) cur = 1;
+            else if ("chime3.wav".equals(norm)) cur = 2;
 
             showDialogList(lblChimeSound.getText().toString(), opts, cur, idx -> {
-                chimeSound = (idx == 1) ? "chime2.mp3" : (idx == 2 ? "chime3.mp3" : "chime1.mp3");
+                chimeSound = (idx == 1) ? "chime2.wav" : (idx == 2 ? "chime3.wav" : "chime1.wav");
                 autoApplyAndSave();
             });
         });
@@ -3208,8 +3314,8 @@ public class MainActivity extends BridgeActivity {
 
     private int extractChimeNumber(String soundFile) {
         String norm = normalizeChimeSoundFile(soundFile);
-        if ("chime2.mp3".equals(norm)) return 2;
-        if ("chime3.mp3".equals(norm)) return 3;
+        if ("chime2.wav".equals(norm)) return 2;
+        if ("chime3.wav".equals(norm)) return 3;
         return 1;
     }
 
