@@ -659,14 +659,17 @@ public class TimeAudioPlayer {
         }
     }
 
-    // Test routing: all app audio uses the Android Alarm stream, regardless
-    // of the Media/Alarm preference. This restores one consistent usage path.
+    // Keep Media and Alarm as independent user-selectable Android streams.
     private int resolveLegacyStreamType(String streamMode) {
-        return AudioManager.STREAM_ALARM;
+        return VOLUME_ALARM.equals(normalizeVolumeStream(streamMode))
+                ? AudioManager.STREAM_ALARM
+                : AudioManager.STREAM_MUSIC;
     }
 
     private int resolveUsageType(String streamMode) {
-        return AudioAttributes.USAGE_ALARM;
+        return VOLUME_ALARM.equals(normalizeVolumeStream(streamMode))
+                ? AudioAttributes.USAGE_ALARM
+                : AudioAttributes.USAGE_MEDIA;
     }
 
     private AudioAttributes buildAudioAttributesForContext(Context ctx) {
