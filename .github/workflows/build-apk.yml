@@ -5,15 +5,13 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feature/new-announcement-audio
+      - main
 
 permissions:
   contents: write
 
 jobs:
   build-apk:
-    # Automatically build the approved feature branch after each push; manual dispatch remains available.
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feature/new-announcement-audio') }}
     runs-on: ubuntu-24.04
 
     steps:
@@ -261,7 +259,7 @@ jobs:
           RECEIVER="android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java"
           SERVICE="android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          grep -q 'APP_VERSION_NAME = "1.28"' "$MAIN"
+          grep -q 'APP_VERSION_NAME = "1.29"' "$MAIN"
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
@@ -271,7 +269,7 @@ jobs:
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' "$MANIFEST"
           grep -q 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' "$MANIFEST"
           grep -q 'android:foregroundServiceType="mediaPlayback"' "$MANIFEST"
-          echo "Verified v1.27 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
+          echo "Verified v1.29 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
 
       - name: Verify quiet foreground notification for volume shortcuts
         run: |
@@ -336,8 +334,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 38
-          target_name = "1.28"
+          target_code = 39
+          target_name = "1.29"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -508,9 +506,9 @@ jobs:
           fi
           test -n "$APK" && test -f "$APK"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='38'"
-          echo "$BADGING" | grep -F "versionName='1.28'"
-          echo "Verified package metadata is versionCode 38 / versionName 1.28."
+          echo "$BADGING" | grep -F "versionCode='39'"
+          echo "$BADGING" | grep -F "versionName='1.29'"
+          echo "Verified package metadata is versionCode 39 / versionName 1.29."
 
       - name: Rename Release APK with creator, version, and release
         run: |
@@ -534,8 +532,8 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kula Time Assistant v1.28 Release
+          name: Kula Time Assistant v1.29 Release
           path: android/app/build/outputs/apk/release/Kula_Time_Assistant_v*_Release.apk
           if-no-files-found: error
 
-# Build v1.28 with separated Telegram contacts and approved existing features.
+# Build v1.29 from main with approved existing features; preserve source audio assets.
