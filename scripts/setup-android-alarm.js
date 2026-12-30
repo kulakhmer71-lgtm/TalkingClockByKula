@@ -4,8 +4,8 @@ const path = require("path");
 const pkgName = "com.kula.talkingclock";
 const appDisplayName = "Kula Time Assistant";
 // Keep these defaults aligned with the release workflow in .github/workflows/build-apk.yml.
-const appVersionCode = 38;
-const appVersionName = "1.28";
+const appVersionCode = 39;
+const appVersionName = "1.29";
 
 function findFilesByName(dir, targetName, results = []) {
   if (!fs.existsSync(dir)) return results;
