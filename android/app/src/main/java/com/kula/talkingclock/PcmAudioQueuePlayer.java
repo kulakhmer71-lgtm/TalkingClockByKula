@@ -27,13 +27,15 @@ final class PcmAudioQueuePlayer {
     private static final int VOICE_SILENCE_THRESHOLD = 64;
     private static final int VOICE_EDGE_PADDING_FRAMES = 352; // 8 ms at 44.1 kHz
     private final Context context;
+    private final AudioAttributes audioAttributes;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean cancelled;
     private volatile AudioTrack track;
     private Thread worker;
 
-    PcmAudioQueuePlayer(Context context) {
+    PcmAudioQueuePlayer(Context context, AudioAttributes audioAttributes) {
         this.context = context.getApplicationContext();
+        this.audioAttributes = audioAttributes;
     }
 
     synchronized void play(List<String> paths, int[] pauseIndexes, long[] pauseMs,
@@ -52,13 +54,10 @@ final class PcmAudioQueuePlayer {
             int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO,
                     AudioFormat.ENCODING_PCM_16BIT);
             int buffer = Math.max(min, CHUNK * 4);
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
             AudioFormat format = new AudioFormat.Builder().setSampleRate(RATE)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build();
-            audio = new AudioTrack(attrs, format, buffer, AudioTrack.MODE_STREAM,
+            audio = new AudioTrack(audioAttributes, format, buffer, AudioTrack.MODE_STREAM,
                     android.media.AudioManager.AUDIO_SESSION_ID_GENERATE);
             track = audio;
             if (audio.getState() != AudioTrack.STATE_INITIALIZED) {
