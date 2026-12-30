@@ -225,8 +225,10 @@ public class TalkingClockForegroundService extends Service {
                 public void onAdjustVolume(int direction) {
                     ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
                             "VOLUME_SHORTCUT_MEDIA_PROVIDER_ADJUST direction=" + direction);
-                    remoteVolumeLevel = Math.max(0, Math.min(100, remoteVolumeLevel + direction));
-                    setCurrentVolume(remoteVolumeLevel);
+                    // Do not publish a remote-volume change for each physical key press.
+                    // That update can make Android show its system volume overlay even
+                    // when the press sequence is later recognized as a shortcut.
+                    // Actual volume changes are replayed only for single/invalid sequences.
                     handler.post(() -> handleMediaVolumeAdjustment(direction));
                 }
 
