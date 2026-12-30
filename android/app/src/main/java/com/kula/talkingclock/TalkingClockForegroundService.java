@@ -306,13 +306,21 @@ public class TalkingClockForegroundService extends Service {
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_REPLAY_FAILED audioManager=null");
             return;
         }
+        SharedPreferences prefs = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE);
+        String selectedStream = TimeAudioPlayer.normalizeVolumeStream(
+                prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA));
+        int streamType = TimeAudioPlayer.VOLUME_ALARM.equals(selectedStream)
+                ? AudioManager.STREAM_ALARM
+                : AudioManager.STREAM_MUSIC;
         for (int i = 0; i < count; i++) {
-            // Direct local media-stream adjustment avoids routing the replay back
-            // into this MediaSession's remote VolumeProvider.
-            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
+            // Adjust the same Android stream selected for app playback. This
+            // avoids changing Media volume while the app is routed to Alarm.
+            audioManager.adjustStreamVolume(streamType, direction, AudioManager.FLAG_SHOW_UI);
         }
-        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_NORMAL_VOLUME_REPLAY direction="
-                + (direction == AudioManager.ADJUST_RAISE ? "UP" : "DOWN") + " presses=" + count);
+        ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_NORMAL_VOLUME_REPLAY stream="
+                + selectedStream + " streamType=" + streamType
+                + " direction=" + (direction == AudioManager.ADJUST_RAISE ? "UP" : "DOWN")
+                + " presses=" + count);
     }
 
     private void clearPendingSequence() {
