@@ -17,6 +17,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -38,7 +39,9 @@ public class TalkingClockForegroundService extends Service {
     public static final String KEY_UP_COUNT = "volumeShortcutUpCount";
     public static final String KEY_DOWN_ACTION = "volumeShortcutDownAction";
     public static final String KEY_DOWN_COUNT = "volumeShortcutDownCount";
-    private static final long SEQUENCE_TIMEOUT_MS = 650L;
+    private static final long SEQUENCE_TIMEOUT_MS = 500L;
+    private static final long MAX_DOUBLE_PRESS_GAP_MS = 350L;
+    private static final long INVALID_SEQUENCE_SUPPRESSION_MS = 650L;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
     private static volatile boolean volumeShortcutActive = false;
 
@@ -51,6 +54,9 @@ public class TalkingClockForegroundService extends Service {
     private int pendingCount;
     private int pendingDirection;
     private int pendingRequiredCount;
+    private long pendingFirstPressAtMs;
+    private int suppressedDirection;
+    private long suppressDirectionUntilMs;
     private String pendingAction = "off";
     private Runnable pendingReset;
     private final ArrayDeque<String> shortcutAnnouncementQueue = new ArrayDeque<>();
@@ -261,18 +267,29 @@ public class TalkingClockForegroundService extends Service {
         if (direction == 0) return;
         int audioDirection = direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
         boolean up = audioDirection == AudioManager.ADJUST_RAISE;
+        long now = SystemClock.elapsedRealtime();
+
+        // Once a sequence is rejected or accepted, ignore same-direction repeats
+        // briefly so a held key cannot be interpreted as another double press.
+        if (suppressedDirection == audioDirection && now < suppressDirectionUntilMs) {
+            replayVolumeChange(audioDirection, 1);
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_REPEAT_SUPPRESSED direction="
+                    + (up ? "UP" : "DOWN"));
+            return;
+        }
+        if (now >= suppressDirectionUntilMs) {
+            suppressedDirection = 0;
+            suppressDirectionUntilMs = 0L;
+        }
+
         SharedPreferences prefs = getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE);
-        String action = prefs.getString(up
-                ? KEY_UP_ACTION
-                : KEY_DOWN_ACTION, "off");
+        String action = prefs.getString(up ? KEY_UP_ACTION : KEY_DOWN_ACTION, "off");
         if (!isShortcutAction(action)) {
             replayVolumeChange(audioDirection, 1);
             return;
         }
-        // Keep the shortcut deliberately simple and reliable: exactly two presses.
-        // The legacy triple-press preference is no longer used.
 
-        // A direction change ends the previous sequence; it must not complete a shortcut.
+        // A direction change ends the previous sequence; Up and Down never combine.
         if (pendingCount > 0 && pendingDirection != audioDirection) {
             finishPendingSequence(false);
         }
@@ -280,24 +297,47 @@ public class TalkingClockForegroundService extends Service {
             pendingDirection = audioDirection;
             pendingAction = action;
             pendingRequiredCount = 2;
+            pendingFirstPressAtMs = now;
         }
         pendingCount++;
+        long elapsedFromFirst = now - pendingFirstPressAtMs;
         ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_ADJUST direction="
                 + (up ? "UP" : "DOWN") + " count=" + pendingCount
-                + " required=" + pendingRequiredCount);
-        // Trigger as soon as the second callback arrives, matching the earlier
-        // known-working shortcut behavior. Do not wait for an extra quiet interval.
-        if (pendingCount >= 2) {
-            String triggeredAction = pendingAction;
+                + " elapsedFromFirstMs=" + elapsedFromFirst + " required=2");
+
+        // Three or more callbacks are never a shortcut. Treat them as ordinary
+        // volume changes and suppress the rest of a held/repeating key sequence.
+        if (pendingCount > 2) {
+            int count = pendingCount;
             clearPendingSequence();
+            suppressDirection(audioDirection, now);
             ClockAlarmReceiver.addDiagnostic(this,
-                    "VOLUME_SHORTCUT_MEDIA_TRIGGER exactCount=2 action=" + triggeredAction);
-            announceVolumeShortcut(triggeredAction);
+                    "VOLUME_SHORTCUT_MEDIA_SEQUENCE_REJECTED reason=more_than_two count=" + count);
+            replayVolumeChange(audioDirection, count);
             return;
         }
+
+        // Android's long-press repeat starts after the initial key-down delay.
+        // Only two distinct callbacks close together can qualify as a double press.
+        if (pendingCount == 2 && elapsedFromFirst > MAX_DOUBLE_PRESS_GAP_MS) {
+            int count = pendingCount;
+            clearPendingSequence();
+            suppressDirection(audioDirection, now);
+            ClockAlarmReceiver.addDiagnostic(this,
+                    "VOLUME_SHORTCUT_MEDIA_SEQUENCE_REJECTED reason=press_gap_too_long elapsedMs="
+                            + elapsedFromFirst);
+            replayVolumeChange(audioDirection, count);
+            return;
+        }
+
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
-        pendingReset = this::replayPendingVolumeChanges;
+        pendingReset = () -> finishPendingSequence(true);
         handler.postDelayed(pendingReset, SEQUENCE_TIMEOUT_MS);
+    }
+
+    private void suppressDirection(int direction, long now) {
+        suppressedDirection = direction;
+        suppressDirectionUntilMs = now + INVALID_SEQUENCE_SUPPRESSION_MS;
     }
 
     private void replayPendingVolumeChanges() {
@@ -312,14 +352,19 @@ public class TalkingClockForegroundService extends Service {
         clearPendingSequence();
         if (count <= 0) return;
 
-        if (allowShortcut && count == required && isShortcutAction(action)) {
-            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_TRIGGER exactCount="
-                    + count + " action=" + action);
+        long elapsedFromFirst = SystemClock.elapsedRealtime() - pendingFirstPressAtMs;
+        if (allowShortcut && count == 2 && elapsedFromFirst <= MAX_DOUBLE_PRESS_GAP_MS
+                && isShortcutAction(action)) {
+            suppressDirection(direction, SystemClock.elapsedRealtime());
+            ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_TRIGGER exactCount=2 action="
+                    + action + " elapsedMs=" + elapsedFromFirst);
             announceVolumeShortcut(action);
             return;
         }
         ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_SEQUENCE_REJECTED count="
-                + count + " required=" + required + " allowShortcut=" + allowShortcut);
+                + count + " required=2 allowShortcut=" + allowShortcut
+                + " elapsedFromFirstMs=" + elapsedFromFirst);
+        if (count >= 2) suppressDirection(direction, SystemClock.elapsedRealtime());
         replayVolumeChange(direction, count);
     }
 
@@ -351,6 +396,7 @@ public class TalkingClockForegroundService extends Service {
         pendingCount = 0;
         pendingDirection = 0;
         pendingRequiredCount = 0;
+        pendingFirstPressAtMs = 0L;
         pendingAction = "off";
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
         pendingReset = null;
