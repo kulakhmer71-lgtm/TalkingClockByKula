@@ -165,14 +165,18 @@ jobs:
               assert required in main, f"MediaSession settings integration missing {required}"
           assert "VolumeShortcutAccessibilityService" not in service + main + manifest
           assert "BIND_ACCESSIBILITY_SERVICE" not in manifest
-          assert "pendingCount >= 2" in service
+          assert "pendingCount == 2" in service
+          assert "pendingCount > 2" in service
           assert 'exactCount=2 action=' in service
-          assert "SEQUENCE_TIMEOUT_MS = 650L" in service
-          assert "finishPendingSequence(true)" not in service
+          assert "SEQUENCE_TIMEOUT_MS = 500L" in service
+          assert "MAX_DOUBLE_PRESS_GAP_MS = 350L" in service
+          assert "INVALID_SEQUENCE_SUPPRESSION_MS = 650L" in service
+          assert "finishPendingSequence(true)" in service
+          assert "VOLUME_SHORTCUT_MEDIA_REPEAT_SUPPRESSED" in service
           assert "Triple press (3 times)" not in main
           assert "Volume Up press count" not in main
           assert "Volume Down press count" not in main
-          print("Verified: volume shortcuts trigger on the second press, use a 650 ms first-press window, and expose no triple-press setting.")
+          print("Verified: only exactly two quick presses trigger after a quiet window; extra presses, long-press repeats, and triple press settings are rejected.")
           PY
 
       - name: Verify interval rescheduling is independent of playback
