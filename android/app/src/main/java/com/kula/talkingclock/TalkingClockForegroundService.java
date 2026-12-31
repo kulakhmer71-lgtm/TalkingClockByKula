@@ -349,10 +349,11 @@ public class TalkingClockForegroundService extends Service {
         int direction = pendingDirection;
         int required = pendingRequiredCount;
         String action = pendingAction;
+        long firstPressAtMs = pendingFirstPressAtMs;
         clearPendingSequence();
         if (count <= 0) return;
 
-        long elapsedFromFirst = SystemClock.elapsedRealtime() - pendingFirstPressAtMs;
+        long elapsedFromFirst = SystemClock.elapsedRealtime() - firstPressAtMs;
         if (allowShortcut && count == 2 && elapsedFromFirst <= MAX_DOUBLE_PRESS_GAP_MS
                 && isShortcutAction(action)) {
             suppressDirection(direction, SystemClock.elapsedRealtime());
