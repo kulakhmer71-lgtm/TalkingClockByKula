@@ -279,7 +279,7 @@ public class TalkingClockForegroundService extends Service {
         if (pendingCount == 0) {
             pendingDirection = audioDirection;
             pendingAction = action;
-            pendingRequiredCount = required;
+            pendingRequiredCount = 2;
         }
         pendingCount++;
         ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_ADJUST direction="
