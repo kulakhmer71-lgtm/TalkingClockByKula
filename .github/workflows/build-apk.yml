@@ -178,6 +178,12 @@ jobs:
           assert "control=RELATIVE" in service
           assert "control=ABSOLUTE" not in service
           assert "INVALID_SEQUENCE_SUPPRESSION_MS = 650L" in service
+          assert "MEDIA_SESSION_HEALTH_CHECK_INTERVAL_MS = 60_000L" in service
+          assert "scheduleMediaSessionHealthCheck()" in service
+          assert "VOLUME_SHORTCUT_HEALTH serviceAlive=true" in service
+          assert "VOLUME_SHORTCUT_MEDIA_SESSION_RECOVERY requested=true" in service
+          assert "volumeMediaSession.setActive(true);" in service
+          assert "VOLUME_SHORTCUT_SCREEN_ON_RESYNC requested=true" in Path("android-native/ClockAlarmReceiver.java").read_text()
           assert "finishPendingSequence(true)" in service
           assert "VOLUME_SHORTCUT_MEDIA_REPEAT_SUPPRESSED" in service
           assert "Triple press (3 times)" not in main
