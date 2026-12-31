@@ -904,6 +904,15 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         // AlarmManager must still be allowed to wake this receiver for a configured announcement.
         if (isScreenStopAction(action)) {
             stopActiveCustomAlarm();
+            if (Intent.ACTION_SCREEN_ON.equals(action)) {
+                String upAction = prefs.getString(TalkingClockForegroundService.KEY_UP_ACTION, "off");
+                String downAction = prefs.getString(TalkingClockForegroundService.KEY_DOWN_ACTION, "off");
+                if ("time".equals(upAction) || "date".equals(upAction)
+                        || "time".equals(downAction) || "date".equals(downAction)) {
+                    TalkingClockForegroundService.syncVolumeShortcutService(appCtx);
+                    addDiagnostic(appCtx, "VOLUME_SHORTCUT_SCREEN_ON_RESYNC requested=true");
+                }
+            }
             return;
         }
 
