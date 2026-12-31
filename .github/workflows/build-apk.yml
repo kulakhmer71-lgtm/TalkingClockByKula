@@ -173,8 +173,8 @@ jobs:
           assert "MAX_DOUBLE_PRESS_GAP_MS = 350L" in service
           assert "pendingSecondPressGapMs" in service
           assert "secondPressGapMs <= MAX_DOUBLE_PRESS_GAP_MS" in service
-           assert "handleMediaVolumeAdjustment(direction, eventAtMs)" in service
-           assert "remoteVolumeLevel != previousVolume" in service
+          assert "handleMediaVolumeAdjustment(direction, eventAtMs)" in service
+          assert "remoteVolumeLevel != previousVolume" in service
           assert "control=RELATIVE" in service
           assert "control=ABSOLUTE" not in service
           assert "INVALID_SEQUENCE_SUPPRESSION_MS = 650L" in service
