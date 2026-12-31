@@ -38,7 +38,7 @@ public class TalkingClockForegroundService extends Service {
     public static final String KEY_UP_COUNT = "volumeShortcutUpCount";
     public static final String KEY_DOWN_ACTION = "volumeShortcutDownAction";
     public static final String KEY_DOWN_COUNT = "volumeShortcutDownCount";
-    private static final long SEQUENCE_TIMEOUT_MS = 400L;
+    private static final long SEQUENCE_TIMEOUT_MS = 650L;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
     private static volatile boolean volumeShortcutActive = false;
 
@@ -269,9 +269,8 @@ public class TalkingClockForegroundService extends Service {
             replayVolumeChange(audioDirection, 1);
             return;
         }
-        int required = prefs.getInt(up
-                ? KEY_UP_COUNT
-                : KEY_DOWN_COUNT, 2) == 3 ? 3 : 2;
+        // Keep the shortcut deliberately simple and reliable: exactly two presses.
+        // The legacy triple-press preference is no longer used.
 
         // A direction change ends the previous sequence; it must not complete a shortcut.
         if (pendingCount > 0 && pendingDirection != audioDirection) {
@@ -286,11 +285,18 @@ public class TalkingClockForegroundService extends Service {
         ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_ADJUST direction="
                 + (up ? "UP" : "DOWN") + " count=" + pendingCount
                 + " required=" + pendingRequiredCount);
-        // Do not trigger immediately at the second callback. Wait for the quiet
-        // interval so a rapid third/further callback (including held-key repeats)
-        // invalidates the sequence instead of being mistaken for a double press.
+        // Trigger as soon as the second callback arrives, matching the earlier
+        // known-working shortcut behavior. Do not wait for an extra quiet interval.
+        if (pendingCount >= 2) {
+            String triggeredAction = pendingAction;
+            clearPendingSequence();
+            ClockAlarmReceiver.addDiagnostic(this,
+                    "VOLUME_SHORTCUT_MEDIA_TRIGGER exactCount=2 action=" + triggeredAction);
+            announceVolumeShortcut(triggeredAction);
+            return;
+        }
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
-        pendingReset = () -> finishPendingSequence(true);
+        pendingReset = this::replayPendingVolumeChanges;
         handler.postDelayed(pendingReset, SEQUENCE_TIMEOUT_MS);
     }
 
