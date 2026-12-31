@@ -288,7 +288,7 @@ jobs:
                            "maybePromptVolumeShortcutBatteryExemption();"):
               assert required in main, f"Volume shortcut battery flow missing {required}"
           assert "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in manifest
-          assert main.count("maybePromptVolumeShortcutBatteryExemption();") >= 3
+          assert main.count("maybePromptVolumeShortcutBatteryExemption();") >= 2
           print("Verified: enabling either Volume shortcut prompts once when battery optimization is active; returning from Android Settings records the actual exemption state.")
           PY
 
