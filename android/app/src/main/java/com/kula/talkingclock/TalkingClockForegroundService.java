@@ -358,8 +358,8 @@ public class TalkingClockForegroundService extends Service {
         if (count <= 0) return;
 
         long elapsedFromFirst = SystemClock.elapsedRealtime() - firstPressAtMs;
-        if (allowShortcut && count == 2 && secondPressGapMs > 0L
-                && secondPressGapMs <= MAX_DOUBLE_PRESS_GAP_MS && isShortcutAction(action)) {
+        if (allowShortcut && count == 2 && secondPressGapMs <= MAX_DOUBLE_PRESS_GAP_MS
+                && isShortcutAction(action)) {
             suppressDirection(direction, SystemClock.elapsedRealtime());
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_TRIGGER exactCount=2 action="
                     + action + " secondPressGapMs=" + secondPressGapMs
