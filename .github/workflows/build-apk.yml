@@ -259,7 +259,7 @@ jobs:
           RECEIVER="android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java"
           SERVICE="android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          grep -q 'APP_VERSION_NAME = "1.29"' "$MAIN"
+          grep -q 'APP_VERSION_NAME = "1.30"' "$MAIN"
           ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
