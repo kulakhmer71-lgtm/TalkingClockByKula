@@ -149,7 +149,7 @@ jobs:
           main = Path("android/app/src/main/java/com/kula/talkingclock/MainActivity.java").read_text()
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
           for required in ("MediaSession", "VolumeProvider", "setPlaybackToRemote",
-                           "onAdjustVolume", "onSetVolumeTo", "VOLUME_CONTROL_ABSOLUTE",
+                           "onAdjustVolume", "onSetVolumeTo", "VOLUME_CONTROL_RELATIVE",
                            "VOLUME_SHORTCUT_MEDIA_PROVIDER_ADJUST",
                            "VOLUME_SHORTCUT_MEDIA_PROVIDER_SET",
                            "handleMediaVolumeAdjustment",
@@ -170,13 +170,18 @@ jobs:
           assert 'exactCount=2 action=' in service
           assert "SEQUENCE_TIMEOUT_MS = 500L" in service
           assert "MAX_DOUBLE_PRESS_GAP_MS = 350L" in service
+          assert "pendingSecondPressGapMs" in service
+          assert "secondPressGapMs <= MAX_DOUBLE_PRESS_GAP_MS" in service
+          assert "secondPressGapMs <= MAX_DOUBLE_PRESS_GAP_MS && isShortcutAction(action)" in service
+          assert "control=RELATIVE" in service
+          assert "control=ABSOLUTE" not in service
           assert "INVALID_SEQUENCE_SUPPRESSION_MS = 650L" in service
           assert "finishPendingSequence(true)" in service
           assert "VOLUME_SHORTCUT_MEDIA_REPEAT_SUPPRESSED" in service
           assert "Triple press (3 times)" not in main
           assert "Volume Up press count" not in main
           assert "Volume Down press count" not in main
-          print("Verified: only exactly two quick presses trigger after a quiet window; extra presses, long-press repeats, and triple press settings are rejected.")
+          print("Verified: RELATIVE MediaSession delivers volume-key adjustments; exactly two callbacks within 350 ms trigger after a 500 ms quiet window; extra presses and triple-press settings are rejected.")
           PY
 
       - name: Verify interval rescheduling is independent of playback
