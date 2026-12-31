@@ -236,15 +236,32 @@ public class TalkingClockForegroundService extends Service {
                     // That update can make Android show its system volume overlay even
                     // when the press sequence is later recognized as a shortcut.
                     // Actual volume changes are replayed only for single/invalid sequences.
-                    handler.post(() -> handleMediaVolumeAdjustment(direction));
+                    final long eventAtMs = SystemClock.elapsedRealtime();
+                    handler.post(() -> handleMediaVolumeAdjustment(direction, eventAtMs));
                 }
 
                 @Override
                 public void onSetVolumeTo(int volume) {
                     ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
                             "VOLUME_SHORTCUT_MEDIA_PROVIDER_SET volume=" + volume);
+                    int previousVolume = remoteVolumeLevel;
                     remoteVolumeLevel = Math.max(0, Math.min(100, volume));
                     setCurrentVolume(remoteVolumeLevel);
+
+                    // Some Android/OEM media routers deliver hardware volume keys
+                    // through onSetVolumeTo() instead of onAdjustVolume(). Treat a
+                    // real remote-volume change as the equivalent UP/DOWN callback
+                    // so the shortcut still works after the screen has been locked.
+                    if (remoteVolumeLevel != previousVolume) {
+                        final int direction = remoteVolumeLevel > previousVolume ? 1 : -1;
+                        final long eventAtMs = SystemClock.elapsedRealtime();
+                        ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                                "VOLUME_SHORTCUT_MEDIA_PROVIDER_SET_FALLBACK direction="
+                                        + (direction > 0 ? "UP" : "DOWN")
+                                        + " previous=" + previousVolume
+                                        + " current=" + remoteVolumeLevel);
+                        handler.post(() -> handleMediaVolumeAdjustment(direction, eventAtMs));
+                    }
                 }
             });
             volumeMediaSession.setActive(true);
@@ -264,11 +281,14 @@ public class TalkingClockForegroundService extends Service {
         }
     }
 
-    private void handleMediaVolumeAdjustment(int direction) {
+    private void handleMediaVolumeAdjustment(int direction, long eventAtMs) {
         if (direction == 0) return;
         int audioDirection = direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
         boolean up = audioDirection == AudioManager.ADJUST_RAISE;
-        long now = SystemClock.elapsedRealtime();
+        // Use the time the MediaSession callback arrived, not when the main
+        // thread eventually processes it. Screen-off scheduling delays must not
+        // turn a valid double press into an apparently slow sequence.
+        long now = eventAtMs > 0L ? eventAtMs : SystemClock.elapsedRealtime();
 
         // Once a sequence is rejected or accepted, ignore same-direction repeats
         // briefly so a held key cannot be interpreted as another double press.
