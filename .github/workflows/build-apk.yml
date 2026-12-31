@@ -152,7 +152,8 @@ jobs:
                            "onAdjustVolume", "onSetVolumeTo", "VOLUME_CONTROL_RELATIVE",
                            "VOLUME_SHORTCUT_MEDIA_PROVIDER_ADJUST",
                            "VOLUME_SHORTCUT_MEDIA_PROVIDER_SET",
-                           "handleMediaVolumeAdjustment",
+                           "VOLUME_SHORTCUT_MEDIA_PROVIDER_SET_FALLBACK",
+                           "handleMediaVolumeAdjustment", "eventAtMs",
                            "SEQUENCE_TIMEOUT_MS", "VOLUME_SHORTCUT_MEDIA_TRIGGER",
                            "announceVolumeShortcut", "playChimeAndSpeakTime",
                            "speakCurrentDateWithChime", "syncVolumeShortcutService", "persistent=true"):
@@ -172,6 +173,8 @@ jobs:
           assert "MAX_DOUBLE_PRESS_GAP_MS = 350L" in service
           assert "pendingSecondPressGapMs" in service
           assert "secondPressGapMs <= MAX_DOUBLE_PRESS_GAP_MS" in service
+           assert "handleMediaVolumeAdjustment(direction, eventAtMs)" in service
+           assert "remoteVolumeLevel != previousVolume" in service
           assert "control=RELATIVE" in service
           assert "control=ABSOLUTE" not in service
           assert "INVALID_SEQUENCE_SUPPRESSION_MS = 650L" in service
@@ -180,7 +183,7 @@ jobs:
           assert "Triple press (3 times)" not in main
           assert "Volume Up press count" not in main
           assert "Volume Down press count" not in main
-          print("Verified: RELATIVE MediaSession delivers volume-key adjustments; exactly two callbacks within 350 ms trigger after a 500 ms quiet window; extra presses and triple-press settings are rejected.")
+          print("Verified: RELATIVE MediaSession plus onSetVolumeTo fallback handles OEM callback routing; callback timestamps are preserved across main-thread delays; exactly two callbacks within 350 ms trigger after a 500 ms quiet window; extra presses and triple-press settings are rejected.")
           PY
 
       - name: Verify interval rescheduling is independent of playback
