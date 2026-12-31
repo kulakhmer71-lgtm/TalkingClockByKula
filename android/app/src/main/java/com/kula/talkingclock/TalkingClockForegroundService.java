@@ -42,6 +42,7 @@ public class TalkingClockForegroundService extends Service {
     private static final long SEQUENCE_TIMEOUT_MS = 500L;
     private static final long MAX_DOUBLE_PRESS_GAP_MS = 350L;
     private static final long INVALID_SEQUENCE_SUPPRESSION_MS = 650L;
+    private static final long MEDIA_SESSION_HEALTH_CHECK_INTERVAL_MS = 60_000L;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
     private static volatile boolean volumeShortcutActive = false;
 
@@ -60,6 +61,7 @@ public class TalkingClockForegroundService extends Service {
     private long suppressDirectionUntilMs;
     private String pendingAction = "off";
     private Runnable pendingReset;
+    private Runnable mediaSessionHealthCheck;
     private final ArrayDeque<String> shortcutAnnouncementQueue = new ArrayDeque<>();
     private boolean shortcutAnnouncementPlaying = false;
     private int shortcutPlaybackGeneration = 0;
@@ -188,6 +190,7 @@ public class TalkingClockForegroundService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         updateForegroundNotification();
         syncVolumeMediaSessionFromPreferences();
+        scheduleMediaSessionHealthCheck();
         boolean backgroundEnabled = getSharedPreferences(
                 ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
@@ -266,6 +269,15 @@ public class TalkingClockForegroundService extends Service {
             });
             volumeMediaSession.setActive(true);
         }
+        // Re-assert remote-volume session state whenever the service synchronizes.
+        // Some device builds can leave the MediaSession object allocated but inactive.
+        if (volumeMediaSession != null) {
+            volumeMediaSession.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE)
+                    .setState(PlaybackState.STATE_PLAYING, 0L, 1.0f)
+                    .build());
+            volumeMediaSession.setActive(true);
+        }
         volumeShortcutActive = true;
         ClockAlarmReceiver.addDiagnostic(this,
                 "VOLUME_SHORTCUT_MEDIA_SESSION_ACTIVE persistent=true remoteVolume=true"
@@ -279,6 +291,49 @@ public class TalkingClockForegroundService extends Service {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
         }
+    }
+
+    private void scheduleMediaSessionHealthCheck() {
+        if (mediaSessionHealthCheck != null) {
+            handler.removeCallbacks(mediaSessionHealthCheck);
+            mediaSessionHealthCheck = null;
+        }
+        if (!hasConfiguredVolumeShortcuts(this)) return;
+
+        mediaSessionHealthCheck = new Runnable() {
+            @Override
+            public void run() {
+                if (!hasConfiguredVolumeShortcuts(TalkingClockForegroundService.this)) {
+                    mediaSessionHealthCheck = null;
+                    return;
+                }
+
+                PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+                boolean deviceIdle = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        && power != null && power.isDeviceIdleMode();
+                boolean batteryUnrestricted = false;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && power != null) {
+                    batteryUnrestricted = power.isIgnoringBatteryOptimizations(getPackageName());
+                }
+                boolean sessionActive = volumeMediaSession != null && volumeMediaSession.isActive();
+                ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                        "VOLUME_SHORTCUT_HEALTH serviceAlive=true sessionExists="
+                                + (volumeMediaSession != null)
+                                + " sessionActive=" + sessionActive
+                                + " shortcutsActive=" + volumeShortcutActive
+                                + " deviceIdle=" + deviceIdle
+                                + " batteryUnrestricted=" + batteryUnrestricted);
+
+                if (volumeMediaSession == null || !sessionActive) {
+                    ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                            "VOLUME_SHORTCUT_MEDIA_SESSION_RECOVERY requested=true reason="
+                                    + (volumeMediaSession == null ? "session_missing" : "session_inactive"));
+                    startVolumeMediaSession();
+                }
+                handler.postDelayed(this, MEDIA_SESSION_HEALTH_CHECK_INTERVAL_MS);
+            }
+        };
+        handler.postDelayed(mediaSessionHealthCheck, MEDIA_SESSION_HEALTH_CHECK_INTERVAL_MS);
     }
 
     private void handleMediaVolumeAdjustment(int direction, long eventAtMs) {
@@ -545,6 +600,10 @@ public class TalkingClockForegroundService extends Service {
     }
 
     private void stopVolumeMediaSession() {
+        if (mediaSessionHealthCheck != null) {
+            handler.removeCallbacks(mediaSessionHealthCheck);
+            mediaSessionHealthCheck = null;
+        }
         replayPendingVolumeChanges();
         if (volumeMediaSession != null) {
             volumeMediaSession.setActive(false);
@@ -564,6 +623,8 @@ public class TalkingClockForegroundService extends Service {
 
     @Override
     public void onDestroy() {
+        if (mediaSessionHealthCheck != null) handler.removeCallbacks(mediaSessionHealthCheck);
+        mediaSessionHealthCheck = null;
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
         clearPendingSequence();
         shortcutAnnouncementQueue.clear();
