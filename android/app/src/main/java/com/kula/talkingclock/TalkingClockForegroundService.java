@@ -55,6 +55,7 @@ public class TalkingClockForegroundService extends Service {
     private int pendingDirection;
     private int pendingRequiredCount;
     private long pendingFirstPressAtMs;
+    private long pendingSecondPressGapMs;
     private int suppressedDirection;
     private long suppressDirectionUntilMs;
     private String pendingAction = "off";
@@ -226,7 +227,7 @@ public class TalkingClockForegroundService extends Service {
                     .setState(PlaybackState.STATE_PLAYING, 0L, 1.0f)
                     .build());
             volumeMediaSession.setPlaybackToRemote(new VolumeProvider(
-                    VolumeProvider.VOLUME_CONTROL_ABSOLUTE, 100, remoteVolumeLevel) {
+                    VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, remoteVolumeLevel) {
                 @Override
                 public void onAdjustVolume(int direction) {
                     ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
@@ -252,7 +253,7 @@ public class TalkingClockForegroundService extends Service {
         ClockAlarmReceiver.addDiagnostic(this,
                 "VOLUME_SHORTCUT_MEDIA_SESSION_ACTIVE persistent=true remoteVolume=true"
                         + " active=" + volumeMediaSession.isActive()
-                        + " playbackState=PLAYING control=ABSOLUTE"
+                        + " playbackState=PLAYING control=RELATIVE"
                         + " upAction=" + getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
                                 .getString(KEY_UP_ACTION, "off")
                         + " downAction=" + getSharedPreferences(ClockAlarmReceiver.PREFS_NAME, MODE_PRIVATE)
@@ -298,6 +299,7 @@ public class TalkingClockForegroundService extends Service {
             pendingAction = action;
             pendingRequiredCount = 2;
             pendingFirstPressAtMs = now;
+            pendingSecondPressGapMs = 0L;
         }
         pendingCount++;
         long elapsedFromFirst = now - pendingFirstPressAtMs;
@@ -319,7 +321,8 @@ public class TalkingClockForegroundService extends Service {
 
         // Android's long-press repeat starts after the initial key-down delay.
         // Only two distinct callbacks close together can qualify as a double press.
-        if (pendingCount == 2 && elapsedFromFirst > MAX_DOUBLE_PRESS_GAP_MS) {
+        if (pendingCount == 2) pendingSecondPressGapMs = elapsedFromFirst;
+        if (pendingCount == 2 && pendingSecondPressGapMs > MAX_DOUBLE_PRESS_GAP_MS) {
             int count = pendingCount;
             clearPendingSequence();
             suppressDirection(audioDirection, now);
@@ -350,15 +353,17 @@ public class TalkingClockForegroundService extends Service {
         int required = pendingRequiredCount;
         String action = pendingAction;
         long firstPressAtMs = pendingFirstPressAtMs;
+        long secondPressGapMs = pendingSecondPressGapMs;
         clearPendingSequence();
         if (count <= 0) return;
 
         long elapsedFromFirst = SystemClock.elapsedRealtime() - firstPressAtMs;
-        if (allowShortcut && count == 2 && elapsedFromFirst <= MAX_DOUBLE_PRESS_GAP_MS
-                && isShortcutAction(action)) {
+        if (allowShortcut && count == 2 && secondPressGapMs > 0L
+                && secondPressGapMs <= MAX_DOUBLE_PRESS_GAP_MS && isShortcutAction(action)) {
             suppressDirection(direction, SystemClock.elapsedRealtime());
             ClockAlarmReceiver.addDiagnostic(this, "VOLUME_SHORTCUT_MEDIA_TRIGGER exactCount=2 action="
-                    + action + " elapsedMs=" + elapsedFromFirst);
+                    + action + " secondPressGapMs=" + secondPressGapMs
+                    + " decisionDelayMs=" + elapsedFromFirst);
             announceVolumeShortcut(action);
             return;
         }
@@ -398,6 +403,7 @@ public class TalkingClockForegroundService extends Service {
         pendingDirection = 0;
         pendingRequiredCount = 0;
         pendingFirstPressAtMs = 0L;
+        pendingSecondPressGapMs = 0L;
         pendingAction = "off";
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
         pendingReset = null;
