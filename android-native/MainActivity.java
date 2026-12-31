@@ -57,7 +57,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends BridgeActivity {
 
-    public static final String APP_VERSION_NAME = "1.29";
+    public static final String APP_VERSION_NAME = "1.30";
     public static final String APP_BRAND_NAME = "Kula Time Assistant";
 
     private static final String PREFS_NAME = "TalkingClockPrefs";
@@ -612,6 +612,72 @@ public class MainActivity extends BridgeActivity {
                 .show();
     }
 
+    private static final String PREF_VOLUME_SHORTCUT_BATTERY_PROMPTED = "volume_shortcut_battery_prompted";
+    private static final String PREF_VOLUME_SHORTCUT_BATTERY_REQUEST_PENDING = "volume_shortcut_battery_request_pending";
+
+    private boolean hasEnabledVolumeShortcuts() {
+        return "time".equals(volumeUpAction) || "date".equals(volumeUpAction)
+                || "time".equals(volumeDownAction) || "date".equals(volumeDownAction);
+    }
+
+    /**
+     * A configured MediaSession shortcut depends on Android keeping its foreground
+     * service alive while the display is off. Offer the battery exemption at the
+     * moment the user enables a shortcut, rather than relying only on the first-run
+     * reminder permission walkthrough.
+     */
+    private void maybePromptVolumeShortcutBatteryExemption() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || PermissionHelper.isBatteryUnrestricted(this)
+                || !hasEnabledVolumeShortcuts()) {
+            return;
+        }
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_VOLUME_SHORTCUT_BATTERY_PROMPTED, false)) return;
+        prefs.edit().putBoolean(PREF_VOLUME_SHORTCUT_BATTERY_PROMPTED, true).apply();
+
+        ClockAlarmReceiver.addDiagnostic(this,
+                "VOLUME_SHORTCUT_BATTERY_EXEMPTION_PROMPT shown=true granted=false");
+        new AlertDialog.Builder(this)
+                .setTitle(s("Keep Volume Shortcuts available", "រក្សាផ្លូវកាត់ Volume ឱ្យដំណើរការជាប់លាប់"))
+                .setMessage(s(
+                        "Android battery optimization can delay or stop the background service that receives Volume Up/Down shortcuts while the screen is locked or off. Allow unrestricted battery use to improve reliability. Android will open the system permission page; you must approve it there. This does not guarantee that every phone manufacturer's extra battery controls will be disabled.",
+                        "ការសន្សំថ្មរបស់ Android អាចពន្យារពេល ឬបញ្ឈប់សេវាផ្ទៃខាងក្រោយដែលទទួលប៊ូតុង Volume Up/Down ពេលអេក្រង់ចាក់សោ ឬបិទ។ សូមអនុញ្ញាតការប្រើប្រាស់ថ្មដោយមិនកំណត់ ដើម្បីជួយឱ្យផ្លូវកាត់មានស្ថិរភាព។ Android នឹងបើកទំព័រសិទ្ធិប្រព័ន្ធ ហើយអ្នកត្រូវចុចអនុញ្ញាតនៅទីនោះ។ វាមិនធានាថាការកំណត់សន្សំថ្មបន្ថែមរបស់គ្រប់ម៉ាកទូរស័ព្ទនឹងត្រូវបានបិទទាំងអស់ទេ។"))
+                .setPositiveButton(s("Open battery permission", "បើកសិទ្ធិថ្ម"), (dialog, which) -> {
+                    prefs.edit().putBoolean(PREF_VOLUME_SHORTCUT_BATTERY_REQUEST_PENDING, true).apply();
+                    PermissionHelper.openBatterySettings(this);
+                })
+                .setNegativeButton(s("Not now", "ពេលក្រោយ"), (dialog, which) ->
+                        ClockAlarmReceiver.addDiagnostic(this,
+                                "VOLUME_SHORTCUT_BATTERY_EXEMPTION_PROMPT declined=true"))
+                .setOnCancelListener(dialog -> ClockAlarmReceiver.addDiagnostic(this,
+                        "VOLUME_SHORTCUT_BATTERY_EXEMPTION_PROMPT cancelled=true"))
+                .show();
+    }
+
+    private void handleVolumeShortcutBatteryPermissionResume() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (!prefs.getBoolean(PREF_VOLUME_SHORTCUT_BATTERY_REQUEST_PENDING, false)) return;
+        prefs.edit().putBoolean(PREF_VOLUME_SHORTCUT_BATTERY_REQUEST_PENDING, false).apply();
+        boolean unrestricted = PermissionHelper.isBatteryUnrestricted(this);
+        ClockAlarmReceiver.addDiagnostic(this,
+                "VOLUME_SHORTCUT_BATTERY_EXEMPTION_RESULT granted=" + unrestricted);
+        if (unrestricted) {
+            Toast.makeText(this,
+                    s("Unrestricted battery use allowed. Volume Shortcuts should be more reliable.",
+                      "បានអនុញ្ញាតការប្រើប្រាស់ថ្មដោយមិនកំណត់។ ផ្លូវកាត់ Volume គួរតែមានស្ថិរភាពជាងមុន។"),
+                    Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this,
+                    s("Battery restriction is still active. You can retry in Settings > Alarm & Reminder Permissions.",
+                      "ការរឹតត្បិតថ្មនៅតែសកម្ម។ អ្នកអាចសាកល្បងម្ដងទៀតនៅ Settings > Alarm & Reminder Permissions។"),
+                    Toast.LENGTH_LONG).show();
+        }
+        if (settingsScreen != null && settingsScreen.getVisibility() == View.VISIBLE) {
+            applyLanguageAndValues();
+        }
+    }
+
     private void handlePermissionSetupResume() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         if (prefs.getBoolean(PREF_PERMISSION_SETUP_DONE, false)) return;
@@ -637,6 +703,7 @@ public class MainActivity extends BridgeActivity {
         ClockAlarmReceiver.addDiagnostic(this, "APP LIFECYCLE RESUMED");
         overridePendingTransition(0, 0);
         handlePermissionSetupResume();
+        handleVolumeShortcutBatteryPermissionResume();
         try {
             if (rootContainer != null && rootContainer.getParent() == null) {
                 setContentView(rootContainer);
@@ -3142,6 +3209,7 @@ public class MainActivity extends BridgeActivity {
             int cur = "time".equals(volumeUpAction) ? 1 : ("date".equals(volumeUpAction) ? 2 : 0);
             showDialogList(lblVolumeUpAction.getText().toString(), opts, cur, idx -> {
                 volumeUpAction = idx == 1 ? "time" : (idx == 2 ? "date" : "off"); autoApplyAndSave();
+                maybePromptVolumeShortcutBatteryExemption();
             });
         });
         btnVolumeUpCount.setOnClickListener(v -> {
@@ -3155,6 +3223,7 @@ public class MainActivity extends BridgeActivity {
             int cur = "time".equals(volumeDownAction) ? 1 : ("date".equals(volumeDownAction) ? 2 : 0);
             showDialogList(lblVolumeDownAction.getText().toString(), opts, cur, idx -> {
                 volumeDownAction = idx == 1 ? "time" : (idx == 2 ? "date" : "off"); autoApplyAndSave();
+                maybePromptVolumeShortcutBatteryExemption();
             });
         });
         btnVolumeDownCount.setOnClickListener(v -> {

@@ -271,6 +271,27 @@ jobs:
           grep -q 'android:foregroundServiceType="mediaPlayback"' "$MANIFEST"
           echo "Verified v1.29 version, AlarmManager-only idle scheduling, media-playback foreground service, and battery-optimization exemption request permission."
 
+      - name: Verify volume shortcut battery exemption prompt and return handling
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          main = Path("android-native/MainActivity.java").read_text()
+          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
+          for required in ("PREF_VOLUME_SHORTCUT_BATTERY_PROMPTED",
+                           "PREF_VOLUME_SHORTCUT_BATTERY_REQUEST_PENDING",
+                           "maybePromptVolumeShortcutBatteryExemption",
+                           "handleVolumeShortcutBatteryPermissionResume",
+                           "PermissionHelper.isBatteryUnrestricted(this)",
+                           "PermissionHelper.openBatterySettings(this)",
+                           "VOLUME_SHORTCUT_BATTERY_EXEMPTION_PROMPT",
+                           "VOLUME_SHORTCUT_BATTERY_EXEMPTION_RESULT",
+                           "maybePromptVolumeShortcutBatteryExemption();"):
+              assert required in main, f"Volume shortcut battery flow missing {required}"
+          assert "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in manifest
+          assert main.count("maybePromptVolumeShortcutBatteryExemption();") >= 3
+          print("Verified: enabling either Volume shortcut prompts once when battery optimization is active; returning from Android Settings records the actual exemption state.")
+          PY
+
       - name: Verify quiet foreground notification for volume shortcuts
         run: |
           python3 - <<'PY'
@@ -334,8 +355,8 @@ jobs:
           gradle_path = Path("android/app/build.gradle")
           content = gradle_path.read_text(encoding="utf-8")
 
-          target_code = 39
-          target_name = "1.29"
+          target_code = 40
+          target_name = "1.30"
 
           if re.search(r"\bversionCode\s+\d+", content):
               content = re.sub(r"(\bversionCode\s+)\d+", rf"\g<1>{target_code}", content, count=1)
@@ -506,9 +527,9 @@ jobs:
           fi
           test -n "$APK" && test -f "$APK"
           BADGING="$(/usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='39'"
-          echo "$BADGING" | grep -F "versionName='1.29'"
-          echo "Verified package metadata is versionCode 39 / versionName 1.29."
+          echo "$BADGING" | grep -F "versionCode='40'"
+          echo "$BADGING" | grep -F "versionName='1.30'"
+          echo "Verified package metadata is versionCode 40 / versionName 1.30."
 
       - name: Rename Release APK with exact app name, version, and release
         run: |
@@ -532,7 +553,7 @@ jobs:
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kula Time Assistant v1.29 Release
+          name: Kula Time Assistant v1.30 Release
           path: android/app/build/outputs/apk/release/Kula_Time_Assistant_v*_Release.apk
           if-no-files-found: error
 
