@@ -940,7 +940,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wakeLock = null;
         if (pm != null) {
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClock:ReceiverLock");
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimeAssistant:ReceiverLock");
             wakeLock.acquire(90_000L);
         }
         final PowerManager.WakeLock finalWakeLock = wakeLock;
@@ -1963,7 +1963,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wakeLock = null;
         if (pm != null) {
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TalkingClock:SequenceWakeLock");
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimeAssistant:SequenceWakeLock");
             wakeLock.acquire(30_000L);
         }
         final PowerManager.WakeLock finalWakeLock = wakeLock;
