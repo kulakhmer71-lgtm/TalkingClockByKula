@@ -185,7 +185,8 @@ jobs:
           assert "volumeMediaSession.setActive(true);" in service
           assert "VOLUME_SHORTCUT_SCREEN_ON_RESYNC requested=true" in Path("android-native/ClockAlarmReceiver.java").read_text()
           assert "registerVolumeShortcutScreenReceiver();" in service
-          assert "VOLUME_SHORTCUT_SCREEN_RESUME_SYNC completed=true" in service
+          assert "VOLUME_SHORTCUT_DISPLAY_STATE_SYNC completed=true" in service
+          assert "VOLUME_SHORTCUT_SCREEN_OFF_RESYNC completed=true" in service
           assert "Context.RECEIVER_NOT_EXPORTED" in service
           assert "finishPendingSequence(true)" in service
           assert "VOLUME_SHORTCUT_MEDIA_REPEAT_SUPPRESSED" in service
