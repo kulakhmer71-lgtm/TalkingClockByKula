@@ -170,9 +170,10 @@ jobs:
           assert "pendingCount > 2" in service
           assert 'exactCount=2 action=' in service
           assert "SEQUENCE_TIMEOUT_MS = 500L" in service
-          assert "MAX_DOUBLE_PRESS_GAP_MS = 450L" in service
+          assert "MAX_DOUBLE_PRESS_GAP_MS = 300L" in service
           assert "pendingSecondPressGapMs" in service
           assert "secondPressGapMs <= MAX_DOUBLE_PRESS_GAP_MS" in service
+          assert "finishPendingSequence(true)" in service
           assert "handleMediaVolumeAdjustment(direction, eventAtMs)" in service
           assert "remoteVolumeLevel != previousVolume" in service
           assert "control=RELATIVE" in service
@@ -193,7 +194,7 @@ jobs:
           assert "Triple press (3 times)" not in main
           assert "Volume Up press count" not in main
           assert "Volume Down press count" not in main
-          print("Verified: RELATIVE MediaSession plus onSetVolumeTo fallback handles OEM callback routing; callback timestamps are preserved across main-thread delays; exactly two callbacks within 450 ms trigger after a 500 ms quiet window; extra presses and triple-press settings are rejected.")
+          print("Verified: RELATIVE MediaSession plus onSetVolumeTo fallback handles OEM callback routing; callback timestamps are preserved across main-thread delays; exactly two same-direction callbacks within 300 ms trigger immediately on the second callback; extra presses and triple-press settings are rejected.")
           PY
 
       - name: Verify interval rescheduling is independent of playback
