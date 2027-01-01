@@ -548,8 +548,8 @@ public class MainActivity extends BridgeActivity {
         if (notificationMissing) {
             new AlertDialog.Builder(this)
                     .setTitle(s("Allow notifications", "អនុញ្ញាតការជូនដំណឹង"))
-                    .setMessage(s("Talking Clock uses notifications to keep alarm and reminder information visible. Allow this permission?",
-                            "Talking Clock ប្រើការជូនដំណឹង ដើម្បីបង្ហាញព័ត៌មាន Alarm និង Reminder។ តើអ្នកអនុញ្ញាតទេ?"))
+                    .setMessage(s("Time Assistant uses notifications to keep alarm and reminder information visible. Allow this permission?",
+                            "Time Assistant ប្រើការជូនដំណឹង ដើម្បីបង្ហាញព័ត៌មាន Alarm និង Reminder។ តើអ្នកអនុញ្ញាតទេ?"))
                     .setPositiveButton(s("Allow", "អនុញ្ញាត"), (d, w) ->
                             PermissionHelper.requestRuntimePermissionsIfNeeded(this))
                     .setNegativeButton(s("Continue", "បន្ត"), (d, w) -> showExactAlarmPermissionStep())
@@ -770,7 +770,7 @@ public class MainActivity extends BridgeActivity {
             // Background OFF stops the persistent idle service only.
             // Keep all user-configured AlarmManager schedules active; the receiver
             // starts a short-lived playback foreground service only when audio is due.
-            TalkingClockForegroundService.setBackgroundMode(appContext, false);
+            TimeAssistantForegroundService.setBackgroundMode(appContext, false);
             ClockAlarmReceiver.ensureBatteryMonitoringRegistered(appContext);
             schedulePeriodicAlarm();
             scheduleCustomAlarm();
@@ -779,7 +779,7 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         // Keep the user-enabled background foreground service alive independently of audio playback.
-        TalkingClockForegroundService.setBackgroundMode(appContext, true);
+        TimeAssistantForegroundService.setBackgroundMode(appContext, true);
         ClockAlarmReceiver.ensureBatteryMonitoringRegistered(appContext);
         schedulePeriodicAlarm();
         scheduleCustomAlarm();
@@ -976,7 +976,7 @@ public class MainActivity extends BridgeActivity {
                         return;
                     }
                     try {
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Talking Clock diagnostic log", body));
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Time Assistant diagnostic log", body));
                         boolean cleared = ClockAlarmReceiver.clearDiagnosticsAfterCopy(this, log == null ? "" : log);
                         Toast.makeText(this, cleared
                                 ? s("Log copied. A new log session has started.", "បានចម្លងកំណត់ហេតុ។ បានចាប់ផ្តើមកំណត់ហេតុថ្មី។")
@@ -1206,8 +1206,8 @@ public class MainActivity extends BridgeActivity {
         volumeStream = TimeAudioPlayer.normalizeVolumeStream(
                 prefs.getString(TimeAudioPlayer.KEY_VOLUME_STREAM, TimeAudioPlayer.VOLUME_MEDIA)
         );
-        volumeUpAction = prefs.getString(TalkingClockForegroundService.KEY_UP_ACTION, "off");
-        volumeDownAction = prefs.getString(TalkingClockForegroundService.KEY_DOWN_ACTION, "off");
+        volumeUpAction = prefs.getString(TimeAssistantForegroundService.KEY_UP_ACTION, "off");
+        volumeDownAction = prefs.getString(TimeAssistantForegroundService.KEY_DOWN_ACTION, "off");
         vibrateEnabled = prefs.getBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, true);
         backgroundEnabled = prefs.getBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, true);
         combineTimeDate = prefs.getBoolean(TimeAudioPlayer.KEY_COMBINE_TIME_DATE, false);
@@ -1265,8 +1265,8 @@ public class MainActivity extends BridgeActivity {
         ed.putFloat(TimeAudioPlayer.KEY_TTS_SPEECH_RATE, ttsSpeechRate);
         ed.putInt(TimeAudioPlayer.KEY_DATE_DISPLAY_MODE, dateDisplayMode);
         ed.putString(TimeAudioPlayer.KEY_VOLUME_STREAM, volumeStream);
-        ed.putString(TalkingClockForegroundService.KEY_UP_ACTION, volumeUpAction);
-        ed.putString(TalkingClockForegroundService.KEY_DOWN_ACTION, volumeDownAction);
+        ed.putString(TimeAssistantForegroundService.KEY_UP_ACTION, volumeUpAction);
+        ed.putString(TimeAssistantForegroundService.KEY_DOWN_ACTION, volumeDownAction);
         ed.putBoolean(TimeAudioPlayer.KEY_VIBRATE_ENABLED, vibrateEnabled);
         ed.putBoolean(ClockAlarmReceiver.KEY_BACKGROUND_ENABLED, backgroundEnabled);
         ed.putBoolean(TimeAudioPlayer.KEY_DATE_FULL_MODE, dateFullMode);
