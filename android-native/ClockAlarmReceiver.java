@@ -905,11 +905,11 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
         if (isScreenStopAction(action)) {
             stopActiveCustomAlarm();
             if (Intent.ACTION_SCREEN_ON.equals(action)) {
-                String upAction = prefs.getString(TalkingClockForegroundService.KEY_UP_ACTION, "off");
-                String downAction = prefs.getString(TalkingClockForegroundService.KEY_DOWN_ACTION, "off");
+                String upAction = prefs.getString(TimeAssistantForegroundService.KEY_UP_ACTION, "off");
+                String downAction = prefs.getString(TimeAssistantForegroundService.KEY_DOWN_ACTION, "off");
                 if ("time".equals(upAction) || "date".equals(upAction)
                         || "time".equals(downAction) || "date".equals(downAction)) {
-                    TalkingClockForegroundService.syncVolumeShortcutService(appCtx);
+                    TimeAssistantForegroundService.syncVolumeShortcutService(appCtx);
                     addDiagnostic(appCtx, "VOLUME_SHORTCUT_SCREEN_ON_RESYNC requested=true");
                 }
             }
@@ -1031,12 +1031,12 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
             if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
                 try {
-                    TalkingClockForegroundService.syncVolumeShortcutService(appCtx);
+                    TimeAssistantForegroundService.syncVolumeShortcutService(appCtx);
                 } catch (Throwable ignored) {
                 }
                 if (prefs.getBoolean(KEY_BACKGROUND_ENABLED, true)) {
                     try {
-                        TalkingClockForegroundService.setBackgroundMode(appCtx, true);
+                        TimeAssistantForegroundService.setBackgroundMode(appCtx, true);
                     } catch (Throwable ignored) {
                     }
                 }
@@ -1174,7 +1174,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
 
     private static void startPlaybackService(Context context) {
         try {
-            TalkingClockForegroundService.startOrUpdate(context);
+            TimeAssistantForegroundService.startOrUpdate(context);
         } catch (Throwable error) {
             android.util.Log.e("ClockAlarmReceiver", "Unable to start foreground playback service.", error);
             addDiagnostic(context, "ERROR foreground playback service start failed exception="
@@ -1188,7 +1188,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             if (context == null) return;
             // Stop only the temporary playback service. AlarmManager entries are
             // independent and remain scheduled for the next reminder or announcement.
-            TalkingClockForegroundService.stopService(context.getApplicationContext());
+            TimeAssistantForegroundService.stopService(context.getApplicationContext());
         } catch (Throwable error) {
             android.util.Log.e("ClockAlarmReceiver", "Unable to stop playback foreground service.", error);
         }
