@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
@@ -62,6 +64,7 @@ public class TalkingClockForegroundService extends Service {
     private String pendingAction = "off";
     private Runnable pendingReset;
     private Runnable mediaSessionHealthCheck;
+    private BroadcastReceiver volumeShortcutScreenReceiver;
     private final ArrayDeque<String> shortcutAnnouncementQueue = new ArrayDeque<>();
     private boolean shortcutAnnouncementPlaying = false;
     private int shortcutPlaybackGeneration = 0;
@@ -183,7 +186,52 @@ public class TalkingClockForegroundService extends Service {
         // A service launched with startForegroundService() must enter foreground
         // promptly. Remove the notification immediately when Background mode is OFF.
         startForeground(NOTIFICATION_ID, buildNotification());
+        registerVolumeShortcutScreenReceiver();
         ClockAlarmReceiver.addDiagnostic(this, "FOREGROUND PLAYBACK SERVICE CREATED.");
+    }
+
+    private void registerVolumeShortcutScreenReceiver() {
+        if (volumeShortcutScreenReceiver != null) return;
+        volumeShortcutScreenReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null) return;
+                String action = intent.getAction();
+                if (!Intent.ACTION_SCREEN_ON.equals(action)
+                        && !Intent.ACTION_USER_PRESENT.equals(action)) return;
+                if (!hasConfiguredVolumeShortcuts(TalkingClockForegroundService.this)) return;
+
+                ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                        "VOLUME_SHORTCUT_SCREEN_RESUME action=" + action
+                                + " serviceAlive=true");
+                // SCREEN_ON and USER_PRESENT are protected broadcasts and are not
+                // reliably delivered to manifest-declared receivers. This receiver
+                // is registered by the running foreground service itself.
+                syncVolumeMediaSessionFromPreferences();
+                scheduleMediaSessionHealthCheck();
+                ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                        "VOLUME_SHORTCUT_SCREEN_RESUME_SYNC completed=true"
+                                + " sessionActive="
+                                + (volumeMediaSession != null && volumeMediaSession.isActive()));
+            }
+        };
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(volumeShortcutScreenReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(volumeShortcutScreenReceiver, filter);
+            }
+            ClockAlarmReceiver.addDiagnostic(this,
+                    "VOLUME_SHORTCUT_SCREEN_RECEIVER_REGISTERED=true");
+        } catch (RuntimeException error) {
+            volumeShortcutScreenReceiver = null;
+            ClockAlarmReceiver.addDiagnostic(this,
+                    "VOLUME_SHORTCUT_SCREEN_RECEIVER_FAILED "
+                            + error.getClass().getSimpleName());
+        }
     }
 
     @Override
@@ -623,6 +671,11 @@ public class TalkingClockForegroundService extends Service {
 
     @Override
     public void onDestroy() {
+        if (volumeShortcutScreenReceiver != null) {
+            try { unregisterReceiver(volumeShortcutScreenReceiver); }
+            catch (IllegalArgumentException ignored) { }
+            volumeShortcutScreenReceiver = null;
+        }
         if (mediaSessionHealthCheck != null) handler.removeCallbacks(mediaSessionHealthCheck);
         mediaSessionHealthCheck = null;
         if (pendingReset != null) handler.removeCallbacks(pendingReset);
