@@ -42,7 +42,7 @@ public class TimeAssistantForegroundService extends Service {
     public static final String KEY_DOWN_ACTION = "volumeShortcutDownAction";
     public static final String KEY_DOWN_COUNT = "volumeShortcutDownCount";
     private static final long SEQUENCE_TIMEOUT_MS = 500L;
-    private static final long MAX_DOUBLE_PRESS_GAP_MS = 450L;
+    private static final long MAX_DOUBLE_PRESS_GAP_MS = 300L;
     private static final long INVALID_SEQUENCE_SUPPRESSION_MS = 650L;
     private static final long MEDIA_SESSION_HEALTH_CHECK_INTERVAL_MS = 60_000L;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
@@ -461,15 +461,25 @@ public class TimeAssistantForegroundService extends Service {
 
         // Android's long-press repeat starts after the initial key-down delay.
         // Only two distinct callbacks close together can qualify as a double press.
-        if (pendingCount == 2) pendingSecondPressGapMs = elapsedFromFirst;
-        if (pendingCount == 2 && pendingSecondPressGapMs > MAX_DOUBLE_PRESS_GAP_MS) {
-            int count = pendingCount;
-            clearPendingSequence();
-            suppressDirection(audioDirection, now);
-            ClockAlarmReceiver.addDiagnostic(this,
-                    "VOLUME_SHORTCUT_MEDIA_SEQUENCE_REJECTED reason=press_gap_too_long elapsedMs="
-                            + elapsedFromFirst);
-            replayVolumeChange(audioDirection, count);
+        if (pendingCount == 2) {
+            pendingSecondPressGapMs = elapsedFromFirst;
+            if (pendingSecondPressGapMs > MAX_DOUBLE_PRESS_GAP_MS) {
+                int count = pendingCount;
+                clearPendingSequence();
+                suppressDirection(audioDirection, now);
+                ClockAlarmReceiver.addDiagnostic(this,
+                        "VOLUME_SHORTCUT_MEDIA_SEQUENCE_REJECTED reason=press_gap_too_long elapsedMs="
+                                + elapsedFromFirst);
+                replayVolumeChange(audioDirection, count);
+                return;
+            }
+
+            // Trigger immediately on the second matching callback. Do not wait for
+            // a Handler timeout: while the display is off/dozing Android may defer
+            // that callback until another hardware volume event wakes the process.
+            // The short direction suppression below prevents long-press repeats or
+            // a third press from being mistaken for a new shortcut.
+            finishPendingSequence(true);
             return;
         }
 
