@@ -46,7 +46,7 @@ jobs:
           mkdir -p /tmp/talkingclock_keep/java/com/kula/talkingclock
           mkdir -p /tmp/talkingclock_keep/assets
 
-          for f in TimeAudioPlayer.java PcmAudioQueuePlayer.java RecordedVoiceComposer.java TalkingClockForegroundService.java WelcomeSpeech.java; do
+          for f in TimeAudioPlayer.java PcmAudioQueuePlayer.java RecordedVoiceComposer.java TimeAssistantForegroundService.java WelcomeSpeech.java; do
             if [ -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               cp "android/app/src/main/java/com/kula/talkingclock/$f" /tmp/talkingclock_keep/java/com/kula/talkingclock/
             fi
@@ -67,7 +67,7 @@ jobs:
           mkdir -p "android/app/src/main/java/com/kula/talkingclock"
           cp -f /tmp/talkingclock_keep/java/com/kula/talkingclock/*.java "android/app/src/main/java/com/kula/talkingclock/" 2>/dev/null || true
 
-          for f in TimeAudioPlayer.java TalkingClockForegroundService.java; do
+          for f in TimeAudioPlayer.java TimeAssistantForegroundService.java; do
             if [ ! -f "android/app/src/main/java/com/kula/talkingclock/$f" ]; then
               echo "::error::Required native source file was not preserved: $f"
               exit 1
@@ -145,7 +145,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          service = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
+          service = Path("android/app/src/main/java/com/kula/talkingclock/TimeAssistantForegroundService.java").read_text()
           main = Path("android/app/src/main/java/com/kula/talkingclock/MainActivity.java").read_text()
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
           for required in ("MediaSession", "VolumeProvider", "setPlaybackToRemote",
@@ -158,8 +158,8 @@ jobs:
                            "announceVolumeShortcut", "playChimeAndSpeakTime",
                            "speakCurrentDateWithChime", "syncVolumeShortcutService", "persistent=true"):
               assert required in service, f"MediaSession shortcut implementation missing {required}"
-          for required in ("TalkingClockForegroundService.KEY_UP_ACTION",
-                           "TalkingClockForegroundService.KEY_DOWN_ACTION",
+          for required in ("TimeAssistantForegroundService.KEY_UP_ACTION",
+                           "TimeAssistantForegroundService.KEY_DOWN_ACTION",
                            "setBackgroundMode(appContext, false)",
                            "setBackgroundMode(appContext, true)",
                            "Volume Button Shortcuts"):
@@ -260,7 +260,7 @@ jobs:
           from pathlib import Path
           receiver = Path("android-native/ClockAlarmReceiver.java").read_text()
           main = Path("android-native/MainActivity.java").read_text()
-          service = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
+          service = Path("android/app/src/main/java/com/kula/talkingclock/TimeAssistantForegroundService.java").read_text()
           audio = Path("android/app/src/main/java/com/kula/talkingclock/TimeAudioPlayer.java").read_text()
           for required in ("classifyDiagnostic", "diagnosticGuidance", "TYPE=", "FEATURE=", "ORIGIN=", "SOURCE=", "STAGE=",
                            "DETAIL=", "CAUSE=", "FIX=", "Exact Alarm", "Alarms & reminders",
@@ -284,15 +284,15 @@ jobs:
         run: |
           MAIN="android/app/src/main/java/com/kula/talkingclock/MainActivity.java"
           RECEIVER="android/app/src/main/java/com/kula/talkingclock/ClockAlarmReceiver.java"
-          SERVICE="android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java"
+          SERVICE="android/app/src/main/java/com/kula/talkingclock/TimeAssistantForegroundService.java"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           grep -q 'APP_VERSION_NAME = "1.30"' "$MAIN"
-          ! grep -q 'TalkingClockForegroundService.startOrUpdate' "$MAIN"
+          ! grep -q 'TimeAssistantForegroundService.startOrUpdate' "$MAIN"
           grep -q 'START_NOT_STICKY' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS' "$SERVICE"
           grep -q 'ACTIVE_PLAYBACK_REQUESTS.get() <= 0 && !hasConfiguredVolumeShortcuts(appContext)' "$SERVICE"
           ! grep -q 'ACTIVE_PLAYBACK_REQUESTS.set(0)' "$SERVICE"
-          grep -q 'TalkingClockForegroundService.stopService(context.getApplicationContext())' "$RECEIVER"
+          grep -q 'TimeAssistantForegroundService.stopService(context.getApplicationContext())' "$RECEIVER"
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' "$MANIFEST"
           grep -q 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' "$MANIFEST"
           grep -q 'android:foregroundServiceType="mediaPlayback"' "$MANIFEST"
@@ -323,7 +323,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          source = Path("android/app/src/main/java/com/kula/talkingclock/TalkingClockForegroundService.java").read_text()
+          source = Path("android/app/src/main/java/com/kula/talkingclock/TimeAssistantForegroundService.java").read_text()
           assert 'Kula Time Assistant is running in the background.' in source
           assert 'SHORTCUT_CHANNEL_ID' in source
           assert 'NotificationManager.IMPORTANCE_MIN' in source
@@ -461,10 +461,10 @@ jobs:
                 );
               }
 
-              if (!xml.includes("TalkingClockForegroundService")) {
+              if (!xml.includes("TimeAssistantForegroundService")) {
                 xml = xml.replace(
                   /<\/application>/,
-                  `        <service\n            android:name=".TalkingClockForegroundService"\n            android:enabled="true"\n            android:exported="false"\n            android:foregroundServiceType="mediaPlayback" />\n    </application>`
+                  `        <service\n            android:name=".TimeAssistantForegroundService"\n            android:enabled="true"\n            android:exported="false"\n            android:foregroundServiceType="mediaPlayback" />\n    </application>`
                 );
               }
 
