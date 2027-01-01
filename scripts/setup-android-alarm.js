@@ -103,7 +103,7 @@ if (fs.existsSync(stringsPath)) {
   if (!stringsXml.includes('name="volume_shortcut_accessibility_description"')) {
     stringsXml = stringsXml.replace(
       /<\/resources>/,
-      '    <string name="volume_shortcut_accessibility_description">Detects configured double or triple volume button presses for Talking Clock announcements. Volume buttons continue to control device volume.</string>\n</resources>'
+      '    <string name="volume_shortcut_accessibility_description">Detects configured double or triple volume button presses for Time Assistant announcements. Volume buttons continue to control device volume.</string>\n</resources>'
     );
   }
   fs.writeFileSync(stringsPath, stringsXml, "utf8");
