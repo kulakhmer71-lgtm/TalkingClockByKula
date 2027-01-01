@@ -31,8 +31,8 @@ import java.util.ArrayDeque;
  * Foreground playback service and persistent MediaSession volume-key shortcuts.
  */
 public class TimeAssistantForegroundService extends Service {
-    public static final String CHANNEL_ID = "talking_clock_foreground_channel";
-    private static final String SHORTCUT_CHANNEL_ID = "talking_clock_volume_shortcut_silent_channel";
+    public static final String CHANNEL_ID = "time_assistant_foreground_channel";
+    private static final String SHORTCUT_CHANNEL_ID = "time_assistant_volume_shortcut_silent_channel";
     public static final int NOTIFICATION_ID = 1001;
     private static final String ACTION_SYNC_VOLUME_SHORTCUTS =
             "com.kula.talkingclock.action.SYNC_VOLUME_SHORTCUTS";
