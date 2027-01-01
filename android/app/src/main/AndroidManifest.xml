@@ -61,7 +61,7 @@
         </receiver>
 
         <service
-            android:name=".TalkingClockForegroundService"
+            android:name=".TimeAssistantForegroundService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
