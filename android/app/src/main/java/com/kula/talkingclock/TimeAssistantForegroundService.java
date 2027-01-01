@@ -42,7 +42,7 @@ public class TimeAssistantForegroundService extends Service {
     public static final String KEY_DOWN_ACTION = "volumeShortcutDownAction";
     public static final String KEY_DOWN_COUNT = "volumeShortcutDownCount";
     private static final long SEQUENCE_TIMEOUT_MS = 500L;
-    private static final long MAX_DOUBLE_PRESS_GAP_MS = 300L;
+    private static final long MAX_DOUBLE_PRESS_GAP_MS = 350L;
     private static final long INVALID_SEQUENCE_SUPPRESSION_MS = 650L;
     private static final long MEDIA_SESSION_HEALTH_CHECK_INTERVAL_MS = 60_000L;
     private static final AtomicInteger ACTIVE_PLAYBACK_REQUESTS = new AtomicInteger(0);
