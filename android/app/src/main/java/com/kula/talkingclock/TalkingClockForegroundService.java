@@ -197,26 +197,41 @@ public class TalkingClockForegroundService extends Service {
             public void onReceive(Context context, Intent intent) {
                 if (intent == null) return;
                 String action = intent.getAction();
-                if (!Intent.ACTION_SCREEN_ON.equals(action)
-                        && !Intent.ACTION_USER_PRESENT.equals(action)) return;
+                boolean screenOff = Intent.ACTION_SCREEN_OFF.equals(action);
+                boolean screenOn = Intent.ACTION_SCREEN_ON.equals(action);
+                boolean userPresent = Intent.ACTION_USER_PRESENT.equals(action);
+                if (!screenOff && !screenOn && !userPresent) return;
                 if (!hasConfiguredVolumeShortcuts(TalkingClockForegroundService.this)) return;
 
                 ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
-                        "VOLUME_SHORTCUT_SCREEN_RESUME action=" + action
-                                + " serviceAlive=true");
-                // SCREEN_ON and USER_PRESENT are protected broadcasts and are not
-                // reliably delivered to manifest-declared receivers. This receiver
-                // is registered by the running foreground service itself.
+                        "VOLUME_SHORTCUT_DISPLAY_STATE action=" + action
+                                + " serviceAlive=true"
+                                + " sessionBefore=" + (volumeMediaSession != null && volumeMediaSession.isActive()));
+                // Reassert the remote-volume MediaSession at both sides of the
+                // display transition. In particular, do this on SCREEN_OFF before
+                // the device enters deeper idle states, not only after wake/unlock.
                 syncVolumeMediaSessionFromPreferences();
+                if (screenOff) {
+                    handler.post(() -> {
+                        if (hasConfiguredVolumeShortcuts(TalkingClockForegroundService.this)) {
+                            syncVolumeMediaSessionFromPreferences();
+                            ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
+                                    "VOLUME_SHORTCUT_SCREEN_OFF_RESYNC completed=true"
+                                            + " sessionActive="
+                                            + (volumeMediaSession != null && volumeMediaSession.isActive()));
+                        }
+                    });
+                }
                 scheduleMediaSessionHealthCheck();
                 ClockAlarmReceiver.addDiagnostic(TalkingClockForegroundService.this,
-                        "VOLUME_SHORTCUT_SCREEN_RESUME_SYNC completed=true"
+                        "VOLUME_SHORTCUT_DISPLAY_STATE_SYNC completed=true"
                                 + " sessionActive="
                                 + (volumeMediaSession != null && volumeMediaSession.isActive()));
             }
         };
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_USER_PRESENT);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
